@@ -1,4 +1,6 @@
 requests>=2.31
+netCDF4>=1.6
+numpy>=1.26
 # only needed for api.py:
 # fastapi>=0.110
 # uvicorn>=0.29
