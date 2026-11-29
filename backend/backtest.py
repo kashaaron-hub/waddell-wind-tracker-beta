@@ -103,7 +103,7 @@ def fetch_buoy(year, months):
                 print(f"NDBC {year}-{m:02d} unavailable: {e}")
     if not rows:
         try:
-            rows = S.erddap_buoy(C.BUOY_ID, f"{year}-{min(months):02d}-01", f"{year}-{max(months):02d}-31")
+            rows = S.erddap_buoy(C.BUOY_ID, f"{year}-{min(months):02d}-01", f"{year}-{max(months):02d}-{__import__('calendar').monthrange(year, max(months))[1]:02d}")
             print(f"Buoy {C.BUOY_ID} {year}: {len(rows)} obs from ERDDAP")
         except Exception as e:
             print(f"ERDDAP {C.BUOY_ID} {year} failed: {e}")
