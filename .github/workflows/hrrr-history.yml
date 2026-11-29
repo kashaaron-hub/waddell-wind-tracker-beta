@@ -1,0 +1,32 @@
+name: HRRR History (model archive)
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        default: '2026'
+      start:
+        default: '03-01'
+      end:
+        default: '09-30'
+
+permissions:
+  contents: write
+
+jobs:
+  hrrr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - name: Pull HRRR values
+        working-directory: backend
+        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }}
+      - name: Save to the data branch (keeps existing files, retries on conflict)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/save_to_branch.sh data backend/export "hrrr ${{ inputs.year }}"
