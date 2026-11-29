@@ -10,9 +10,13 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
+import threading
+
 import requests
 
 from waddell import fog as FG
+
+DECODE = threading.Lock()      # HDF5/netCDF4 is not thread-safe: download in parallel, decode one at a time
 
 PT = ZoneInfo("America/Los_Angeles")
 TIMES = [(h, m) for h in range(7, 14) for m in (0, 30)]
@@ -42,7 +46,8 @@ def job(args):
         try:
             r = requests.get(f"{FG.BUCKET}/{key}", timeout=90)
             r.raise_for_status()
-            f = FG.cloud_fractions(r.content)
+            with DECODE:
+                f = FG.cloud_fractions(r.content)
             return {"date": str(d), "time_pt": f"{h:02d}:{m:02d}", **{k: f.get(k) for k in FG.REGIONS}}
         except Exception as e:
             err = e
