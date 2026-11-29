@@ -64,6 +64,30 @@ def buoy(bid, year, months):
     return rows
 
 
+COOPS = {"9413450": "Monterey", "9414290": "San Francisco", "9413745": "Santa Cruz"}
+
+
+def coops(station, product, d0, d1):
+    """NOAA CO-OPS 6-min wind / water temp, fetched month by month (API limit 31 days)."""
+    out, cur = [], d0.replace(day=1)
+    while cur <= d1:
+        nxt = (cur.replace(day=28) + __import__("datetime").timedelta(days=4)).replace(day=1)
+        end = min(d1, nxt - __import__("datetime").timedelta(days=1))
+        try:
+            r = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+                             params={"product": product, "station": station, "begin_date": f"{max(cur, d0):%Y%m%d}",
+                                     "end_date": f"{end:%Y%m%d}", "time_zone": "gmt", "units": "english",
+                                     "format": "csv", "application": "waddell_wind"}, headers=UA, timeout=120)
+            r.raise_for_status()
+            lines = r.text.strip().splitlines()
+            if lines and not lines[0].lower().startswith("error"):
+                out += lines[1:] if out else lines
+        except Exception as e:
+            print(f"CO-OPS {station} {product} {cur:%Y-%m}: {e}")
+        cur = nxt
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--year", type=int, default=2026)
@@ -82,6 +106,11 @@ def main():
             print(f"K{st}: {text.count(chr(10)) - 1} rows")
         except Exception as e:
             print(f"K{st} failed: {e}")
+    for st in COOPS:
+        for product in ("wind", "water_temperature"):
+            text = coops(st, product, d0, d1)
+            open(os.path.join(OUT, f"{a.year}_coops_{st}_{product}.csv"), "w").write(text)
+            print(f"CO-OPS {st} {product}: {max(0, text.count(chr(10)) - 1)} rows")
     for bid in [b for b in os.environ.get("BUOYS", ",".join(BUOYS)).split(",") if b]:
         rows = buoy(bid, a.year, range(d0.month, d1.month + 1))
         with open(os.path.join(OUT, f"{a.year}_{bid}.csv"), "w", newline="") as f:
