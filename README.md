@@ -43,6 +43,17 @@ Optional blockers (heating, storm, inversion, fog, eddy, heat) are skipped when 
 - The tokens were hard-coded in a public repo. They now come from secrets only. **Rotate the old ones.**
 - `.github/workflows/run_tracker.yml` contained Python, not a workflow. Replaced.
 
+## Forecast models (switch in the app)
+| Model | What it does | When it's the default |
+|---|---|---|
+| **WWF-WFM-1** | Original 3-stage rules (gradient, inversion, heat, eddy) | never; pick it to compare |
+| **WWF-WFM-2** | Morning: buoy 46012 ≥ 8 kt NW + no southerly at Half Moon Bay/Monterey Bay → "Load the car". Day: estimated Bluff wind ≥ 14.5 kt → "Wind is good: get out there" | 7am → sunset |
+| **WWF-NDF-1** | Tomorrow's % chance from persistence + season + forecast wind; "check back after 9 AM" | sunset → 7am |
+
+2026 replay vs iKitesurf Waddell Bluff (May–Aug): WFM-1 9am call right 60%, caught 31% of good days; **WFM-2 9am call right 83%, caught 92%** (fitted on 2026: confirm next season).
+Alerts follow `ALERT_MODEL` (default WWF-WFM-2): "load the car" (morning), "get out there" (confirmed go), "stalled" update.
+**Notify-me button:** create a public Telegram channel, add the bot as admin, set `TELEGRAM_CHAT_ID` to the channel (`@channelname`) and repo variable `ALERT_CHANNEL_URL` to its `https://t.me/...` link.
+
 ## Setup
 1. **Rotate tokens** (Telegram @BotFather `/revoke`; new Synoptic token).
 2. Repo → Settings → Secrets and variables → Actions → secrets `SYNOPTIC_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`; variable `NWS_USER_AGENT` = `WaddellWind/4.0 (your@email)`.
