@@ -101,6 +101,12 @@ def fetch_buoy(year, months):
                 rows += S.parse_ndbc(gzip.decompress(raw).decode(), max_rows=10**7)
             except Exception as e:
                 print(f"NDBC {year}-{m:02d} unavailable: {e}")
+    if not rows:
+        try:
+            rows = S.erddap_buoy(C.BUOY_ID, f"{year}-{min(months):02d}-01", f"{year}-{max(months):02d}-31")
+            print(f"Buoy {C.BUOY_ID} {year}: {len(rows)} obs from ERDDAP")
+        except Exception as e:
+            print(f"ERDDAP {C.BUOY_ID} {year} failed: {e}")
     rows.sort(key=lambda r: r["observed_at"])
     return rows
 

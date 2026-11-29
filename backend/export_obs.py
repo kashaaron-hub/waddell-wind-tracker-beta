@@ -54,6 +54,12 @@ def buoy(bid, year, months):
                 rows += S.parse_ndbc(gzip.decompress(r.content).decode(), max_rows=10**7)
             except Exception as e:
                 print(f"NDBC {bid} {year}-{m:02d}: {e}")
+    if not rows:
+        try:
+            rows = S.erddap_buoy(bid, f"{year}-{min(months):02d}-01", f"{year}-{max(months):02d}-31")
+            print(f"{bid} {year}: {len(rows)} rows from ERDDAP")
+        except Exception as e:
+            print(f"ERDDAP {bid} {year} failed: {e}")
     rows.sort(key=lambda r: r["observed_at"])
     return rows
 

@@ -115,6 +115,45 @@ def ndbc_history(buoy):
         return []
 
 
+# ---------------------------------------------------------------- ERDDAP (NDBC archive mirror)
+ERDDAP = "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/cwwcNDBCMet.csv"
+
+
+def parse_erddap(text):
+    """CSV from ERDDAP cwwcNDBCMet (row 2 = units, NaN = missing) -> parse_ndbc-shaped rows."""
+    import csv, io, math
+    lines = text.splitlines()
+    if len(lines) < 3:
+        return []
+    rows = []
+    for r in csv.DictReader(io.StringIO("\n".join([lines[0]] + lines[2:]))):
+        def num(k):
+            try:
+                v = float(r.get(k, "nan"))
+                return None if math.isnan(v) else v
+            except ValueError:
+                return None
+        wd, ws = num("wd"), num("wspd")
+        if wd is None or ws is None:
+            continue
+        ts = datetime.fromisoformat(r["time"].replace("Z", "+00:00"))
+        gst, wv, dp, md = num("gst"), num("wvht"), num("dpd"), num("mwd")
+        rows.append({"observed_at": iso(ts), "direction_deg": int(wd), "speed_kt": round(ws * MS_TO_KT, 1),
+                     "gust_kt": None if gst is None else round(gst * MS_TO_KT, 1),
+                     "wave_ft": None if wv is None else round(wv * 3.28084, 1),
+                     "period_s": dp, "wave_dir_deg": None if md is None else int(md)})
+    return rows
+
+
+def erddap_buoy(bid, start, end, timeout=180):
+    """Fallback for NDBC years with no published archive file. start/end: 'YYYY-MM-DD'."""
+    q = (f"?station,time,wd,wspd,gst,wvht,dpd,mwd&station=%22{bid}%22"
+         f"&time%3E={start}T00:00:00Z&time%3C={end}T23:59:59Z")
+    r = requests.get(ERDDAP + q, headers={"User-Agent": C.USER_AGENT}, timeout=timeout)
+    r.raise_for_status()
+    return parse_erddap(r.text)
+
+
 # ---------------------------------------------------------------- Synoptic
 def parse_synoptic(payload):
     """-> {STID: {"temp_f", "speed_kt", "direction_deg", "observed_at"}}

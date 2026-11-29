@@ -277,3 +277,11 @@ def test_fog_changes_chance():
     foggy = build_status(at(2026, 6, 20, 9), r)["models"]["WWF-WFM-2"]
     assert clear["chance_pct"] > foggy["chance_pct"] and "satellite fog" in clear["chance_basis"]
     assert any(c["id"] == "fog" and c["ok"] is False for c in foggy["checks"])
+
+
+def test_parse_erddap():
+    from waddell.sources import parse_erddap
+    txt = ("station,time,wd,wspd,gst,wvht,dpd,mwd\n,UTC,degrees_true,m s-1,m s-1,m,s,degrees_true\n"
+           "46012,2024-06-01T16:00:00Z,310,7.5,9.0,1.8,9.0,300\n46012,2024-06-01T17:00:00Z,NaN,NaN,NaN,NaN,NaN,NaN\n")
+    rows = parse_erddap(txt)
+    assert len(rows) == 1 and rows[0]["direction_deg"] == 310 and rows[0]["speed_kt"] == 14.6
