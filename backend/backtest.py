@@ -63,8 +63,10 @@ def parse_iem(text):
             t = datetime.strptime(row["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
         except (ValueError, KeyError):
             continue
+        drct = num(row.get("drct"))
         obs = {"pressure_mb": num(row.get("mslp")), "temp_f": num(row.get("tmpf")),
-               "dewpoint_f": num(row.get("dwpf")), "observed_at": S.iso(t)}
+               "dewpoint_f": num(row.get("dwpf")), "speed_kt": num(row.get("sknt")),
+               "direction_deg": None if drct is None else round(drct), "observed_at": S.iso(t)}
         out.setdefault("K" + row["station"], []).append((t, obs))
     for v in out.values():
         v.sort()
@@ -73,7 +75,7 @@ def parse_iem(text):
 
 def fetch_pressure(d0, d1):
     params = [*[("station", sid[1:]) for sid in C.NWS_STATIONS],
-              ("data", "mslp"), ("data", "tmpf"), ("data", "dwpf"), ("tz", "Etc/UTC"),
+              ("data", "mslp"), ("data", "tmpf"), ("data", "dwpf"), ("data", "sknt"), ("data", "drct"), ("tz", "Etc/UTC"),
               ("format", "onlycomma"), ("latlon", "no"), ("missing", "empty"),
               ("report_type", "3"), ("report_type", "4"),
               ("year1", d0.year), ("month1", d0.month), ("day1", d0.day),
