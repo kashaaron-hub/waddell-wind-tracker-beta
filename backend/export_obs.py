@@ -79,7 +79,7 @@ def main():
     for bid in [b for b in os.environ.get("BUOYS", ",".join(BUOYS)).split(",") if b]:
         rows = buoy(bid, a.year, range(d0.month, d1.month + 1))
         with open(os.path.join(OUT, f"{a.year}_{bid}.csv"), "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["observed_at", "direction_deg", "speed_kt", "gust_kt"])
+            w = csv.DictWriter(f, fieldnames=["observed_at", "direction_deg", "speed_kt", "gust_kt", "wave_ft", "period_s", "wave_dir_deg"], extrasaction="ignore")
             w.writeheader(); w.writerows(rows)
         print(f"{bid}: {len(rows)} rows")
 
