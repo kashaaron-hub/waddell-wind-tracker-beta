@@ -40,6 +40,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
+          ALERT_CHANNEL_URL: ${{ vars.ALERT_CHANNEL_URL }}
         run: python monitor.py
 
       # Single-commit orphan branch, force-pushed: no history clutter.

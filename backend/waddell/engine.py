@@ -210,6 +210,7 @@ def build_status(now=None, raw=None, prior_good=None):
     out["sunset"] = M.sunset_pt(now_pt.date()).isoformat()
     phase = M.day_phase(now_pt)
     out["day_phase"] = phase
+    out["alert_channel_url"] = C.ALERT_CHANNEL_URL
     # once today's session is decided (confirmed good, or late afternoon without wind), preview tomorrow too
     out["show_tomorrow"] = phase == "tomorrow" or (phase == "today" and (
         prior_good is True or (now_pt.hour >= 16 and models["WWF-WFM-2"]["status"] == "red")))

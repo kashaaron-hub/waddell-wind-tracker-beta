@@ -78,6 +78,7 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .models small{display:block;font-size:11px;font-weight:400;opacity:.8}
 .phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
 .tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
+.notify{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sea);color:#e8f2f3;font-weight:600;text-decoration:none;margin-top:6px}
 .warn{background:#fff3cd;color:#5a4300;border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:14px}
 .warn:empty{display:none}
 @media(prefers-reduced-motion:no-preference){.flag{transition:background-color .6s}}
@@ -97,7 +98,9 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
   <div class="warn" id="warn"></div>
   <div class="grid">
     <article class="card wide tm" id="tmCard" hidden><h3><span id="tmTitle">Tomorrow</span> <span id="tmOk" class="ok"></span></h3>
-      <div class="num" id="tmVal"></div><div class="note" id="tmNote"></div></article>
+      <div class="num" id="tmVal"></div><div class="note" id="tmNote"></div>
+      <p><a id="tmNotify" class="notify" href="#" target="_blank" rel="noopener">🔔 Notify me in the morning if it's a go</a></p>
+      <div class="note" id="tmNotifyNote"></div></article>
     <article class="card" id="estCard"><h3>Estimated Bluff wind <span id="estOk" class="ok"></span></h3>
       <div class="num" id="estVal"></div><div class="bar"><i id="estBar"></i><b id="estMark"></b></div>
       <div class="note" id="estNote"></div></article>
@@ -175,7 +178,7 @@ function render(s, source) {
 
   // Tomorrow preview once today is decided
   const nd = models["WWF-NDF-1"];
-  $("tmCard").hidden = !(nd && s.show_tomorrow && sel !== "WWF-NDF-1");
+  $("tmCard").hidden = !(nd && (s.show_tomorrow || sel === "WWF-NDF-1"));
   if (nd) {
     $("tmCard").className = "card wide tm " + nd.status;
     const fd = nd.forecast_date ? new Date(nd.forecast_date + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "";
@@ -183,6 +186,10 @@ function render(s, source) {
     $("tmVal").textContent = (nd.chance_pct ?? "—") + "% chance";
     ok($("tmOk"), nd.status === "green", nd.name);
     $("tmNote").textContent = nd.summary;
+    const ch = s.alert_channel_url;
+    $("tmNotify").hidden = !ch; if (ch) $("tmNotify").href = ch;
+    $("tmNotifyNote").textContent = ch ? "Opens the Waddell alerts channel in Telegram. Join it to get the morning green light."
+      : "Morning alerts: coming soon in the beta.";
   }
   // Live Bluff estimate
   const est = s.bluff_estimate;

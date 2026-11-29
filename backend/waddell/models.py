@@ -126,16 +126,16 @@ def wfm2(raw, base, now_pt):
     elif after_sunset:
         status, headline = "red", "After sunset: see WWF-NDF-1 for tomorrow"
     elif morning:
-        status, headline = ("orange", "Likely on later") if buoy_nw else ("red", "Unlikely: buoy not set up NW")
+        status, headline = ("orange", "Load the car: wind likely later") if buoy_nw else ("red", "Probably not today")
         if est_go:
-            status, headline = "green", "Blowing now (estimated)"
+            status, headline = "green", "Wind is good: get out there"
     else:                                   # after the morning call: live status, not a prediction
         if est_go:
-            status, headline = "green", "Green light: blowing now"
+            status, headline = "green", "Wind is good: get out there"
         elif est_building:
-            status, headline = "orange", "Building: almost there"
+            status, headline = "orange", "Building: be ready"
         else:
-            status, headline = "red", "Red light: not enough wind now"
+            status, headline = "red", "Red light: not enough wind"
     return {
         "id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Station model (buoys + Half Moon Bay)",
         "status": status, "headline": headline,

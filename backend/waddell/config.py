@@ -6,6 +6,7 @@ import os
 SYNOPTIC_TOKEN = os.environ.get("SYNOPTIC_TOKEN", "")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+ALERT_CHANNEL_URL = os.environ.get("ALERT_CHANNEL_URL", "")   # public Telegram channel link for the "notify me" button
 USER_AGENT = os.environ.get("NWS_USER_AGENT", "WaddellWindMonitorBeta/4.0 (contact: set NWS_USER_AGENT)")
 
 # --- Synoptic (paid Weather API) ---
