@@ -64,8 +64,9 @@ def evaluate(raw, now):
     spd, wdir, gust = b.get("speed_kt"), b.get("direction_deg"), b.get("gust_kt")
     gust_spread = round(gust - spd, 1) if gust is not None and spd is not None else None
 
-    eddy_src = next((s for s in C.EDDY_STATIONS if (syn.get(s) or {}).get("direction_deg") is not None), None)
-    e = syn.get(eddy_src) or {}
+    wind_obs = lambda sid: syn.get(sid) or nws.get(sid) or {}       # Synoptic if available, else NWS (KWVI)
+    eddy_src = next((s for s in C.EDDY_STATIONS if wind_obs(s).get("direction_deg") is not None), None)
+    e = wind_obs(eddy_src) if eddy_src else {}
     eddy_on = bool(eddy_src) and in_sector(e.get("direction_deg"), C.EDDY_DIR) and (e.get("speed_kt") or 0) >= C.EDDY_MIN_KT
 
     # ---------------- Stage 1: standby (spring/summer)
@@ -151,10 +152,10 @@ def evaluate(raw, now):
                       "mountain_station": ridge_id, "mountain_temp_f": ridge_t, "delta_f": inv,
                       "present": bool(inv is not None and inv > 0), "fog_spread_f": spread},
         "eddy": {"detected": eddy_on, "source": eddy_src,
-                 "stations": [{"id": s, "direction_deg": (syn.get(s) or {}).get("direction_deg"),
-                               "speed_kt": (syn.get(s) or {}).get("speed_kt"),
-                               "southerly": in_sector((syn.get(s) or {}).get("direction_deg"), C.EDDY_DIR)
-                                            and ((syn.get(s) or {}).get("speed_kt") or 0) >= C.EDDY_MIN_KT}
+                 "stations": [{"id": s, "direction_deg": wind_obs(s).get("direction_deg"),
+                               "speed_kt": wind_obs(s).get("speed_kt"),
+                               "southerly": in_sector(wind_obs(s).get("direction_deg"), C.EDDY_DIR)
+                                            and (wind_obs(s).get("speed_kt") or 0) >= C.EDDY_MIN_KT}
                               for s in C.EDDY_STATIONS]},
     }
 
@@ -170,12 +171,12 @@ def buoy_trend(hist):
 
 
 def fetch_raw(now_pt):
-    syn = S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS)
+    syn = S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS) if C.SYNOPTIC_TOKEN else {}
     return {
         "nws": {sid: S.nws_obs(sid) for sid in C.NWS_STATIONS},
         "buoy": S.ndbc_history(C.BUOY_ID),
         "synoptic": syn,
-        "ridge_fallback": None if (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
+        "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
         "forecast": F.fetch_forecast(now_pt.strftime("%Y-%m-%d")),
     }
 

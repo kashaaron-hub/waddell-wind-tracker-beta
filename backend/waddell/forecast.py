@@ -46,7 +46,53 @@ def parse_forecast(payload, model, today):
     }
 
 
+COMPASS = {d: i * 22.5 for i, d in enumerate(
+    "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split())}
+
+
+def parse_nws_hourly(payload, today):
+    """NWS forecastHourly → same shape as parse_forecast (no gusts or pressure in this product)."""
+    hours = []
+    for per in payload.get("properties", {}).get("periods", []):
+        dt = datetime.fromisoformat(per["startTime"])
+        if dt.strftime("%Y-%m-%d") != today or dt.hour not in DAY_HOURS:
+            continue
+        nums = [float(x) for x in str(per.get("windSpeed", "")).replace("to", " ").split() if x.replace(".", "").isdigit()]
+        spd = round(max(nums) / 1.15078, 1) if nums else None                  # mph → kt, upper end of "10 to 15"
+        d = COMPASS.get(per.get("windDirection"))
+        ride = spd is not None and d is not None and spd >= C.WIND_MIN_KT and C.WIND_DIR_MIN <= d <= C.WIND_DIR_MAX
+        hours.append({"hour": dt.hour, "wind_kt": spd, "gust_kt": None,
+                      "direction_deg": None if d is None else round(d), "gradient_mb": None, "rideable": ride})
+    ride_hours = [h["hour"] for h in hours if h["rideable"]]
+    winds = [h["wind_kt"] for h in hours if h["wind_kt"] is not None]
+    return {"model": "NWS hourly forecast", "hours": hours,
+            "window": {"start_hour": ride_hours[0], "end_hour": ride_hours[-1] + 1} if ride_hours else None,
+            "peak_wind_kt": max(winds) if winds else None, "peak_gradient_mb": None}
+
+
+def fetch_nws_hourly(today):
+    lat, lon = POINTS["waddell"]
+    h = {"User-Agent": C.USER_AGENT, "Accept": "application/geo+json"}
+    try:
+        pt = requests.get(f"https://api.weather.gov/points/{lat},{lon}", headers=h, timeout=15)
+        pt.raise_for_status()
+        r = requests.get(pt.json()["properties"]["forecastHourly"], headers=h, timeout=20)
+        r.raise_for_status()
+        return parse_nws_hourly(r.json(), today)
+    except Exception as e:
+        print(f"NWS hourly forecast failed: {e}")
+        return None
+
+
 def fetch_forecast(today):
+    """NWS hourly forecast first (reachable from GitHub runners); Open-Meteo HRRR as fallback."""
+    fc = fetch_nws_hourly(today)
+    if fc and fc["hours"]:
+        return fc
+    return fetch_open_meteo(today)
+
+
+def fetch_open_meteo(today):
     params = {
         "latitude": ",".join(str(p[0]) for p in POINTS.values()),
         "longitude": ",".join(str(p[1]) for p in POINTS.values()),
@@ -58,7 +104,7 @@ def fetch_forecast(today):
     for model in MODELS:
         try:
             r = requests.get("https://api.open-meteo.com/v1/forecast",
-                             params={**params, "models": model}, timeout=(10, 45))
+                             params={**params, "models": model}, timeout=(5, 20))
             if r.status_code == 400:          # unknown model id → try next
                 continue
             r.raise_for_status()

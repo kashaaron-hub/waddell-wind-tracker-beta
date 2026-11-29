@@ -160,3 +160,21 @@ def test_forecast_window():
     fc = parse_forecast(om_payload(), "ncep_hrrr_conus", "2026-06-20")
     assert fc["window"] == {"start_hour": 14, "end_hour": 17} and fc["peak_wind_kt"] == 18.0
     assert fc["peak_gradient_mb"] == 4.4
+
+
+# ------------------------------------------------------------------ free fallbacks (no Synoptic)
+def test_eddy_from_nws_kwvi_when_no_synoptic():
+    from waddell.forecast import parse_nws_hourly
+    r = raw()
+    r["synoptic"] = {}
+    r["nws"]["KWVI"] = S.parse_nws_obs({"features": [{"properties": {
+        "timestamp": "2026-06-20T20:56:00+00:00",
+        "windSpeed": {"unitCode": "wmoUnit:km_h-1", "value": 20.0}, "windDirection": {"value": 180}}}]})
+    s = build_status(at(2026, 6, 20, 13), r)
+    assert s["eddy"]["source"] == "KWVI" and s["eddy"]["detected"] and s["status"] == "red"
+
+    periods = [{"startTime": f"2026-06-20T{h:02d}:00:00-07:00", "windSpeed": f"{w} mph", "windDirection": d}
+               for h, w, d in [(10, 8, "W"), (13, "15 to 20", "NW"), (14, 20, "WNW"), (15, 22, "SSW")]]
+    fc = parse_nws_hourly({"properties": {"periods": periods}}, "2026-06-20")
+    assert [h["rideable"] for h in fc["hours"]] == [False, True, True, False]
+    assert fc["window"] == {"start_hour": 13, "end_hour": 15} and fc["peak_wind_kt"] == 19.1

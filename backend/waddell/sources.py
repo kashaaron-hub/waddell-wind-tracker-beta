@@ -39,7 +39,8 @@ def c_to_f(c):
 
 def parse_nws_obs(payload):
     """Newest non-null pressure (sea-level preferred), temp and dewpoint from recent observations."""
-    out = {"pressure_mb": None, "temp_f": None, "dewpoint_f": None, "observed_at": None}
+    out = {"pressure_mb": None, "temp_f": None, "dewpoint_f": None,
+           "speed_kt": None, "direction_deg": None, "observed_at": None}
     for feat in payload.get("features", []):
         p = feat.get("properties", {})
         if out["observed_at"] is None:
@@ -51,6 +52,11 @@ def parse_nws_obs(payload):
             out["temp_f"] = c_to_f((p.get("temperature") or {}).get("value"))
         if out["dewpoint_f"] is None:
             out["dewpoint_f"] = c_to_f((p.get("dewpoint") or {}).get("value"))
+        ws, wd = p.get("windSpeed") or {}, p.get("windDirection") or {}
+        if out["speed_kt"] is None and ws.get("value") is not None:
+            div = 1.852 if "km_h" in (ws.get("unitCode") or "km_h") else 0.514444   # km/h or m/s → kt
+            out["speed_kt"] = round(ws["value"] / div, 1)
+            out["direction_deg"] = None if wd.get("value") is None else round(wd["value"])
     return out if any(v is not None for k, v in out.items() if k != "observed_at") else None
 
 

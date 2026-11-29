@@ -9,7 +9,7 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 USER_AGENT = os.environ.get("NWS_USER_AGENT", "WaddellWindMonitorBeta/4.0 (contact: set NWS_USER_AGENT)")
 
 # --- Stations ---
-NWS_STATIONS = ["KSFO", "KSAC", "KHAF", "KACV", "KMRY"]
+NWS_STATIONS = ["KSFO", "KSAC", "KHAF", "KACV", "KMRY", "KWVI"]   # KWVI = eddy station, free via NWS
 BUOY_ID = "46012"
 COAST_STATION = "458PG"              # coast temp/dewpoint; falls back to KHAF (NWS)
 RIDGE_STATION = "BNDC1"              # inversion; falls back to highest Synoptic station >1800 ft within 15 mi
