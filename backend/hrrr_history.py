@@ -5,7 +5,7 @@
 Per day it reads only the needed fields (byte ranges via the .idx files):
   * 9am analysis     – what the atmosphere looked like at the morning call (fills buoy outages)
   * 9am-run forecast – the model's own afternoon forecast made at 9am (f04-f07 -> 1-4pm)
-  * evening forecast – the 8pm run the night before (f17-f20 -> 1-4pm next day)
+  * evening forecast – the 00Z run (4-5pm PT the evening before) for 1-4pm next day
 Fields: 10 m wind (u, v), mean sea level pressure, 2 m temperature at the POINTS below.
 
 Writes export/<year>_hrrr.csv: date, kind, valid_pt, point, u_kt, v_kt, spd_kt, dir_deg, mslp_mb, t_f
@@ -97,7 +97,9 @@ def rows_for(vals, d, kind, valid_utc):
         uk = u.get(p); vk = v.get(p)
         spd = dirn = None
         if uk is not None and vk is not None:
-            uk, vk = uk * 1.94384, vk * 1.94384
+            # HRRR winds are grid-relative (Lambert, lov -97.5, tangent 38.5): rotate to true north
+            ang = math.sin(math.radians(38.5)) * math.radians(POINTS[p][1] + 97.5)
+            uk, vk = (math.cos(ang) * uk + math.sin(ang) * vk) * 1.94384, (-math.sin(ang) * uk + math.cos(ang) * vk) * 1.94384
             spd = round(math.hypot(uk, vk), 1)
             dirn = round((math.degrees(math.atan2(-uk, -vk)) + 360) % 360)   # direction wind comes FROM
         msl = vals.get("mslma", vals.get("prmsl", {})).get(p)
@@ -112,10 +114,11 @@ def rows_for(vals, d, kind, valid_utc):
 
 def day_jobs(d):
     nine = datetime(d.year, d.month, d.day, 9, tzinfo=PT).astimezone(timezone.utc)
-    eve = datetime(d.year, d.month, d.day, 20, tzinfo=PT).astimezone(timezone.utc) - timedelta(days=1)
+    eve = datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc)          # 00Z run = 4-5pm PT the evening before
     jobs = [(d, "anl9", nine, 0)]
     jobs += [(d, "run9", nine, fh) for fh in (4, 5, 6, 7)]          # 1pm-4pm from the 9am run
-    jobs += [(d, "eve", eve, fh) for fh in (17, 18, 19, 20)]        # 1pm-4pm from last night's 8pm run
+    first = int((datetime(d.year, d.month, d.day, 13, tzinfo=PT).astimezone(timezone.utc) - eve).total_seconds() // 3600)
+    jobs += [(d, "eve", eve, fh) for fh in range(first, first + 4)]  # 1pm-4pm from yesterday evening's run
     return jobs
 
 
