@@ -1,0 +1,10 @@
+
+Morning call (9am) vs buoy afternoon (auto truth)  (n=214)
+call         good      no
+green           1       1
+orange         20       6
+red            50     136
+good days caught (green/orange): 21/71 = 30%
+green calls that were good:       1/2 = 50%
+
+Go-time alert (Stage 2): 30 correct, 8 false alarms, 41 good days missed
