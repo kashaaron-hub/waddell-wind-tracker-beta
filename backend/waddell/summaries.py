@@ -178,6 +178,34 @@ Rules:
 Return only JSON: {"headline": str, "summary": str, "how": [str], "watch": [str], "review": str|null}"""
 
 
+def parse_json_block(text):
+    """Pull the JSON object out of a reply that may include code fences or a sentence around it."""
+    import re
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    start = t.find("{")
+    if start < 0:
+        return None
+    depth, in_str, esc = 0, False, False
+    for i, ch in enumerate(t[start:], start):
+        if in_str:
+            esc = (ch == "\\") and not esc
+            if ch == '"' and not esc:
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(t[start:i + 1])
+                except ValueError:
+                    return None
+    return None
+
+
 def ai_notes(status, phase, review=None, draft=None):
     if not API_KEY:
         return None
@@ -185,14 +213,17 @@ def ai_notes(status, phase, review=None, draft=None):
     user = ("Facts:\n" + json.dumps(F, default=str) + "\n\nTemplate draft (improve it, keep it factual):\n"
             + json.dumps(draft or {}, default=str))
     try:
-        r = requests.post("https://api.anthropic.com/v1/messages", timeout=60, headers={
+        r = requests.post("https://api.anthropic.com/v1/messages", timeout=90, headers={
             "x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": AI_MODEL, "max_tokens": 1200, "system": SYSTEM,
+            json={"model": AI_MODEL, "max_tokens": 3000, "system": SYSTEM,
                   "messages": [{"role": "user", "content": user}]})
         r.raise_for_status()
-        text = "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text").strip()
-        text = text[text.find("{"): text.rfind("}") + 1]
-        out = json.loads(text)
+        body = r.json()
+        text = "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text").strip()
+        out = parse_json_block(text)
+        if out is None:
+            print(f"AI notes: unparseable reply (stop_reason={body.get('stop_reason')}): {text[:300]!r}")
+            return None
         out.update({"phase": phase, "conditions": _conditions(F), "author": AI_MODEL})
         return out
     except Exception as e:
