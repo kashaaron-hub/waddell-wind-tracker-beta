@@ -108,7 +108,7 @@ def test_missing_optional_data_passes_required_fails():
     r = raw()
     r["synoptic"] = {}
     s = build_status(at(2026, 6, 20, 13), r)
-    assert s["status"] == "green" and "Synoptic" in s["missing_sources"]
+    assert s["status"] == "green" and "Synoptic" not in s["missing_sources"]   # switched off, not "missing"
     r["buoy"] = []
     assert build_status(at(2026, 6, 20, 13), r)["status"] == "red"
 

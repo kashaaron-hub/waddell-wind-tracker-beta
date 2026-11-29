@@ -183,7 +183,8 @@ def forecast_day(now_pt):
 
 
 def fetch_raw(now_pt):
-    syn = S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS) if C.SYNOPTIC_TOKEN else {}
+    syn = (S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS)
+           if C.SYNOPTIC_ENABLED and C.SYNOPTIC_TOKEN else {})
     return {
         "nws": {sid: S.nws_obs(sid) for sid in C.NWS_STATIONS},
         "buoy": S.ndbc_history(C.BUOY_ID),
@@ -203,6 +204,6 @@ def build_status(now=None, raw=None):
     missing = [s for s in ("KSFO", "KSAC") if not (nws.get(s) or {}).get("pressure_mb")]
     if not raw.get("buoy"):
         missing.append(f"Buoy {C.BUOY_ID}")
-    if not raw.get("synoptic"):
+    if C.SYNOPTIC_ENABLED and not raw.get("synoptic"):
         missing.append("Synoptic")
     return {"generated_at": S.iso(now), **out, "forecast": raw.get("forecast"), "missing_sources": missing}

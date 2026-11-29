@@ -125,6 +125,9 @@ def parse_synoptic_ts(payload):
 
 
 def fetch_synoptic(d0, d1):
+    if not C.SYNOPTIC_ENABLED:
+        print("Synoptic switched off in config.py: using KHAF/KWVI (IEM) and the Oakland balloon")
+        return {}
     if not C.SYNOPTIC_TOKEN:
         print("SYNOPTIC_TOKEN not set: inversion and eddy columns will be empty")
         return {}
