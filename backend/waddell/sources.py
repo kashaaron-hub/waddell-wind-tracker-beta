@@ -82,7 +82,9 @@ def parse_ndbc(text, max_rows=18):
         if not line.strip() or line.startswith("#"):
             continue
         t = line.split()
-        if len(t) < 8 or t[5] == "MM" or t[6] == "MM":
+        if len(t) < 8 or t[5] in ("MM", "999") or t[6] == "MM":
+            continue
+        if float(t[6]) >= 99:                       # historical files mark missing as 99.0 / 999
             continue
         try:
             ts = datetime(int(t[0]), int(t[1]), int(t[2]), int(t[3]), int(t[4]), tzinfo=timezone.utc)
@@ -90,10 +92,10 @@ def parse_ndbc(text, max_rows=18):
                 "observed_at": iso(ts),
                 "direction_deg": int(t[5]),
                 "speed_kt": round(float(t[6]) * MS_TO_KT, 1),
-                "gust_kt": round(float(t[7]) * MS_TO_KT, 1) if t[7] != "MM" else None,
-                "wave_ft": round(float(t[8]) * 3.28084, 1) if len(t) > 8 and t[8] != "MM" else None,
-                "period_s": float(t[9]) if len(t) > 9 and t[9] != "MM" else None,
-                "wave_dir_deg": int(t[11]) if len(t) > 11 and t[11] != "MM" else None,
+                "gust_kt": round(float(t[7]) * MS_TO_KT, 1) if t[7] != "MM" and float(t[7]) < 99 else None,
+                "wave_ft": round(float(t[8]) * 3.28084, 1) if len(t) > 8 and t[8] != "MM" and float(t[8]) < 99 else None,
+                "period_s": float(t[9]) if len(t) > 9 and t[9] != "MM" and float(t[9]) < 99 else None,
+                "wave_dir_deg": int(t[11]) if len(t) > 11 and t[11] not in ("MM", "999") else None,
             })
         except ValueError:
             continue
