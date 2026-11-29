@@ -211,7 +211,7 @@ def build_status(now=None, raw=None, prior_good=None):
     out["sunset"] = M.sunset_pt(now_pt.date()).isoformat()
     phase = M.day_phase(now_pt)
     out["day_phase"] = phase
-    out["surf"] = S.surf_from(raw.get("buoy"))
+    out["surf"] = S.surf_from(raw.get("buoy"), now)
     out["hmb"] = {k: (raw.get("nws") or {}).get("KHAF", {}) .get(k) if (raw.get("nws") or {}).get("KHAF") else None
                   for k in ("speed_kt", "direction_deg", "observed_at")}
     out["tides"] = raw.get("tides") or []

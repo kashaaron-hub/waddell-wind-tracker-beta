@@ -202,9 +202,11 @@ def review_text(prev, today_good, log=None):
         said_on = prev["morning_status"] in ("orange", "green")
         parts.append(f"This morning's call was '{prev.get('morning_headline')}' "
                      f"({'right' if said_on == today_good else 'wrong'}).")
-    why = diagnose(log or [], prev.get("morning_status"), today_good)
+    why = diagnose(log or [], prev.get("morning_status"), today_good) if prev.get("morning_status") else None
     if why:
         parts.append(why)
+    if not parts:
+        return None
     return {"text": " ".join(parts), "why": why, "ndf_chance": prev.get("ndf_chance"), "morning_status": prev.get("morning_status"),
             "today_good": today_good}
 

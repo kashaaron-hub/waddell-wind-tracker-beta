@@ -246,10 +246,11 @@ def fetch_sounding(now_utc, station=None):
 
 
 # ---------------------------------------------------------------- surf + tide
-def surf_from(rows):
+def surf_from(rows, now=None):
     """Latest wave observation (NDBC reports waves less often than wind)."""
     for r in rows or []:
-        if r.get("wave_ft") is not None:
+        age_h = ((now or datetime.now(timezone.utc)) - datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00"))).total_seconds() / 3600
+        if r.get("wave_ft") is not None and age_h <= 3:
             return {"height_ft": r["wave_ft"], "period_s": r.get("period_s"), "direction_deg": r.get("wave_dir_deg"),
                     "observed_at": r["observed_at"], "source": "Buoy 46012"}
     return None
