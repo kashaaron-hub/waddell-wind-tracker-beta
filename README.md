@@ -62,7 +62,9 @@ Columns worth watching: `morning_fails` (which rule blocked the 9am call), `stag
 
 ## Data-source notes
 - **iKitesurf / WeatherFlow** (Waddell Bluff / Nearshore): the membership is for personal viewing only, so don't scrape it. API access to stations you don't own needs a commercial agreement; email support@weatherflow.com with a proposal.
-- Free: Synoptic (search stations near 37.10N −122.28W), NDBC, Open-Meteo HRRR (already in), IEM ASOS archive (used by the backtest).
+- **Synoptic:** the Weather API now needs a paid plan (free API access is .edu-only, otherwise a 14-day trial). The account returns 403, and the original script failed silently for the same reason. Without it the app falls back to free sources: coast temp/dewpoint from KHAF and the eddy from KWVI, both via NWS. **Still missing: the ridge temperature (BNDC1)**, so the inversion and fog-lock checks are skipped. Options: a free sounding (Oakland 12Z), or a paid Synoptic plan.
+- **Forecast:** NWS hourly forecast first; Open-Meteo HRRR when reachable (it's intermittent from GitHub runners). After 7pm it shows tomorrow.
+- Free: NDBC, NWS, IEM ASOS archive (used by the backtest).
 
 ## Roadmap
 - [ ] Tune thresholds from the backtest
