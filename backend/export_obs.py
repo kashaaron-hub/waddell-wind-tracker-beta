@@ -16,22 +16,27 @@ from waddell import config as C
 from waddell import sources as S
 
 OUT = "export"
-ASOS = ["HAF", "WVI", "SFO", "SAC", "MRY", "SQL", "PAO", "OAK"]
+ASOS = [s for s in os.environ.get("ASOS", "HAF,WVI,SFO,SAC,MRY,SQL,PAO,OAK").split(",") if s]
 BUOYS = ["46012", "46042", "46026"]
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 UA = {"User-Agent": C.USER_AGENT}
 
 
-def asos(station, d0, d1):
+def asos(station, d0, d1, tries=4):
     params = [("station", station), ("data", "sknt"), ("data", "drct"), ("data", "gust"),
               ("data", "mslp"), ("data", "tmpf"), ("data", "dwpf"), ("tz", "Etc/UTC"),
               ("format", "onlycomma"), ("latlon", "no"), ("missing", "empty"),
               ("report_type", "1"), ("report_type", "3"), ("report_type", "4"),
               ("year1", d0.year), ("month1", d0.month), ("day1", d0.day),
               ("year2", d1.year), ("month2", d1.month), ("day2", d1.day)]
-    r = requests.get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py", params=params, headers=UA, timeout=300)
+    import time
+    for i in range(tries):
+        r = requests.get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py", params=params, headers=UA, timeout=300)
+        if r.status_code == 429:                  # IEM rate limit: back off and retry
+            time.sleep(30 * (i + 1)); continue
+        r.raise_for_status()
+        return r.text
     r.raise_for_status()
-    return r.text
 
 
 def buoy(bid, year, months):
@@ -61,7 +66,9 @@ def main():
     a = ap.parse_args()
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     os.makedirs(OUT, exist_ok=True)
+    import time
     for st in ASOS:
+        time.sleep(10)
         try:
             text = asos(st, d0, d1)
             path = os.path.join(OUT, f"{a.year}_K{st}.csv")
@@ -69,7 +76,7 @@ def main():
             print(f"K{st}: {text.count(chr(10)) - 1} rows")
         except Exception as e:
             print(f"K{st} failed: {e}")
-    for bid in BUOYS:
+    for bid in [b for b in os.environ.get("BUOYS", ",".join(BUOYS)).split(",") if b]:
         rows = buoy(bid, a.year, range(d0.month, d1.month + 1))
         with open(os.path.join(OUT, f"{a.year}_{bid}.csv"), "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["observed_at", "direction_deg", "speed_kt", "gust_kt"])

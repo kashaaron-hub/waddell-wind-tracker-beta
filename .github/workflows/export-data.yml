@@ -10,6 +10,9 @@ on:
         default: '03-01'
       end:
         default: '09-30'
+      asos:
+        description: ASOS stations (comma list, no K)
+        default: 'HAF,WVI,SFO,SAC,MRY,SQL,PAO,OAK'
 
 permissions:
   contents: write
@@ -27,11 +30,14 @@ jobs:
         working-directory: backend
         env:
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
+          ASOS: ${{ inputs.asos }}
         run: python export_obs.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }}
       - name: Save to the data branch
         working-directory: backend/export
         run: |
           git init -q -b data
+          git fetch -q --depth=1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data 2>/dev/null \
+            && for f in $(git ls-tree --name-only FETCH_HEAD); do [ -e "$f" ] || git show "FETCH_HEAD:$f" > "$f"; done || true
           git config user.name waddell-bot
           git config user.email waddell-bot@users.noreply.github.com
           git add -A
