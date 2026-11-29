@@ -202,6 +202,19 @@ def pt_time(day, h, m=0):
     return datetime(day.year, day.month, day.day, h, m, tzinfo=PT).astimezone(UTC)
 
 
+def rideable_minutes(obs, rng):
+    """Minutes of rideable wind, weighting each obs by the gap to the next one.
+    Works for 10-min realtime files and hourly historical files alike (gap capped at 60 min)."""
+    ts = [datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00")) for r in obs]
+    total = 0.0
+    for i, r in enumerate(obs):
+        gap = (ts[i + 1] - ts[i]).total_seconds() / 60 if i + 1 < len(obs) else (
+            (ts[i] - ts[i - 1]).total_seconds() / 60 if i else 10)
+        if r["speed_kt"] >= C.WIND_MIN_KT and rng[0] <= r["direction_deg"] <= rng[1]:
+            total += min(max(gap, 0), 60)
+    return round(total)
+
+
 def score_day(day, nws, buoy_by_day, syn, sounding=None):
     rows = buoy_by_day.get(day, []) + buoy_by_day.get(day - timedelta(days=1), [])
     rows.sort(key=lambda r: r["observed_at"])
@@ -230,7 +243,7 @@ def score_day(day, nws, buoy_by_day, syn, sounding=None):
     aft = [r for r in buoy_by_day.get(day, [])
            if datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00")).astimezone(PT).hour in AFTERNOON]
     rng = C.wind_dir(m["season"])
-    ride = [r for r in aft if r["speed_kt"] >= C.WIND_MIN_KT and rng[0] <= r["direction_deg"] <= rng[1]]
+    ride_min = rideable_minutes(aft, rng)
     fails = [c["id"] for c in m["checks"] if not c["passes"]]
 
     return {
@@ -248,8 +261,8 @@ def score_day(day, nws, buoy_by_day, syn, sounding=None):
         "eddy_9am": m["eddy"]["detected"] if m["eddy"]["source"] else "",
         "eddy_clear_hour": eddy_clear if eddy_clear is not None else "",
         "afternoon_peak_kt": max((r["speed_kt"] for r in aft), default=""),
-        "afternoon_rideable_min": len(ride) * 10,
-        "auto_truth": ("good" if len(ride) * 10 >= GOOD_MINUTES else "no") if aft else "",
+        "afternoon_rideable_min": ride_min,
+        "auto_truth": ("good" if ride_min >= GOOD_MINUTES else "no") if aft else "",
         "your_label": "",
     }
 
@@ -311,6 +324,12 @@ def main():
     nws = fetch_pressure(d0 - timedelta(days=1), d1 + timedelta(days=1))
     buoy = fetch_buoy(a.year, range(d0.month, d1.month + 1))
     syn = fetch_synoptic(d0, d1)
+    if len(buoy) > 1:
+        gaps = sorted((datetime.fromisoformat(b["observed_at"].replace("Z", "+00:00")) -
+                       datetime.fromisoformat(a["observed_at"].replace("Z", "+00:00"))).total_seconds() / 60
+                      for a, b in zip(buoy, buoy[1:]))
+        print(f"Buoy {C.BUOY_ID}: {len(buoy)} obs, typical spacing {gaps[len(gaps)//2]:.0f} min")
+    print(f"Pressure stations: {', '.join(f'{k}={len(v)}' for k, v in nws.items())}")
     buoy_by_day = {}
     for r in buoy:
         d = datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00")).astimezone(PT).date()

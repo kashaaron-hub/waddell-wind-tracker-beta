@@ -14,11 +14,21 @@ on:
         description: End (MM-DD)
         default: '09-30'
 
+permissions:
+  contents: write              # to save results to the `backtest-results` branch
+
 jobs:
   backtest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Keep your labels: restore the previous CSV (edit it on the backtest-results branch on GitHub)
+      - name: Restore labelled results
+        run: |
+          mkdir -p backend/backtest
+          git fetch origin backtest-results --depth=1 2>/dev/null \
+            && git show "origin/backtest-results:${{ inputs.year }}_days.csv" > "backend/backtest/${{ inputs.year }}_days.csv" 2>/dev/null || true
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -29,6 +39,19 @@ jobs:
           SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
         run: python backtest.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }}
+      - name: Save results to the backtest-results branch
+        run: |
+          mkdir -p /tmp/out && cd /tmp/out
+          git init -q -b backtest-results
+          git fetch -q --depth=1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" backtest-results 2>/dev/null \
+            && git checkout -q FETCH_HEAD -- . 2>/dev/null || true
+          cp $GITHUB_WORKSPACE/backend/backtest/*.csv $GITHUB_WORKSPACE/backend/backtest/*.txt .
+          git config user.name waddell-bot
+          git config user.email waddell-bot@users.noreply.github.com
+          git add -A
+          git commit -qm "backtest ${{ inputs.year }} $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" backtest-results
+
       - uses: actions/upload-artifact@v4
         with:
           name: backtest-${{ inputs.year }}
