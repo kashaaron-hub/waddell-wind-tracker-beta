@@ -5,6 +5,7 @@ from datetime import datetime
 import requests
 
 from . import config as C
+from . import sources  # noqa: F401  (applies the IPv4 fix)
 
 POINTS = {  # lat, lon
     "waddell": (37.0965, -122.2766),
@@ -57,11 +58,14 @@ def fetch_forecast(today):
     for model in MODELS:
         try:
             r = requests.get("https://api.open-meteo.com/v1/forecast",
-                             params={**params, "models": model}, timeout=20)
+                             params={**params, "models": model}, timeout=(10, 45))
             if r.status_code == 400:          # unknown model id → try next
                 continue
             r.raise_for_status()
             return parse_forecast(r.json(), model, today)
+        except requests.Timeout as e:
+            print(f"Open-Meteo {model} timed out: {e}")
+            return None                       # a different model id won't fix a network timeout
         except Exception as e:
             print(f"Open-Meteo {model} failed: {e}")
     return None

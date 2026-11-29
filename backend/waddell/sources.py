@@ -1,8 +1,23 @@
 """Raw data fetchers. Each returns plain dicts, or None/[] on failure (never raises)."""
+import socket
 from datetime import datetime, timezone
+
 import requests
+import urllib3.util.connection as _conn
 
 from . import config as C
+
+# GitHub runners often hang on IPv6 (the original script forced IPv4 for the same reason).
+_conn.allowed_gai_family = lambda: socket.AF_INET
+
+
+def http_error(e):
+    """Describe a failure without ever printing the Synoptic token."""
+    r = getattr(e, "response", None)
+    msg = f"{type(e).__name__}"
+    if r is not None:
+        msg += f" {r.status_code}: {r.text[:300]}"
+    return msg.replace(C.SYNOPTIC_TOKEN, "***") if C.SYNOPTIC_TOKEN else msg
 
 
 def iso(dt):
@@ -128,7 +143,11 @@ def _synoptic(params):
               "units": "temp|F,speed|kts,height|ft", "within": 120, "token": C.SYNOPTIC_TOKEN, **params}
     r = requests.get("https://api.synopticdata.com/v2/stations/latest", params=params, timeout=15)
     r.raise_for_status()
-    return parse_synoptic(r.json())
+    data = r.json()
+    summ = data.get("SUMMARY", {})
+    if summ.get("RESPONSE_CODE") not in (1, None):
+        print(f"Synoptic says: {summ.get('RESPONSE_CODE')} {summ.get('RESPONSE_MESSAGE')}")
+    return parse_synoptic(data)
 
 
 def ridge_fallback():
@@ -144,7 +163,7 @@ def ridge_fallback():
             elev, stid, v = max(high, key=lambda x: x[0])
             return {"stid": stid, "elevation_ft": elev, "temp_f": v["temp_f"]}
     except Exception as e:
-        print(f"Ridge fallback failed: {type(e).__name__}")
+        print(f"Ridge fallback failed: {http_error(e)}")
     return None
 
 
@@ -156,5 +175,5 @@ def synoptic_latest(stations):
     try:
         return _synoptic({"stid": ",".join(stations)})
     except Exception as e:
-        print(f"Synoptic failed: {type(e).__name__}")   # don't print e: URL contains the token
+        print(f"Synoptic failed: {http_error(e)}")
         return {}
