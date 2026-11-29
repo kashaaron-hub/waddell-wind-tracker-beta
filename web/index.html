@@ -88,7 +88,7 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 <main class="wrap">
   <div class="warn" id="warn"></div>
   <div class="grid">
-    <article class="card wide" id="fcCard"><h3>Today's model forecast <span id="fOk" class="ok"></span></h3>
+    <article class="card wide" id="fcCard"><h3><span id="fTitle">Today's model forecast</span> <span id="fOk" class="ok"></span></h3>
       <div class="num" id="fVal"></div>
       <div class="chart" id="fChart"></div><div class="hrs" id="fHrs"></div>
       <div class="note" id="fNote"></div></article>
@@ -182,6 +182,9 @@ function render(s, source) {
   $("fcCard").hidden = !fc;
   if (fc) {
     const w = fc.window, h12 = h => (h % 12 || 12) + (h < 12 ? "a" : "p");
+    const todayPT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    $("fTitle").textContent = (!fc.date || fc.date === todayPT || source === "sample") ? "Today's model forecast"
+      : "Tomorrow's model forecast";
     $("fVal").textContent = w ? `${h12(w.start_hour)}–${h12(w.end_hour)}` : "No window";
     ok($("fOk"), !!w, w ? "Rideable hours" : "Below " + f(s.buoy.threshold_kt) + " kt");
     const top = Math.max(25, ...fc.hours.map(h => h.wind_kt || 0)) * 1.15;

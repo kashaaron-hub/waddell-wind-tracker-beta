@@ -170,6 +170,12 @@ def buoy_trend(hist):
     return round(hist[0]["speed_kt"] - ago["speed_kt"], 1)
 
 
+def forecast_day(now_pt):
+    """Today until 7pm, then tomorrow (the evening check is for the next session)."""
+    from datetime import timedelta
+    return (now_pt + timedelta(days=1 if now_pt.hour >= 19 else 0)).strftime("%Y-%m-%d")
+
+
 def fetch_raw(now_pt):
     syn = S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS) if C.SYNOPTIC_TOKEN else {}
     return {
@@ -177,7 +183,7 @@ def fetch_raw(now_pt):
         "buoy": S.ndbc_history(C.BUOY_ID),
         "synoptic": syn,
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
-        "forecast": F.fetch_forecast(now_pt.strftime("%Y-%m-%d")),
+        "forecast": F.fetch_forecast(forecast_day(now_pt)),
     }
 
 

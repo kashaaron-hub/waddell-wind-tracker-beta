@@ -38,6 +38,7 @@ def parse_forecast(payload, model, today):
     winds = [h["wind_kt"] for h in hours if h["wind_kt"] is not None]
     grads = [h["gradient_mb"] for h in hours if h["gradient_mb"] is not None]
     return {
+        "date": today,
         "model": model,
         "hours": hours,
         "window": {"start_hour": ride_hours[0], "end_hour": ride_hours[-1] + 1} if ride_hours else None,
@@ -65,7 +66,7 @@ def parse_nws_hourly(payload, today):
                       "direction_deg": None if d is None else round(d), "gradient_mb": None, "rideable": ride})
     ride_hours = [h["hour"] for h in hours if h["rideable"]]
     winds = [h["wind_kt"] for h in hours if h["wind_kt"] is not None]
-    return {"model": "NWS hourly forecast", "hours": hours,
+    return {"date": today, "model": "NWS hourly forecast", "hours": hours,
             "window": {"start_hour": ride_hours[0], "end_hour": ride_hours[-1] + 1} if ride_hours else None,
             "peak_wind_kt": max(winds) if winds else None, "peak_gradient_mb": None}
 
