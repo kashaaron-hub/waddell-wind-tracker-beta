@@ -218,7 +218,7 @@ def test_wfm2_flow_and_eddy():
     w2 = m["models"]["WWF-WFM-2"]
     assert w2["status"] in ("orange", "green") and w2["bluff_estimate"]["mph"] > 0
     d = build_status(at(2026, 6, 20, 14), r)
-    assert d["day_phase"] == "today" and d["models"]["WWF-WFM-2"]["headline"].startswith(("Green", "Building", "Red"))
+    assert d["day_phase"] == "today" and d["models"]["WWF-WFM-2"]["headline"].startswith(("Wind is good", "Building", "Red"))
     r["nws"]["KHAF"] = khaf(8, 190)              # southerly at Half Moon Bay = eddy
     e = build_status(at(2026, 6, 20, 14), r)["models"]["WWF-WFM-2"]
     assert e["status"] == "red" and e["headline"].startswith("Eddy")
