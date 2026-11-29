@@ -6,13 +6,14 @@ evaluate(raw, now) is used by the live monitor AND the backtest, so both run ide
     Stage 2  Go time  (checked 11am–7pm, any season)   → green
     Blocked / not met                                  → red
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import config as C
 from . import forecast as F
 from . import sources as S
 from . import models as M
+from . import fog as FG
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -195,6 +196,9 @@ def fetch_raw(now_pt):
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
         "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
         "tides": S.fetch_tides(now_pt.date()),
+        # satellite cloud mask: daylight only (5 min back so the file exists)
+        "fog_now": (FG.fetch_fractions(now_pt.astimezone(timezone.utc) - timedelta(minutes=5))
+                    if 6 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None),
     }
 
 
@@ -212,6 +216,7 @@ def build_status(now=None, raw=None, prior_good=None):
     phase = M.day_phase(now_pt)
     out["day_phase"] = phase
     out["surf"] = S.surf_from(raw.get("buoy"), now)
+    out["fog_now"] = raw.get("fog_now")
     out["hmb"] = {k: (raw.get("nws") or {}).get("KHAF", {}) .get(k) if (raw.get("nws") or {}).get("KHAF") else None
                   for k in ("speed_kt", "direction_deg", "observed_at")}
     out["tides"] = raw.get("tides") or []

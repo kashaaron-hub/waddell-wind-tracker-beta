@@ -124,6 +124,8 @@ def main():
     # ---- day log, morning call, evening review, forecaster's notes
     state.setdefault("log", []).append(NOTES.snapshot(s, now_pt))
     state["log"] = state["log"][-110:]
+    from waddell import fog as FG
+    s["fog"] = FG.interpret([x for x in state["log"] if x.get("coast") is not None]) if s.get("fog_now") else None
     m2 = s["models"]["WWF-WFM-2"]
     if s["day_phase"] == "morning" and now_pt.hour >= 9 and not state.get("morning_status"):
         state["morning_status"], state["morning_headline"] = m2["status"], m2["headline"]

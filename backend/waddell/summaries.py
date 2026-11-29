@@ -35,6 +35,10 @@ LESSONS = {
     "persistence": ("Summer patterns tend to repeat: in 2026 a good day was followed by another good day 75% of the "
                     "time, a bad day by a good day only 23% of the time."),
     "season": "Each month has its own base rate; in 2026, May and July were the windiest months at the Bluff.",
+    "fog": ("The GOES-West satellite's cloud mask shows where the marine layer is every 5 minutes. When the coast "
+            "from Año Nuevo to Waddell clears while the fog bank holds offshore, the land heats, the pressure "
+            "difference sharpens and the NW flow accelerates around the point. Fog swirling north out of Monterey "
+            "Bay is the eddy. (Being tested against the 2026 season.)"),
     "forecast": ("Weather models like NWS and HRRR usually under-read the wind at Waddell because the acceleration "
                  "around Año Nuevo is smaller than their grid. Treat their peak as a floor, not a ceiling."),
 }
@@ -67,6 +71,7 @@ def facts(status, phase, review=None):
         "tides": tides[:6],
         "forecast_hours": (status.get("forecast") or {}).get("hours"),
         "review_of_last_forecast": review,
+        "satellite_fog": status.get("fog"),
     }
 
 
@@ -136,6 +141,12 @@ def template_notes(status, phase, review=None):
                 how.append(f"{c['label']}: {c['detail']}. " + LESSONS[cid])
         watch = ["A southerly showing up at Half Moon Bay late in the day usually means the session is ending.",
                  f"Sunset {status.get('sunset', '')[11:16]}: the go window closes then."]
+    fg = status.get("fog") or {}
+    if fg.get("state") and fg["state"] != "unknown":
+        how.insert(0, f"Satellite fog: {fg['text']} " + LESSONS["fog"])
+        if phase == "morning" and fg["state"] in ("fogged_in", "eddy_fog"):
+            watch.insert(0, "Fog map: watch for the coast from Año Nuevo to Waddell turning clear while the fog bank "
+                            "stays offshore. In your experience, wind follows within 30–60 min.")
     if F["gradient_sfo_sac_mb"] is not None:
         how.append(f"SFO−SAC gradient {F['gradient_sfo_sac_mb']} mb. " + LESSONS["gradient"])
     if F["inversion_f"] is not None:
@@ -221,7 +232,8 @@ def snapshot(status, now_pt):
             "buoy": status["buoy"].get("speed_kt"), "bdir": status["buoy"].get("direction_deg"),
             "hmb": nws_hmb.get("speed_kt"), "hdir": nws_hmb.get("direction_deg"),
             "eddy": bool(m2.get("eddy")), "grad": status.get("gradient", {}).get("delta_mb"),
-            "s": m2["status"]}
+            "s": m2["status"],
+            **{k: (status.get("fog_now") or {}).get(k) for k in ("coast", "offshore", "mbay", "hills")}}
 
 
 def _first(log, pred, after="00:00"):
