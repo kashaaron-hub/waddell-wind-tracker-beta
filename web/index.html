@@ -71,6 +71,13 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .ci b{font-weight:600}.ci .d{display:block;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .ci i{font-style:normal;font-weight:800;text-align:center}
 .ci.y i{color:var(--go)}.ci.n i{color:var(--no)}.ci.u i{color:var(--sub)}
+.models{background:var(--sea);padding:0 0 12px}
+.models .wrap{display:flex;gap:8px;flex-wrap:wrap}
+.models button{min-height:40px;padding:0 14px;border-radius:99px;font-size:14px;background:#134656;border-color:#2c6273}
+.models button[aria-pressed=true]{background:#e8f2f3;color:#0b3442;border-color:#e8f2f3}
+.models small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
+.tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
 .warn{background:#fff3cd;color:#5a4300;border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:14px}
 .warn:empty{display:none}
 @media(prefers-reduced-motion:no-preference){.flag{transition:background-color .6s}}
@@ -80,14 +87,20 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 <header><div class="wrap"><div><h1>Waddell Wind <small style="font-size:14px;color:#ffb44d">BETA</small></h1><small id="sub">Waddell Creek · Davenport</small></div>
 <button id="refresh" type="button">Refresh</button></div></header>
 
+<nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div></nav>
 <section class="flag" id="flag"><div class="wrap">
-  <div><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
+  <div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
   <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
 </div></section>
 
 <main class="wrap">
   <div class="warn" id="warn"></div>
   <div class="grid">
+    <article class="card wide tm" id="tmCard" hidden><h3><span id="tmTitle">Tomorrow</span> <span id="tmOk" class="ok"></span></h3>
+      <div class="num" id="tmVal"></div><div class="note" id="tmNote"></div></article>
+    <article class="card" id="estCard"><h3>Estimated Bluff wind <span id="estOk" class="ok"></span></h3>
+      <div class="num" id="estVal"></div><div class="bar"><i id="estBar"></i><b id="estMark"></b></div>
+      <div class="note" id="estNote"></div></article>
     <article class="card wide" id="fcCard"><h3><span id="fTitle">Today's model forecast</span> <span id="fOk" class="ok"></span></h3>
       <div class="num" id="fVal"></div>
       <div class="chart" id="fChart"></div><div class="hrs" id="fHrs"></div>
@@ -108,7 +121,7 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 
 <script>
 {
-const SAMPLE = {"generated_at": "2026-06-20T16:15:00Z", "status": "orange", "headline": "Standby: likely on later", "season": "summer", "phase": "standby", "standby_met": true, "go_met": false, "checks": [{"id": "preload", "stage": "standby", "label": "Pressure preload", "ok": true, "passes": true, "detail": "SFO−SAC 2.0 (≥1.5) or ACV−MRY 2.0 (≥2.5) mb"}, {"id": "heating", "stage": "standby", "label": "Inland heating", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥68°F)"}, {"id": "buoy_aligned", "stage": "standby", "label": "Buoy clocked NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (≥10 kt, 280–335°)"}, {"id": "storm", "stage": "standby", "label": "No storm gusts", "ok": true, "passes": true, "detail": "gust spread 3.8 kt (≤9)"}, {"id": "inversion", "stage": "standby", "label": "Inversion present", "ok": true, "passes": true, "detail": "BNDC1 72.0° − 458PG 58.0° = 14.0°F"}, {"id": "fog", "stage": "standby", "label": "No fog lock", "ok": true, "passes": true, "detail": "temp−dew spread 6.0°F, inversion 14.0°F"}, {"id": "eddy", "stage": "standby", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}, {"id": "gradient", "stage": "go", "label": "SFO−SAC gradient", "ok": false, "passes": false, "detail": "2.0 mb (≥2.8)"}, {"id": "wind", "stage": "go", "label": "Beach wind", "ok": true, "passes": true, "detail": "15.6 kt (≥14.5)"}, {"id": "direction", "stage": "go", "label": "Wind direction", "ok": true, "passes": true, "detail": "300° (280–330°)"}, {"id": "inland_heat", "stage": "go", "label": "Inland heat engine", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)"}, {"id": "eddy", "stage": "go", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}], "reasons": ["✗ SFO−SAC gradient: 2.0 mb (≥2.8)", "✓ Beach wind: 15.6 kt (≥14.5)", "✓ Wind direction: 300° (280–330°)", "✓ Inland heat engine: SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)", "✓ No eddy: SCXC1: 9.0 kt @ 300°"], "gradient": {"sfo_mb": 1015.0, "sac_mb": 1013.0, "delta_mb": 2.0, "threshold_mb": 2.8, "met": false, "acv_mry_mb": 2.0, "observed_at": "2026-06-20T20:56:00Z"}, "buoy": {"speed_kt": 15.6, "gust_kt": 19.4, "direction_deg": 300, "trend_kt": 4.9, "threshold_kt": 14.5, "dir_range": [280, 330], "met": true, "observed_at": "2026-06-20T20:50:00Z"}, "inversion": {"coast_station": "458PG", "coast_temp_f": 58.0, "coast_dewpoint_f": 52.0, "mountain_station": "BNDC1", "mountain_temp_f": 72.0, "delta_f": 14.0, "present": true, "fog_spread_f": 6.0}, "eddy": {"detected": false, "source": "SCXC1", "stations": [{"id": "SCXC1", "direction_deg": 300, "speed_kt": 9.0, "southerly": false}, {"id": "KWVI", "direction_deg": 300, "speed_kt": 4.0, "southerly": false}, {"id": "F2595", "direction_deg": null, "speed_kt": null, "southerly": false}]}, "forecast": {"model": "ncep_hrrr_conus", "hours": [{"hour": 8, "wind_kt": 6, "gust_kt": 10, "direction_deg": 300, "gradient_mb": 3.3, "rideable": false}, {"hour": 9, "wind_kt": 6, "gust_kt": 10, "direction_deg": 300, "gradient_mb": 3.4, "rideable": false}, {"hour": 10, "wind_kt": 6, "gust_kt": 10, "direction_deg": 300, "gradient_mb": 3.5, "rideable": false}, {"hour": 11, "wind_kt": 8.0, "gust_kt": 12.0, "direction_deg": 300, "gradient_mb": 3.6, "rideable": false}, {"hour": 12, "wind_kt": 10.5, "gust_kt": 14.5, "direction_deg": 300, "gradient_mb": 3.7, "rideable": false}, {"hour": 13, "wind_kt": 13.0, "gust_kt": 17.0, "direction_deg": 300, "gradient_mb": 3.8, "rideable": false}, {"hour": 14, "wind_kt": 15.5, "gust_kt": 19.5, "direction_deg": 300, "gradient_mb": 3.9, "rideable": true}, {"hour": 15, "wind_kt": 18.0, "gust_kt": 22.0, "direction_deg": 300, "gradient_mb": 4.0, "rideable": true}, {"hour": 16, "wind_kt": 15.5, "gust_kt": 19.5, "direction_deg": 300, "gradient_mb": 4.1, "rideable": true}, {"hour": 17, "wind_kt": 13.0, "gust_kt": 17.0, "direction_deg": 300, "gradient_mb": 4.2, "rideable": false}, {"hour": 18, "wind_kt": 10.5, "gust_kt": 14.5, "direction_deg": 300, "gradient_mb": 4.3, "rideable": false}, {"hour": 19, "wind_kt": 8.0, "gust_kt": 12.0, "direction_deg": 300, "gradient_mb": 4.4, "rideable": false}], "window": {"start_hour": 14, "end_hour": 17}, "peak_wind_kt": 18.0, "peak_gradient_mb": 4.4}, "missing_sources": []};
+const SAMPLE = {"generated_at": "2026-06-20T16:15:00Z", "status": "orange", "headline": "Likely on later", "season": "summer", "phase": "standby", "standby_met": true, "go_met": false, "checks": [{"id": "preload", "stage": "standby", "label": "Pressure preload", "ok": true, "passes": true, "detail": "SFO−SAC 2.0 (≥1.5) or ACV−MRY 2.0 (≥2.5) mb"}, {"id": "heating", "stage": "standby", "label": "Inland heating", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥68°F)"}, {"id": "buoy_aligned", "stage": "standby", "label": "Buoy clocked NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (≥10 kt, 280–335°)"}, {"id": "storm", "stage": "standby", "label": "No storm gusts", "ok": true, "passes": true, "detail": "gust spread 3.8 kt (≤9)"}, {"id": "inversion", "stage": "standby", "label": "Inversion present", "ok": true, "passes": true, "detail": "BNDC1 72.0° − 458PG 58.0° = 14.0°F"}, {"id": "fog", "stage": "standby", "label": "No fog lock", "ok": true, "passes": true, "detail": "temp−dew spread 6.0°F, inversion 14.0°F"}, {"id": "eddy", "stage": "standby", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}, {"id": "gradient", "stage": "go", "label": "SFO−SAC gradient", "ok": false, "passes": false, "detail": "2.0 mb (≥2.8)"}, {"id": "wind", "stage": "go", "label": "Beach wind", "ok": true, "passes": true, "detail": "15.6 kt (≥14.5)"}, {"id": "direction", "stage": "go", "label": "Wind direction", "ok": true, "passes": true, "detail": "300° (280–330°)"}, {"id": "inland_heat", "stage": "go", "label": "Inland heat engine", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)"}, {"id": "eddy", "stage": "go", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}], "reasons": ["✗ SFO−SAC gradient: 2.0 mb (≥2.8)", "✓ Beach wind: 15.6 kt (≥14.5)", "✓ Wind direction: 300° (280–330°)", "✓ Inland heat engine: SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)", "✓ No eddy: SCXC1: 9.0 kt @ 300°"], "gradient": {"sfo_mb": 1015.0, "sac_mb": 1013.0, "delta_mb": 2.0, "threshold_mb": 2.8, "met": false, "acv_mry_mb": 2.0, "observed_at": "2026-06-20T20:56:00Z"}, "buoy": {"speed_kt": 15.6, "gust_kt": 19.4, "direction_deg": 300, "trend_kt": 4.9, "threshold_kt": 14.5, "dir_range": [280, 330], "met": true, "observed_at": "2026-06-20T20:50:00Z"}, "inversion": {"coast_station": "458PG", "coast_temp_f": 58.0, "coast_dewpoint_f": 52.0, "mountain_station": "BNDC1", "mountain_temp_f": 72.0, "delta_f": 14.0, "present": true, "fog_spread_f": 6.0, "marine_layer_ft": null, "balloon_inversion_f": null, "balloon_valid": null}, "eddy": {"detected": false, "source": "SCXC1", "stations": [{"id": "SCXC1", "direction_deg": 300, "speed_kt": 9.0, "southerly": false}, {"id": "KWVI", "direction_deg": 300, "speed_kt": 4.0, "southerly": false}, {"id": "F2595", "direction_deg": null, "speed_kt": null, "southerly": false}]}, "models": {"WWF-WFM-1": {"id": "WWF-WFM-1", "name": "WWF-WFM-1 Beta", "kind": "Original 3-stage rules", "status": "orange", "headline": "Standby: likely on later", "summary": "Pressure gradient, inversion, inland heat and eddy rules from the original tracker.", "checks": [{"id": "preload", "stage": "standby", "label": "Pressure preload", "ok": true, "passes": true, "detail": "SFO−SAC 2.0 (≥1.5) or ACV−MRY 2.0 (≥2.5) mb"}, {"id": "heating", "stage": "standby", "label": "Inland heating", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥68°F)"}, {"id": "buoy_aligned", "stage": "standby", "label": "Buoy clocked NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (≥10 kt, 280–335°)"}, {"id": "storm", "stage": "standby", "label": "No storm gusts", "ok": true, "passes": true, "detail": "gust spread 3.8 kt (≤9)"}, {"id": "inversion", "stage": "standby", "label": "Inversion present", "ok": true, "passes": true, "detail": "BNDC1 72.0° − 458PG 58.0° = 14.0°F"}, {"id": "fog", "stage": "standby", "label": "No fog lock", "ok": true, "passes": true, "detail": "temp−dew spread 6.0°F, inversion 14.0°F"}, {"id": "eddy", "stage": "standby", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}, {"id": "gradient", "stage": "go", "label": "SFO−SAC gradient", "ok": false, "passes": false, "detail": "2.0 mb (≥2.8)"}, {"id": "wind", "stage": "go", "label": "Beach wind", "ok": true, "passes": true, "detail": "15.6 kt (≥14.5)"}, {"id": "direction", "stage": "go", "label": "Wind direction", "ok": true, "passes": true, "detail": "300° (280–330°)"}, {"id": "inland_heat", "stage": "go", "label": "Inland heat engine", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)"}, {"id": "eddy", "stage": "go", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}], "go_met": false, "standby_met": true, "valid_until": "2026-06-20T20:31:36.942653-07:00", "backtest_2026_may_aug": "9am call right 60% · go alerts 18/18 right · caught 31% of good days"}, "WWF-WFM-2": {"id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Station model (buoys + Half Moon Bay)", "status": "orange", "headline": "Likely on later", "summary": "Morning: buoy 46012 ≥ 8 kt NW with no southerly at Half Moon Bay → likely on. Day: estimated Bluff wind from buoys + Half Moon Bay ≥ 14.5 kt → go.", "checks": [{"id": "hmb_south", "stage": "model", "label": "Half Moon Bay not southerly", "ok": true, "passes": true, "detail": "KHAF 7.0 kt @ 305° (southerly = eddy: 0 of 41 such days were good)"}, {"id": "b42_south", "stage": "model", "label": "Monterey Bay buoy not southerly", "ok": true, "passes": true, "detail": "46042 15.6 kt @ 300°"}, {"id": "buoy_nw", "stage": "model", "label": "Buoy 46012 ≥ 8 kt NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (9am rule: right 83% of 2026 days)"}, {"id": "estimate", "stage": "model", "label": "Estimated Bluff ≥ 14.5 kt", "ok": false, "passes": false, "detail": "≈ 14.2 kt (16.4 mph) ± ~3 kt"}], "go_met": false, "bluff_estimate": {"mph": 16.4, "kt": 14.2, "sources": 2, "typical_error_mph": 3.5, "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"}, "eddy": false, "go_window_end": "2026-06-20T20:31:36.942653-07:00", "backtest_2026_may_aug": "9am rule right 83% · caught 83% of good days (tuned on 2026; confirm next season)"}, "WWF-NDF-1": {"id": "WWF-NDF-1", "name": "WWF-NDF-1 Beta", "kind": "Next-day forecast (evening)", "status": "green", "headline": "Tomorrow: 80% chance", "forecast_date": "2026-06-20", "chance_pct": 80, "expected_peak_kt": 20, "expected_start": "12:00", "fog_clear_estimate": "11:00–12:00", "summary": "80% chance of ≥ 14.5 kt at the Bluff tomorrow, peaking near 20 kt, wind likely from about 12:00. Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate.", "checks": [{"id": "persistence", "stage": "model", "label": "Today's session", "ok": true, "passes": true, "detail": "good today → 75% next day; bad today → 23% (2026)"}, {"id": "season", "stage": "model", "label": "Season base rate", "ok": false, "passes": false, "detail": "43% of June days were good in 2026"}, {"id": "forecast", "stage": "model", "label": "Forecast wind", "ok": true, "passes": true, "detail": "forecast NW peak 16 kt"}], "check_back": "9:00 AM", "calibration": "Heuristic: persistence + season are calibrated on 2026; forecast weighting not yet backtested."}}, "default_model": "WWF-WFM-2", "sunset": "2026-06-20T20:31:36.942653-07:00", "day_phase": "morning", "show_tomorrow": true, "bluff_estimate": {"mph": 16.4, "kt": 14.2, "sources": 2, "typical_error_mph": 3.5, "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"}, "rules_status": "orange", "rules_headline": "Standby: likely on later", "forecast": {"date": "2026-06-20", "model": "NWS hourly forecast", "hours": [{"hour": 8, "wind_kt": 4.3, "gust_kt": null, "direction_deg": 270, "gradient_mb": null, "rideable": false}, {"hour": 9, "wind_kt": 5.2, "gust_kt": null, "direction_deg": 270, "gradient_mb": null, "rideable": false}, {"hour": 10, "wind_kt": 7.0, "gust_kt": null, "direction_deg": 292, "gradient_mb": null, "rideable": false}, {"hour": 11, "wind_kt": 8.7, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 12, "wind_kt": 11.3, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 13, "wind_kt": 13.0, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 14, "wind_kt": 14.8, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": true}, {"hour": 15, "wind_kt": 15.6, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": true}, {"hour": 16, "wind_kt": 14.8, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": true}, {"hour": 17, "wind_kt": 13.0, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 18, "wind_kt": 10.4, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 19, "wind_kt": 7.8, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}], "window": {"start_hour": 14, "end_hour": 17}, "peak_wind_kt": 15.6, "peak_gradient_mb": null}, "missing_sources": []};
 const STATUS_URL = "status.json";          // same folder on GitHub Pages
 const $ = id => document.getElementById(id);
 const f = (v, d = 1) => v == null ? "—" : Number(v).toFixed(d);
@@ -136,13 +149,53 @@ function compass(dir, range) {
      ${labels}${arrow}<circle cx="100" cy="100" r="6" fill="#fff"/>`;
 }
 
+let LAST = null, LAST_SRC = null, PICK = null;
+try { PICK = localStorage.getItem("waddell:model"); } catch (_) {}
+const PHASE = { tomorrow: "Evening forecast · tomorrow", morning: "Morning prediction", today: "Live · today's wind" };
+
 function render(s, source) {
-  $("flag").className = "flag " + s.status;
-  $("headline").textContent = s.headline;
-  const nxt = s.go_met ? "All go-time checks pass" : s.standby_met ? "Standby checks pass, waiting on go-time checks"
-            : (s.checks.filter(c => !c.passes).map(c => c.label).join(" · ") || "");
-  $("reasons").replaceChildren(...[`${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt]
-    .filter(Boolean).map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  LAST = s; LAST_SRC = source;
+  const models = s.models || {};
+  const ids = Object.keys(models);
+  const sel = (PICK && models[PICK]) ? PICK : (s.default_model || ids[0]);
+  const m = models[sel] || { status: s.status, headline: s.headline, summary: "", checks: s.checks, id: "WWF-WFM-1" };
+  $("models").replaceChildren(...ids.map(id => {
+    const b = document.createElement("button"); b.type = "button";
+    b.setAttribute("aria-pressed", String(id === sel));
+    b.textContent = id + (id === s.default_model ? " ·" : "");
+    const k = document.createElement("small"); k.textContent = models[id].kind; b.append(k);
+    b.addEventListener("click", () => { PICK = id; try { localStorage.setItem("waddell:model", id); } catch (_) {} render(LAST, LAST_SRC); });
+    return b;
+  }));
+  $("flag").className = "flag " + m.status;
+  $("phase").textContent = m.id === "WWF-NDF-1" ? PHASE.tomorrow : (PHASE[s.day_phase] || "");
+  $("headline").textContent = m.headline;
+  $("reasons").replaceChildren(...[m.summary].filter(Boolean)
+    .map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+
+  // Tomorrow preview once today is decided
+  const nd = models["WWF-NDF-1"];
+  $("tmCard").hidden = !(nd && s.show_tomorrow && sel !== "WWF-NDF-1");
+  if (nd) {
+    $("tmCard").className = "card wide tm " + nd.status;
+    const fd = nd.forecast_date ? new Date(nd.forecast_date + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "";
+    $("tmTitle").textContent = "Tomorrow · " + fd;
+    $("tmVal").textContent = (nd.chance_pct ?? "—") + "% chance";
+    ok($("tmOk"), nd.status === "green", nd.name);
+    $("tmNote").textContent = nd.summary;
+  }
+  // Live Bluff estimate
+  const est = s.bluff_estimate;
+  $("estCard").hidden = !est;
+  if (est) {
+    const goKt = 14.5, top = 30;
+    setNum($("estVal"), "≈ " + f(est.kt), "kt");
+    ok($("estOk"), est.kt >= goKt, est.kt >= goKt ? "Go" : "Below");
+    $("estBar").style.width = Math.min(100, est.kt / top * 100) + "%";
+    $("estBar").style.background = est.kt >= goKt ? "var(--go)" : "var(--mid)";
+    $("estMark").style.left = (goKt / top * 100) + "%";
+    $("estNote").textContent = `${f(est.mph)} mph ± ~3 · from buoys + Half Moon Bay (calibrated on 2026 iKitesurf Bluff data)`;
+  }
   const stale = Date.now() - new Date(s.generated_at) > 45 * 60000;
   $("meta").textContent = source === "sample" ? "Sample morning · Jun 20, 9:15am" : "Updated " + ago(s.generated_at);
   if (stale && source !== "sample") { const p = document.createElement("span"); p.className = "pill"; p.textContent = "stale"; $("meta").append(p); }
@@ -204,12 +257,13 @@ function render(s, source) {
     $("fNote").textContent = `Beach wind (kt), green = rideable direction and speed. Peak gradient ${f(fc.peak_gradient_mb)} mb · model ${fc.model}. Models often under-read coastal wind; the backtest will calibrate this.`;
   }
 
-  $("cMode").textContent = s.season === "winter" ? "Winter mode" : s.season[0].toUpperCase() + s.season.slice(1);
-  const groups = [["standby", "Stage 1 · Standby (8–11am)"], ["go", "Stage 2 · Go time (11am–7pm)"]];
-  $("chk").replaceChildren(...groups.filter(([g]) => s.checks.some(c => c.stage === g)).map(([g, title]) => {
+  $("cMode").textContent = m.name || (s.season === "winter" ? "Winter mode" : s.season);
+  const checks = m.checks || s.checks;
+  const groups = [["standby", "Stage 1 · Standby (8–11am)"], ["go", "Stage 2 · Go time (11am–sunset)"], ["model", m.kind || "Checks"]];
+  $("chk").replaceChildren(...groups.filter(([g]) => checks.some(c => c.stage === g)).map(([g, title]) => {
     const col = document.createElement("div");
     const h = document.createElement("h4"); h.textContent = title; col.append(h);
-    for (const c of s.checks.filter(c => c.stage === g)) {
+    for (const c of checks.filter(c => c.stage === g)) {
       const row = document.createElement("div");
       row.className = "ci " + (c.ok === null ? "u" : c.passes ? "y" : "n");
       const ic = document.createElement("i"); ic.textContent = c.ok === null ? "–" : c.passes ? "✓" : "✗";
@@ -220,7 +274,12 @@ function render(s, source) {
     }
     return col;
   }));
-  if (s.season !== "spring" && s.season !== "summer") {
+  if (m.backtest_2026_may_aug || m.calibration) {
+    const n = document.createElement("div"); n.className = "note";
+    n.textContent = "2026 test (May–Aug): " + (m.backtest_2026_may_aug || m.calibration);
+    $("chk").append(n);
+  }
+  if (m.id === "WWF-WFM-1" && s.season !== "spring" && s.season !== "summer") {
     const n = document.createElement("div"); n.className = "note";
     n.textContent = "No standby stage in " + s.season + "; only go-time rules apply.";
     $("chk").append(n);

@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from . import config as C
 from . import forecast as F
 from . import sources as S
+from . import models as M
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -140,7 +141,7 @@ def evaluate(raw, now):
         "headline": headline,
         "season": season,
         "phase": ("standby" if now_pt.hour in C.STAGE1_HOURS else
-                  "go" if now_pt.hour in C.STAGE2_HOURS else "off-hours"),
+                  "go" if C.STAGE2_HOURS.start <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else "off-hours"),
         "standby_met": standby_met,
         "go_met": go_met,
         "checks": s1 + s2,
@@ -177,9 +178,9 @@ def buoy_trend(hist):
 
 
 def forecast_day(now_pt):
-    """Today until 7pm, then tomorrow (the evening check is for the next session)."""
+    """Today until sunset, then tomorrow (the evening check is for the next session)."""
     from datetime import timedelta
-    return (now_pt + timedelta(days=1 if now_pt.hour >= 19 else 0)).strftime("%Y-%m-%d")
+    return (now_pt + timedelta(days=1 if now_pt >= M.sunset_pt(now_pt.date()) else 0)).strftime("%Y-%m-%d")
 
 
 def fetch_raw(now_pt):
@@ -188,6 +189,7 @@ def fetch_raw(now_pt):
     return {
         "nws": {sid: S.nws_obs(sid) for sid in C.NWS_STATIONS},
         "buoy": S.ndbc_history(C.BUOY_ID),
+        "buoy_46042": S.ndbc_history("46042"),
         "synoptic": syn,
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
@@ -195,11 +197,26 @@ def fetch_raw(now_pt):
     }
 
 
-def build_status(now=None, raw=None):
-    """raw lets tests inject data instead of fetching."""
+def build_status(now=None, raw=None, prior_good=None):
+    """raw lets tests inject data instead of fetching. prior_good: was the most recent session day good?"""
     now = now or datetime.now(timezone.utc)
-    raw = raw if raw is not None else fetch_raw(now.astimezone(PT))
+    now_pt = now.astimezone(PT)
+    raw = raw if raw is not None else fetch_raw(now_pt)
     out = evaluate(raw, now)
+    models = {m["id"]: m for m in (M.wfm1(out, now_pt), M.wfm2(raw, out, now_pt), M.ndf1(raw, out, now_pt, prior_good))}
+    default = M.default_model(now_pt)
+    out["models"] = models
+    out["default_model"] = default
+    out["sunset"] = M.sunset_pt(now_pt.date()).isoformat()
+    phase = M.day_phase(now_pt)
+    out["day_phase"] = phase
+    # once today's session is decided (confirmed good, or late afternoon without wind), preview tomorrow too
+    out["show_tomorrow"] = phase == "tomorrow" or (phase == "today" and (
+        prior_good is True or (now_pt.hour >= 16 and models["WWF-WFM-2"]["status"] == "red")))
+    out["bluff_estimate"] = models["WWF-WFM-2"]["bluff_estimate"]
+    # top-level flag follows the default model (older clients read these)
+    out["rules_status"], out["rules_headline"] = out["status"], out["headline"]
+    out["status"], out["headline"] = models[default]["status"], models[default]["headline"]
     nws = raw.get("nws") or {}
     missing = [s for s in ("KSFO", "KSAC") if not (nws.get(s) or {}).get("pressure_mb")]
     if not raw.get("buoy"):

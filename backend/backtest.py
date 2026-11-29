@@ -27,6 +27,7 @@ import requests
 from waddell import config as C
 from waddell import sources as S
 from waddell.engine import evaluate
+from waddell import models as MD
 
 PT = ZoneInfo("America/Los_Angeles")
 UTC = timezone.utc
@@ -88,13 +89,13 @@ def fetch_buoy(year, months):
     """Annual file if published, else monthly files. Returns rows oldest→newest."""
     rows = []
     try:
-        raw = cached(f"ndbc_{year}.txt.gz",
+        raw = cached(f"ndbc_{C.BUOY_ID}_{year}.txt.gz",
                      f"https://www.ndbc.noaa.gov/data/historical/stdmet/{C.BUOY_ID}h{year}.txt.gz", binary=True)
         rows = S.parse_ndbc(gzip.decompress(raw).decode(), max_rows=10**7)
     except Exception:
         for m in months:
             try:
-                raw = cached(f"ndbc_{year}_{m:02d}.txt.gz",
+                raw = cached(f"ndbc_{C.BUOY_ID}_{year}_{m:02d}.txt.gz",
                              f"https://www.ndbc.noaa.gov/data/stdmet/{MONTHS[m-1]}/{C.BUOY_ID}{m:x}{year}.txt.gz",
                              binary=True)
                 rows += S.parse_ndbc(gzip.decompress(raw).decode(), max_rows=10**7)
@@ -178,11 +179,15 @@ def snapshot(series_by_id, t):
     return snap
 
 
+B42 = []          # Monterey Bay buoy rows, loaded in main()
+
+
 def raw_at(t, nws, buoy_rows, syn, sounding=None):
     """Rebuild the live `raw` dict as it would have looked at time t."""
     hist = [r for r in buoy_rows if datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00")) <= t]
     snd = sounding if sounding and datetime.fromisoformat(sounding["valid"].replace("Z", "+00:00")) <= t else None
-    return {"nws": snapshot(nws, t), "buoy": list(reversed(hist))[:18],
+    h42 = [r for r in B42 if t - timedelta(hours=2) <= datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00")) <= t]
+    return {"nws": snapshot(nws, t), "buoy": list(reversed(hist))[:18], "buoy_46042": list(reversed(h42))[:6],
             "synoptic": snapshot(syn, t), "ridge_fallback": None, "sounding": snd}
 
 
@@ -231,6 +236,20 @@ def score_day(day, nws, buoy_by_day, syn, sounding=None):
             if first_go is None and h in C.STAGE2_HOURS and e["go_met"]:
                 first_go = f"{h}:{mi:02d}"
 
+    t9 = pt_time(day, MORNING_HOUR)
+    base9 = evaluate(raw_at(t9, nws, rows, syn, sounding), t9)
+    w2_9 = MD.wfm2(raw_at(t9, nws, rows, syn, sounding), base9, t9.astimezone(PT))
+    w2_go, streak = None, 0
+    sunset = MD.sunset_pt(day)
+    for h in range(11, 21):
+        for mi in (0, 15, 30, 45):
+            t = pt_time(day, h, mi)
+            if t.astimezone(PT) >= sunset or w2_go: continue
+            rw = raw_at(t, nws, rows, syn, sounding)
+            st = MD.wfm2(rw, evaluate(rw, t), t.astimezone(PT))["status"]
+            streak = streak + 1 if st == "green" else 0
+            if streak >= 2: w2_go = f"{h}:{mi:02d}"
+
     eddy_clear = None
     seen = False
     for h in range(6, 15):
@@ -263,6 +282,9 @@ def score_day(day, nws, buoy_by_day, syn, sounding=None):
         "afternoon_peak_kt": max((r["speed_kt"] for r in aft), default=""),
         "afternoon_rideable_min": ride_min,
         "auto_truth": ("good" if ride_min >= GOOD_MINUTES else "no") if aft else "",
+        "wfm2_9am": w2_9["status"],
+        "wfm2_go_at": w2_go or "",
+        "wfm2_est_9am_kt": (w2_9.get("bluff_estimate") or {}).get("kt", ""),
         "your_label": "",
     }
 
@@ -323,6 +345,14 @@ def main():
 
     nws = fetch_pressure(d0 - timedelta(days=1), d1 + timedelta(days=1))
     buoy = fetch_buoy(a.year, range(d0.month, d1.month + 1))
+    global B42
+    bid = C.BUOY_ID
+    try:
+        C.BUOY_ID = "46042"
+        B42 = fetch_buoy(a.year, range(d0.month, d1.month + 1))
+    finally:
+        C.BUOY_ID = bid
+    print(f"Buoy 46042: {len(B42)} obs")
     syn = fetch_synoptic(d0, d1)
     if len(buoy) > 1:
         gaps = sorted((datetime.fromisoformat(b["observed_at"].replace("Z", "+00:00")) -

@@ -77,7 +77,7 @@ def test_parsers():
 def test_summer_go():
     s = build_status(at(2026, 6, 20, 13), raw())
     assert s["season"] == "summer" and s["phase"] == "go"
-    assert s["status"] == "green", failing(s)
+    assert s["rules_status"] == "green", failing(s)
     assert s["buoy"]["trend_kt"] == 4.9
 
 
@@ -88,18 +88,18 @@ def test_summer_inland_heat_blocks_go():
 
 def test_standby_orange_when_gradient_only_preloaded():
     s = build_status(at(2026, 6, 20, 9), raw(sfo=1015.0))            # 2.0 mb: preload yes, go no
-    assert s["standby_met"] and not s["go_met"] and s["status"] == "orange"
+    assert s["standby_met"] and not s["go_met"] and s["rules_status"] == "orange"
 
 
 def test_fog_lock_and_mixed_layer():
     s = build_status(at(2026, 6, 20, 9), raw(sfo=1015.0, ridge_f=60.0, coast_f=58.0, coast_dew=57.0))
-    assert "fog" in failing(s) and s["status"] == "red" and s["headline"] == "No fog lock failed"
+    assert "fog" in failing(s) and s["rules_status"] == "red" and s["rules_headline"] == "No fog lock failed"
     s = build_status(at(2026, 6, 20, 9), raw(sfo=1015.0, ridge_f=55.0, coast_f=58.0))
     assert "inversion" in failing(s)
 
 
 def test_eddy_original_thresholds():
-    assert build_status(at(2026, 6, 20, 13), raw(eddy_dir=180))["headline"] == "Eddy active"
+    assert build_status(at(2026, 6, 20, 13), raw(eddy_dir=180))["rules_headline"] == "Eddy active"
     s = build_status(at(2026, 6, 20, 13), raw(eddy_dir=180, eddy_kt=5.0))   # 5 kt < 8 mph
     assert not s["eddy"]["detected"]
 
@@ -108,9 +108,9 @@ def test_missing_optional_data_passes_required_fails():
     r = raw()
     r["synoptic"] = {}
     s = build_status(at(2026, 6, 20, 13), r)
-    assert s["status"] == "green" and "Synoptic" not in s["missing_sources"]   # switched off, not "missing"
+    assert s["rules_status"] == "green" and "Synoptic" not in s["missing_sources"]   # switched off, not "missing"
     r["buoy"] = []
-    assert build_status(at(2026, 6, 20, 13), r)["status"] == "red"
+    assert build_status(at(2026, 6, 20, 13), r)["rules_status"] == "red"
 
 
 # ------------------------------------------------------------------ winter / spring
@@ -118,7 +118,7 @@ def test_winter_rules():
     s = build_status(at(2026, 12, 10, 13), raw())
     assert s["season"] == "winter" and s["buoy"]["dir_range"] == [280, 345]
     assert s["standby_met"] is None and s["gradient"]["threshold_mb"] == 3.0
-    assert any(c["id"] == "gusts" for c in s["checks"]) and s["status"] == "green"
+    assert any(c["id"] == "gusts" for c in s["checks"]) and s["rules_status"] == "green"
 
 
 def test_spring_starts_feb_22():
@@ -131,7 +131,9 @@ def fresh():
     return {"date": "x", "stage1_fired": False, "stage2_fired": False, "stage2b_fired": False}
 
 
-def test_alert_stages():
+def test_alert_stages(monkeypatch):
+    import monitor
+    monkeypatch.setattr(monitor, "ALERT_MODEL", "WWF-WFM-1")
     r = raw(sfo=1015.0)
     t = at(2026, 6, 20, 8, 15)
     assert alerts_due(build_status(t, r), fresh(), t.astimezone(PT))[0] == "stage1_fired"
@@ -171,7 +173,7 @@ def test_eddy_from_nws_kwvi_when_no_synoptic():
         "timestamp": "2026-06-20T20:56:00+00:00",
         "windSpeed": {"unitCode": "wmoUnit:km_h-1", "value": 20.0}, "windDirection": {"value": 180}}}]})
     s = build_status(at(2026, 6, 20, 13), r)
-    assert s["eddy"]["source"] == "KWVI" and s["eddy"]["detected"] and s["status"] == "red"
+    assert s["eddy"]["source"] == "KWVI" and s["eddy"]["detected"] and s["rules_status"] == "red"
 
     periods = [{"startTime": f"2026-06-20T{h:02d}:00:00-07:00", "windSpeed": f"{w} mph", "windDirection": d}
                for h, w, d in [(10, 8, "W"), (13, "15 to 20", "NW"), (14, 20, "WNW"), (15, 22, "SSW")]]
@@ -197,5 +199,46 @@ def test_sounding_parse_and_inversion():
     r["synoptic"], r["sounding"] = {}, snd                # no BNDC1 → balloon stands in
     s = build_status(at(2026, 6, 20, 9), r)
     assert s["inversion"]["mountain_station"].startswith("OAK balloon")
-    assert s["inversion"]["delta_f"] > 0 and s["status"] == "orange"
+    assert s["inversion"]["delta_f"] > 0 and s["rules_status"] == "orange"
     assert s["inversion"]["marine_layer_ft"] == 1083
+
+
+# ------------------------------------------------------------------ named models
+def khaf(kt, deg):
+    return S.parse_nws_obs({"features": [{"properties": {"timestamp": "2026-06-20T16:00:00+00:00",
+        "windSpeed": {"unitCode": "wmoUnit:km_h-1", "value": kt * 1.852}, "windDirection": {"value": deg}}}]})
+
+
+def test_wfm2_flow_and_eddy():
+    r = raw()                                    # buoy 15.6 kt @ 300
+    r["nws"]["KHAF"] = khaf(9, 310)
+    r["buoy_46042"] = S.parse_ndbc(NDBC)
+    m = build_status(at(2026, 6, 20, 9), r)
+    assert m["day_phase"] == "morning" and m["default_model"] == "WWF-WFM-2"
+    w2 = m["models"]["WWF-WFM-2"]
+    assert w2["status"] in ("orange", "green") and w2["bluff_estimate"]["mph"] > 0
+    d = build_status(at(2026, 6, 20, 14), r)
+    assert d["day_phase"] == "today" and d["models"]["WWF-WFM-2"]["headline"].startswith(("Green", "Building", "Red"))
+    r["nws"]["KHAF"] = khaf(8, 190)              # southerly at Half Moon Bay = eddy
+    e = build_status(at(2026, 6, 20, 14), r)["models"]["WWF-WFM-2"]
+    assert e["status"] == "red" and e["headline"].startswith("Eddy")
+
+
+def test_ndf_evening_forecast():
+    from waddell.forecast import parse_nws_hourly
+    periods = [{"startTime": f"2026-06-21T{h:02d}:00:00-07:00", "windSpeed": f"{w} mph", "windDirection": "NW"}
+               for h, w in [(10, 8), (12, 12), (14, 16), (16, 17), (18, 10)]]
+    r = raw(); r["forecast"] = parse_nws_hourly({"properties": {"periods": periods}}, "2026-06-21")
+    s = build_status(at(2026, 6, 20, 21), r, prior_good=True)
+    assert s["day_phase"] == "tomorrow" and s["default_model"] == "WWF-NDF-1" and s["show_tomorrow"]
+    n = s["models"]["WWF-NDF-1"]
+    assert n["forecast_date"] == "2026-06-21" and n["chance_pct"] >= 65 and n["check_back"] == "9:00 AM"
+    bad = build_status(at(2026, 6, 20, 21), r, prior_good=False)["models"]["WWF-NDF-1"]
+    assert bad["chance_pct"] < n["chance_pct"]
+
+
+def test_sunset_window():
+    from waddell.models import sunset_pt
+    from datetime import date
+    assert sunset_pt(date(2026, 6, 21)).strftime("%H:%M") in ("20:31", "20:32", "20:33", "20:34", "20:35")
+    assert sunset_pt(date(2026, 12, 21)).hour == 16

@@ -15,7 +15,10 @@ from datetime import datetime, timezone
 import requests
 
 from waddell import config as C
+from waddell import models as M
 from waddell.engine import PT, build_status
+
+ALERT_MODEL = os.environ.get("ALERT_MODEL", "WWF-WFM-2")   # which model sends Telegram alerts
 
 OUT_DIR = os.environ.get("OUT_DIR", "public")
 STATUS_FILE = os.path.join(OUT_DIR, "status.json")
@@ -23,14 +26,18 @@ STATE_FILE = os.path.join(OUT_DIR, "state.json")
 
 
 def load_state(today):
+    prev = {}
     try:
         with open(STATE_FILE) as f:
-            s = json.load(f)
-        if s.get("date") == today:
-            return s
+            prev = json.load(f)
+        if prev.get("date") == today:
+            return prev
     except (OSError, ValueError):
         pass
-    return {"date": today, "stage1_fired": False, "stage2_fired": False, "stage2b_fired": False}
+    # new day: carry yesterday's outcome forward for the next-day model
+    return {"date": today, "stage1_fired": False, "stage2_fired": False, "stage2b_fired": False,
+            "wfm2_green_runs": 0, "today_good": None,
+            "yesterday_good": prev.get("today_good", prev.get("yesterday_good"))}
 
 
 def telegram(text):
@@ -48,6 +55,8 @@ def telegram(text):
 
 def alerts_due(s, state, now_pt):
     """Pure: which alert (if any) to send now. Returns (state_key, message) or None."""
+    if ALERT_MODEL == "WWF-WFM-2" and "models" in s:
+        return alerts_wfm2(s, state, now_pt)
     h, m = now_pt.hour, now_pt.minute
     g, b = s["gradient"], s["buoy"]
     if h in C.STAGE1_HOURS and s["standby_met"] and not state["stage1_fired"]:
@@ -55,12 +64,13 @@ def alerts_due(s, state, now_pt):
             "🏎️ *Waddell Standby Alert (Stage 1)*\n"
             f"Pressure preload is locked (+{g['delta_mb']} mb) and buoy flow has clocked NW ({b['speed_kt']} kts).\n"
             "Inversion profile is solid. Pack your gear, likely Go Time later!")
-    if h in C.STAGE2_HOURS and s["go_met"] and not state["stage2_fired"]:
+    in_go = h >= C.STAGE2_HOURS.start and now_pt < M.sunset_pt(now_pt.date())
+    if in_go and s["go_met"] and not state["stage2_fired"]:
         return "stage2_fired", (
             "🚨 *Waddell GO TIME! (Stage 2 Confirmed)*\n"
             f"*Wind*: {b['speed_kt']} kts @ {b['direction_deg']}° (gust {b['gust_kt']})\n"
             f"*SFO-SAC Gradient*: +{g['delta_mb']} mb\nLoad up and head out!")
-    if ((h, m) >= C.STAGE2B_AT and h in C.STAGE2_HOURS and state["stage1_fired"]
+    if ((h, m) >= C.STAGE2B_AT and in_go and state["stage1_fired"]
             and not state["stage2_fired"] and not state["stage2b_fired"]):
         return "stage2b_fired", (
             "🟡 *Waddell Update (Stage 2b)*\n"
@@ -68,18 +78,46 @@ def alerts_due(s, state, now_pt):
     return None
 
 
+def alerts_wfm2(s, state, now_pt):
+    """WWF-WFM-2 alerts: morning 'likely on', confirmed go (2 runs in a row), and a stalled-morning update."""
+    m = s["models"]["WWF-WFM-2"]; est = m.get("bluff_estimate") or {}
+    h = now_pt.hour
+    sunset = M.sunset_pt(now_pt.date())
+    if 8 <= h < 11 and m["status"] == "orange" and not state["stage1_fired"]:
+        return "stage1_fired", ("🏎️ *Waddell: likely on later* (WWF-WFM-2)\n"
+                                f"Buoy set up NW, no southerly at Half Moon Bay. Bluff estimate now ≈ {est.get('kt', '—')} kt.\n"
+                                "On 2026 data this morning setup was right 81% of the time. Watch for the go alert.")
+    if m["status"] == "green" and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
+        return "stage2_fired", ("🚨 *Waddell GO* (WWF-WFM-2)\n"
+                                f"Bluff estimated ≈ {est.get('kt', '—')} kt (± ~3) for 30+ min.\n"
+                                f"Buoy {s['buoy']['speed_kt']} kt @ {s['buoy']['direction_deg']}°. Head out!")
+    if (h, now_pt.minute) >= (12, 30) and state["stage1_fired"] and not state["stage2_fired"] and not state["stage2b_fired"] \
+            and m["status"] == "red":
+        return "stage2b_fired", f"🟡 *Waddell update*: morning setup stalled ({m['headline']}). Hold off for now."
+    return None
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     now = datetime.now(timezone.utc)
     now_pt = now.astimezone(PT)
-    s = build_status(now)
+    state = load_state(now_pt.strftime("%Y-%m-%d"))
+    prior = state.get("today_good") if now_pt >= M.sunset_pt(now_pt.date()) else state.get("yesterday_good")
+    s = build_status(now, prior_good=prior)
     with open(STATUS_FILE, "w") as f:
         json.dump(s, f, indent=2)
     print(f"[{s['season']} · {s['phase']}] {s['status'].upper()}: {s['headline']}")
     for c in s["checks"]:
         print(f"  {'✓' if c['passes'] else '✗'} {c['stage']:<7} {c['label']}: {c['detail']}")
 
-    state = load_state(now_pt.strftime("%Y-%m-%d"))
+    # track today's outcome for tomorrow's forecast: 2+ consecutive green runs of WWF-WFM-2 ≈ 30 min of go wind
+    green = s["models"]["WWF-WFM-2"]["status"] == "green"
+    state["wfm2_green_runs"] = state.get("wfm2_green_runs", 0) + 1 if green else 0
+    if state["wfm2_green_runs"] >= 4:                       # ~1 h+ estimated go wind
+        state["today_good"] = True
+    elif now_pt >= M.sunset_pt(now_pt.date()) and state.get("today_good") is None:
+        state["today_good"] = False
+    print(f"Default model {s['default_model']}: " + " | ".join(f"{k}: {v['status']} – {v['headline']}" for k, v in s["models"].items()))
     due = alerts_due(s, state, now_pt)
     if due and telegram(due[1]):
         state[due[0]] = True
