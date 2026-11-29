@@ -87,10 +87,10 @@ def alerts_wfm2(s, state, now_pt):
     m = s["models"]["WWF-WFM-2"]; est = m.get("bluff_estimate") or {}
     h = now_pt.hour
     sunset = M.sunset_pt(now_pt.date())
-    if 8 <= h < 11 and m["status"] == "orange" and not state["stage1_fired"]:
+    if 8 <= h < 11 and m["status"] == "orange" and (m.get("chance_pct") or 0) >= 65 and not state["stage1_fired"]:
         return "stage1_fired", ("🏎️ *Waddell: load the car* (WWF-WFM-2)\n"
                                 f"Buoy set up NW, no southerly at Half Moon Bay. Bluff estimate now ≈ {est.get('kt', '—')} kt.\n"
-                                "On 2026 data this morning setup was right 81% of the time. Watch for the go alert.")
+                                f"{m.get('chance_pct')}% chance: {m.get('chance_basis', '')}. Watch for the go alert.")
     if m["status"] == "green" and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
         return "stage2_fired", ("🚨 *Waddell: wind is good, get out there* (WWF-WFM-2)\n"
                                 f"Bluff estimated ≈ {est.get('kt', '—')} kt (± ~3) for 30+ min.\n"

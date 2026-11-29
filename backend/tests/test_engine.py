@@ -265,3 +265,15 @@ def test_notes_and_review():
     rv = N.review_text({"ndf_chance": 70, "ndf_date": "2026-06-20", "morning_status": "orange", "morning_headline": "Load the car"},
                        False, [{"t": f"{h}:00", "est": 10, "buoy": 5, "bdir": 300, "eddy": True, "grad": 1.5, "s": "red"} for h in range(10, 20)])
     assert "wrong" in rv["text"] and "eddy" in rv["why"]
+
+
+def test_fog_changes_chance():
+    r = raw(); r["nws"]["KHAF"] = khaf(4, 310); r["buoy_46042"] = []
+    for row in r["buoy"]:
+        row["speed_kt"] = 9.0                       # set up NW, but not blowing yet → "load the car"
+    r["fog_now"] = {"coast": 0.1, "offshore": 1.0, "mbay": 0.5}
+    clear = build_status(at(2026, 6, 20, 9), r)["models"]["WWF-WFM-2"]
+    r["fog_now"] = {"coast": 0.95, "offshore": 1.0, "mbay": 0.9}
+    foggy = build_status(at(2026, 6, 20, 9), r)["models"]["WWF-WFM-2"]
+    assert clear["chance_pct"] > foggy["chance_pct"] and "satellite fog" in clear["chance_basis"]
+    assert any(c["id"] == "fog" and c["ok"] is False for c in foggy["checks"])

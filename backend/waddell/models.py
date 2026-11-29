@@ -86,6 +86,20 @@ CHANCE_WFM2 = {"green": (20, 20), "orange_13": (13, 14), "orange_10": (13, 17), 
                "red_lo": (4, 49), "red": (5, 11)}
 
 
+# With satellite fog (coast cloud ≥ 70% at the morning check = "fog"), 2026 May–Aug
+CHANCE_WFM2_FOG = {"green": (20, 20), "orange_strong_clear": (21, 24), "orange_strong_fog": (5, 7),
+                   "orange_weak_clear": (3, 5), "orange_weak_fog": (1, 6), "red_clear": (3, 16), "red_fog": (6, 44)}
+
+
+def wfm2_fog_key(status, est_kt, coast_cloud):
+    fog = "_fog" if coast_cloud >= 0.7 else "_clear"
+    if status == "green":
+        return "green"
+    if status == "orange":
+        return ("orange_strong" if (est_kt or 0) >= 10 else "orange_weak") + fog
+    return "red" + fog
+
+
 def chance(table, key):
     g, n = table[key]
     pct = round(100 * g / n)
@@ -160,8 +174,26 @@ def wfm2(raw, base, now_pt):
             status, headline = "orange", "Building: be ready"
         else:
             status, headline = "red", "Red light: not enough wind"
-    extra = chance(CHANCE_WFM2, wfm2_chance_key(status, est and est["kt"])) if morning and not eddy else (
-        chance(CHANCE_WFM2, "red_lo") if morning else {})
+    coast = (raw.get("fog_now") or {}).get("coast")
+    checks.append(chk("fog", "Coast clear of fog (satellite)", None if coast is None else coast < 0.7,
+                      "—" if coast is None else f"{int(coast * 100)}% cloud Año Nuevo–Waddell (clear by 10am: 67% of days good; never cleared: 13%)"))
+    if morning and not eddy and coast is not None:
+        extra = chance(CHANCE_WFM2_FOG, wfm2_fog_key(status, est and est["kt"], coast))
+        extra["chance_basis"] += " (with satellite fog)"
+    elif morning and not eddy:
+        extra = chance(CHANCE_WFM2, wfm2_chance_key(status, est and est["kt"]))
+    else:
+        extra = chance(CHANCE_WFM2, "red_lo") if morning else {}
+    # the morning headline follows the calibrated chance, so words and numbers never disagree
+    if morning and not eddy and status != "green" and extra.get("chance_pct") is not None:
+        p = extra["chance_pct"]
+        foggy = coast is not None and coast >= 0.7
+        if p >= 65:
+            status, headline = "orange", "Load the car: wind likely later"
+        elif p >= 40:
+            status, headline = "orange", "Maybe: stay posted" + (" (waiting on the fog)" if foggy else "")
+        else:
+            status, headline = "red", "Probably not today" + (": coast fogged in" if foggy else "")
     return {
         **extra,
         "id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Station model (buoys + Half Moon Bay)",
