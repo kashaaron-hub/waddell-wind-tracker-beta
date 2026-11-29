@@ -24,7 +24,7 @@ Seasons: **spring** Feb 22–May 31 · **summer** Jun–Aug · **fall** Sep–Oc
 
 **Stage 1 Standby** (spring/summer, alert 8–11am) → 🟠
 pressure preload (SFO−SAC ≥ 1.5 or ACV−MRY ≥ 2.5 mb) · summer inland heating (SAC ≥ 64°F at 8am, ≥ 68°F from 9am) ·
-buoy ≥ 10 kt from 280–335° · gust spread ≤ 9 kt · inversion > 0 (BNDC1, else highest station >1800 ft within 15 mi, minus 458PG/KHAF) ·
+buoy ≥ 10 kt from 280–335° · gust spread ≤ 9 kt · inversion > 0 (ridge temp: BNDC1 → highest Synoptic station >1800 ft → **Oakland 12Z balloon at 2,000 ft**; minus coast temp 458PG/KHAF) ·
 no fog lock (temp−dew ≤ 1.5°F with inversion < 4°F) · no eddy
 
 **Stage 2 Go time** (alert 11am–7pm) → 🟢
@@ -62,7 +62,7 @@ Columns worth watching: `morning_fails` (which rule blocked the 9am call), `stag
 
 ## Data-source notes
 - **iKitesurf / WeatherFlow** (Waddell Bluff / Nearshore): the membership is for personal viewing only, so don't scrape it. API access to stations you don't own needs a commercial agreement; email support@weatherflow.com with a proposal.
-- **Synoptic:** the Weather API now needs a paid plan (free API access is .edu-only, otherwise a 14-day trial). The account returns 403, and the original script failed silently for the same reason. Without it the app falls back to free sources: coast temp/dewpoint from KHAF and the eddy from KWVI, both via NWS. **Still missing: the ridge temperature (BNDC1)**, so the inversion and fog-lock checks are skipped. Options: a free sounding (Oakland 12Z), or a paid Synoptic plan.
+- **Synoptic:** the Weather API now needs a paid plan (free API access is .edu-only, otherwise a 14-day trial). The account returns 403, and the original script failed silently for the same reason. Without it the app falls back to free sources: coast temp/dewpoint from KHAF and the eddy from KWVI, both via NWS. The ridge temperature now comes from the **Oakland weather balloon** (free via Iowa State IEM): its temperature at 2,000 ft stands in for BNDC1, and the app also shows the marine-layer depth (inversion base).
 - **Forecast:** NWS hourly forecast first; Open-Meteo HRRR when reachable (it's intermittent from GitHub runners). After 7pm it shows tomorrow.
 - Free: NDBC, NWS, IEM ASOS archive (used by the backtest).
 

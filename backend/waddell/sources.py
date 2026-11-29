@@ -183,3 +183,60 @@ def synoptic_latest(stations):
     except Exception as e:
         print(f"Synoptic failed: {http_error(e)}")
         return {}
+
+
+# ---------------------------------------------------------------- Oakland sounding (IEM)
+M_TO_FT = 3.28084
+
+
+def parse_sounding(payload, ridge_ft):
+    """IEM RAOB JSON → ridge-height temp, marine-layer (inversion base) depth, inversion strength."""
+    profs = payload.get("profiles") or []
+    if not profs:
+        return None
+    prof = profs[0]
+    levels = sorted(((lv["hght"], lv["tmpc"]) for lv in prof.get("profile", [])
+                     if lv.get("hght") is not None and lv.get("tmpc") is not None), key=lambda x: x[0])
+    if len(levels) < 3:
+        return None
+    target = ridge_ft / M_TO_FT
+    ridge_c = None
+    for (h0, t0), (h1, t1) in zip(levels, levels[1:]):
+        if h0 <= target <= h1:
+            ridge_c = t0 + (t1 - t0) * (target - h0) / ((h1 - h0) or 1)
+            break
+    low = [lv for lv in levels if lv[0] <= 3000]                   # lowest 3 km
+    base = next((i for i in range(1, len(low)) if low[i][1] > low[i - 1][1]), None)
+    base_ft = top_c = None
+    if base is not None:
+        base_ft = round(low[base - 1][0] * M_TO_FT)
+        top_c = max(t for _, t in low[base:])
+    return {
+        "station": prof.get("station") or C.SOUNDING_STATION,
+        "valid": iso(prof.get("valid")),
+        "ridge_temp_f": c_to_f(ridge_c),
+        "marine_layer_ft": base_ft,
+        "inversion_strength_f": None if base is None else round((top_c - low[base - 1][1]) * 9 / 5, 1),
+        "surface_temp_f": c_to_f(levels[0][1]),
+    }
+
+
+def fetch_sounding(now_utc, station=None):
+    """Latest Oakland balloon within SOUNDING_MAX_AGE_H (tries 12Z today, 00Z today, 12Z yesterday)."""
+    from datetime import timedelta
+    station = station or C.SOUNDING_STATION
+    day = now_utc.replace(minute=0, second=0, microsecond=0)
+    for ts in [day.replace(hour=12), day.replace(hour=0), (day - timedelta(days=1)).replace(hour=12)]:
+        if ts > now_utc or now_utc - ts > timedelta(hours=C.SOUNDING_MAX_AGE_H):
+            continue
+        try:
+            r = requests.get("https://mesonet.agron.iastate.edu/json/raob.py",
+                             params={"ts": ts.strftime("%Y%m%d%H%M"), "station": station},
+                             headers={"User-Agent": C.USER_AGENT}, timeout=20)
+            r.raise_for_status()
+            snd = parse_sounding(r.json(), C.SOUNDING_RIDGE_FT)
+            if snd and snd["ridge_temp_f"] is not None:
+                return snd
+        except Exception as e:
+            print(f"Sounding {station} {ts:%Y-%m-%d %HZ} failed: {e}")
+    return None

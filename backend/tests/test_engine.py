@@ -178,3 +178,24 @@ def test_eddy_from_nws_kwvi_when_no_synoptic():
     fc = parse_nws_hourly({"properties": {"periods": periods}}, "2026-06-20")
     assert [h["rideable"] for h in fc["hours"]] == [False, True, True, False]
     assert fc["window"] == {"start_hour": 13, "end_hour": 15} and fc["peak_wind_kt"] == 19.1
+
+
+# ------------------------------------------------------------------ Oakland balloon
+SOUNDING = {"profiles": [{"station": "KOAK", "valid": "2026-06-20T12:00:00Z", "profile": [
+    {"pres": 1015, "hght": 3, "tmpc": 14.0}, {"pres": 1000, "hght": 120, "tmpc": 13.0},
+    {"pres": 975, "hght": 330, "tmpc": 12.0}, {"pres": 950, "hght": 550, "tmpc": 20.0},
+    {"pres": 925, "hght": 780, "tmpc": 22.0}, {"pres": 900, "hght": 1000, "tmpc": 21.0},
+    {"pres": 850, "hght": 1460, "tmpc": 18.0}, {"pres": 800, "hght": 1950, "tmpc": None}]}]}
+
+
+def test_sounding_parse_and_inversion():
+    snd = S.parse_sounding(SOUNDING, 2000)
+    assert snd["marine_layer_ft"] == 1083                 # base at 330 m
+    assert snd["inversion_strength_f"] == 18.0            # 12 → 22 °C
+    assert snd["ridge_temp_f"] == 68.9                    # 609.6 m: 20 + 2*(59.6/230) °C ≈ 20.5 °C
+    r = raw(sfo=1015.0)
+    r["synoptic"], r["sounding"] = {}, snd                # no BNDC1 → balloon stands in
+    s = build_status(at(2026, 6, 20, 9), r)
+    assert s["inversion"]["mountain_station"].startswith("OAK balloon")
+    assert s["inversion"]["delta_f"] > 0 and s["status"] == "orange"
+    assert s["inversion"]["marine_layer_ft"] == 1083

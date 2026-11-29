@@ -14,6 +14,9 @@ BUOY_ID = "46012"
 COAST_STATION = "458PG"              # coast temp/dewpoint; falls back to KHAF (NWS)
 RIDGE_STATION = "BNDC1"              # inversion; falls back to highest Synoptic station >1800 ft within 15 mi
 RIDGE_FALLBACK_MIN_FT = 1800
+SOUNDING_STATION = "OAK"             # Oakland weather balloon (00Z/12Z), via Iowa State IEM — free
+SOUNDING_RIDGE_FT = 2000             # balloon temperature at this height stands in for BNDC1
+SOUNDING_MAX_AGE_H = 18
 WADDELL_LATLON = (37.0913, -122.2797)
 EDDY_STATIONS = ["SCXC1", "KWVI", "F2595"]   # first one reporting is used (original behaviour)
 

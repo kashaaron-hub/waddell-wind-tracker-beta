@@ -175,28 +175,41 @@ def snapshot(series_by_id, t):
     return snap
 
 
-def raw_at(t, nws, buoy_rows, syn):
+def raw_at(t, nws, buoy_rows, syn, sounding=None):
     """Rebuild the live `raw` dict as it would have looked at time t."""
     hist = [r for r in buoy_rows if datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00")) <= t]
+    snd = sounding if sounding and datetime.fromisoformat(sounding["valid"].replace("Z", "+00:00")) <= t else None
     return {"nws": snapshot(nws, t), "buoy": list(reversed(hist))[:18],
-            "synoptic": snapshot(syn, t), "ridge_fallback": None}
+            "synoptic": snapshot(syn, t), "ridge_fallback": None, "sounding": snd}
+
+
+def fetch_sounding_day(day):
+    """Oakland 12Z balloon for `day` (≈4–5am PT), cached."""
+    ts = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+    try:
+        text = cached(f"raob_{day}.json", "https://mesonet.agron.iastate.edu/json/raob.py",
+                      {"ts": ts.strftime("%Y%m%d%H%M"), "station": C.SOUNDING_STATION})
+        return S.parse_sounding(json.loads(text), C.SOUNDING_RIDGE_FT)
+    except Exception as e:
+        print(f"Sounding {day} unavailable: {e}")
+        return None
 
 
 def pt_time(day, h, m=0):
     return datetime(day.year, day.month, day.day, h, m, tzinfo=PT).astimezone(UTC)
 
 
-def score_day(day, nws, buoy_by_day, syn):
+def score_day(day, nws, buoy_by_day, syn, sounding=None):
     rows = buoy_by_day.get(day, []) + buoy_by_day.get(day - timedelta(days=1), [])
     rows.sort(key=lambda r: r["observed_at"])
-    m = evaluate(raw_at(pt_time(day, MORNING_HOUR), nws, rows, syn), pt_time(day, MORNING_HOUR))
+    m = evaluate(raw_at(pt_time(day, MORNING_HOUR), nws, rows, syn, sounding), pt_time(day, MORNING_HOUR))
 
     # first time each stage would have fired (15-min steps, like the cron)
     first_standby = first_go = None
     for h in range(8, 19):
         for mi in (0, 15, 30, 45):
             t = pt_time(day, h, mi)
-            e = evaluate(raw_at(t, nws, rows, syn), t)
+            e = evaluate(raw_at(t, nws, rows, syn, sounding), t)
             if first_standby is None and h in C.STAGE1_HOURS and e["standby_met"]:
                 first_standby = f"{h}:{mi:02d}"
             if first_go is None and h in C.STAGE2_HOURS and e["go_met"]:
@@ -228,6 +241,7 @@ def score_day(day, nws, buoy_by_day, syn):
         "buoy_9am_kt": m["buoy"]["speed_kt"],
         "buoy_9am_dir": m["buoy"]["direction_deg"],
         "inversion_9am_f": m["inversion"]["delta_f"],
+        "marine_layer_ft": m["inversion"]["marine_layer_ft"] if m["inversion"]["marine_layer_ft"] is not None else "",
         "eddy_9am": m["eddy"]["detected"] if m["eddy"]["source"] else "",
         "eddy_clear_hour": eddy_clear if eddy_clear is not None else "",
         "afternoon_peak_kt": max((r["speed_kt"] for r in aft), default=""),
@@ -301,7 +315,7 @@ def main():
 
     days, d = [], d0
     while d <= d1:
-        row = score_day(d, nws, buoy_by_day, syn)
+        row = score_day(d, nws, buoy_by_day, syn, fetch_sounding_day(d))
         row["your_label"] = labels.get(row["date"], "")
         days.append(row)
         d += timedelta(days=1)

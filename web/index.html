@@ -166,7 +166,9 @@ function render(s, source) {
   const i = s.inversion;
   setNum($("iVal"), i.delta_f == null ? "—" : (i.delta_f > 0 ? "+" : "") + f(i.delta_f), "°F");
   ok($("iOk"), i.present, i.present ? "Present" : "None");
-  $("iNote").textContent = `${i.mountain_station} ${f(i.mountain_temp_f)}° vs ${i.coast_station || "coast"} ${f(i.coast_temp_f)}° · temp−dew spread ${f(i.fog_spread_f)}°F`;
+  $("iNote").textContent = `${i.mountain_station} ${f(i.mountain_temp_f)}° vs ${i.coast_station || "coast"} ${f(i.coast_temp_f)}° · temp−dew spread ${f(i.fog_spread_f)}°F`
+    + (i.marine_layer_ft != null ? ` · marine layer ~${i.marine_layer_ft.toLocaleString()} ft` : "")
+    + (i.balloon_valid ? ` (Oakland balloon ${new Date(i.balloon_valid).toLocaleTimeString([], { hour: "numeric", timeZone: "America/Los_Angeles" })})` : "");
 
   const e = s.eddy;
   ok($("eOk"), !e.detected, e.detected ? "Eddy!" : "Clear", e.detected);

@@ -56,6 +56,9 @@ def evaluate(raw, now):
     ridge_id, ridge_t = C.RIDGE_STATION, ridge.get("temp_f")
     if ridge_t is None and raw.get("ridge_fallback"):
         ridge_id, ridge_t = raw["ridge_fallback"]["stid"], raw["ridge_fallback"]["temp_f"]
+    snd = raw.get("sounding") or {}
+    if ridge_t is None and snd.get("ridge_temp_f") is not None:
+        ridge_id, ridge_t = f"OAK balloon {C.SOUNDING_RIDGE_FT} ft", snd["ridge_temp_f"]
     inv = round(ridge_t - coast_t, 1) if ridge_t is not None and coast_t is not None else None
     spread = round(coast_t - coast_dew, 1) if coast_t is not None and coast_dew is not None else None
 
@@ -150,7 +153,10 @@ def evaluate(raw, now):
                  "observed_at": b.get("observed_at")},
         "inversion": {"coast_station": coast_id, "coast_temp_f": coast_t, "coast_dewpoint_f": coast_dew,
                       "mountain_station": ridge_id, "mountain_temp_f": ridge_t, "delta_f": inv,
-                      "present": bool(inv is not None and inv > 0), "fog_spread_f": spread},
+                      "present": bool(inv is not None and inv > 0), "fog_spread_f": spread,
+                      "marine_layer_ft": snd.get("marine_layer_ft"),
+                      "balloon_inversion_f": snd.get("inversion_strength_f"),
+                      "balloon_valid": snd.get("valid")},
         "eddy": {"detected": eddy_on, "source": eddy_src,
                  "stations": [{"id": s, "direction_deg": wind_obs(s).get("direction_deg"),
                                "speed_kt": wind_obs(s).get("speed_kt"),
@@ -184,6 +190,7 @@ def fetch_raw(now_pt):
         "synoptic": syn,
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
+        "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
     }
 
 
