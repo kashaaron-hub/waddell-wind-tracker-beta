@@ -18,6 +18,17 @@ import requests
 from . import config as C
 
 BUCKET = "https://noaa-goes18.s3.amazonaws.com"
+BUCKET_G17 = "https://noaa-goes17.s3.amazonaws.com"   # GOES-West before GOES-18 took over (same -137.2 slot)
+G18_START = datetime(2023, 1, 4, tzinfo=timezone.utc)
+
+
+def bucket_for(dt_utc):
+    return BUCKET if dt_utc >= G18_START else BUCKET_G17
+
+
+# 0.1-degree grid around Waddell for tracking how the fog edge moves (rows south->north, cols west->east)
+GRID_LAT = [round(36.80 + 0.1 * i, 2) for i in range(8)]      # 36.8 .. 37.5 (cell south edges)
+GRID_LON = [round(-122.90 + 0.1 * j, 2) for j in range(10)]   # -122.9 .. -122.0 (cell west edges)
 PRODUCT = "ABI-L2-ACMC"
 REGIONS = {                     # lat_min, lat_max, lon_min, lon_max
     "coast":    (37.05, 37.14, -122.34, -122.24),
@@ -60,7 +71,7 @@ def region_pixels(xs, ys, proj, box, step=0.005):
     return sorted(px)
 
 
-def cloud_fractions(nc_bytes):
+def cloud_fractions(nc_bytes, grid=False):
     """Cloudy fraction (0–1) per region from one ACM file (bytes)."""
     import netCDF4
     with netCDF4.Dataset("acm.nc", memory=nc_bytes) as ds:
@@ -79,13 +90,34 @@ def cloud_fractions(nc_bytes):
             vals = vals[np.isfinite(vals)]
             out[name] = round(float(np.mean(vals == 1)), 2) if len(vals) else None
         out["time"] = ds.getncattr("time_coverage_start")
+        if grid:
+            cells = []
+            for la in GRID_LAT:
+                for lo in GRID_LON:
+                    pix = _grid_pixels(tuple(xs[:3]), len(xs), tuple(ys[:3]), len(ys), tuple(sorted(proj.items())), la, lo, xs, ys)
+                    rows = [r for r, _ in pix]; cols = [c for _, c in pix]
+                    r0, r1, c0, c1 = min(rows), max(rows) + 1, min(cols), max(cols) + 1
+                    block = np.ma.filled(bcm[r0:r1, c0:c1].astype(float), np.nan)
+                    vals = np.array([block[r - r0, c - c0] for r, c in pix]); vals = vals[np.isfinite(vals)]
+                    cells.append("" if not len(vals) else str(round(float(np.mean(vals == 1)), 2)))
+            out["grid"] = ";".join(cells)
     return out
+
+
+_GP = {}
+
+
+def _grid_pixels(xk, xn, yk, yn, projk, la, lo, xs, ys):
+    key = (xk, xn, yk, yn, projk, la, lo)
+    if key not in _GP:
+        _GP[key] = region_pixels(xs, ys, dict(projk), (la, la + 0.1, lo, lo + 0.1), step=0.02)
+    return _GP[key]
 
 
 # ---------------------------------------------------------------- S3 listing / download
 def list_keys(dt_utc):
     prefix = f"{PRODUCT}/{dt_utc:%Y}/{dt_utc.timetuple().tm_yday:03d}/{dt_utc:%H}/"
-    r = requests.get(BUCKET, params={"list-type": "2", "prefix": prefix}, timeout=30)
+    r = requests.get(bucket_for(dt_utc), params={"list-type": "2", "prefix": prefix}, timeout=30)
     r.raise_for_status()
     return re.findall(r"<Key>([^<]+)</Key>", r.text)
 

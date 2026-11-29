@@ -46,3 +46,9 @@ def test_fractions_and_interpretation():
     out = FG.interpret(series)
     assert out["state"] == "clearing" and out["cleared_at"] == "10:30"
     assert FG.interpret([{"t": "09:00", **foggy}])["state"] == "fogged_in"
+
+
+def test_grid_cells():
+    g = FG.cloud_fractions(synth_file(True), grid=True)["grid"].split(";")
+    assert len(g) == len(FG.GRID_LAT) * len(FG.GRID_LON)
+    assert any(c not in ("", "0.0") for c in g)

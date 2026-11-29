@@ -19,7 +19,7 @@ from waddell import fog as FG
 DECODE = threading.Lock()      # HDF5/netCDF4 is not thread-safe: download in parallel, decode one at a time
 
 PT = ZoneInfo("America/Los_Angeles")
-TIMES = [(h, m) for h in range(7, 14) for m in (0, 30)]
+TIMES = [(h, m) for h in range(6, 14) for m in (0, 30)]
 
 
 @lru_cache(maxsize=None)
@@ -44,11 +44,11 @@ def job(args):
     key = min(keys, key=lambda k: abs((FG.key_time(k) - t).total_seconds()))
     for attempt in range(3):
         try:
-            r = requests.get(f"{FG.BUCKET}/{key}", timeout=90)
+            r = requests.get(f"{FG.bucket_for(t)}/{key}", timeout=90)
             r.raise_for_status()
             with DECODE:
-                f = FG.cloud_fractions(r.content)
-            return {"date": str(d), "time_pt": f"{h:02d}:{m:02d}", **{k: f.get(k) for k in FG.REGIONS}}
+                f = FG.cloud_fractions(r.content, grid=True)
+            return {"date": str(d), "time_pt": f"{h:02d}:{m:02d}", **{k: f.get(k) for k in FG.REGIONS}, "grid": f.get("grid", "")}
         except Exception as e:
             err = e
             time.sleep(2 * (attempt + 1))
@@ -75,7 +75,7 @@ def main():
             if i % 200 == 0: print(f"{i}/{len(jobs)} done, {len(rows)} ok", flush=True)
     rows.sort(key=lambda r: (r["date"], r["time_pt"]))
     with open(f"export/{a.year}_fog.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["date", "time_pt", *FG.REGIONS]); w.writeheader(); w.writerows(rows)
+        w = csv.DictWriter(f, fieldnames=["date", "time_pt", *FG.REGIONS, "grid"]); w.writeheader(); w.writerows(rows)
     print(f"wrote {len(rows)} rows")
 
 

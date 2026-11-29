@@ -39,18 +39,12 @@ jobs:
           SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
         run: python backtest.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }}
-      - name: Save results to the backtest-results branch
+      - name: Save results to the backtest-results branch (retries on conflict)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/out && cd /tmp/out
-          git init -q -b backtest-results
-          git fetch -q --depth=1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" backtest-results 2>/dev/null \
-            && git checkout -q FETCH_HEAD -- . 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/backend/backtest/*.csv $GITHUB_WORKSPACE/backend/backtest/*.txt .
-          git config user.name waddell-bot
-          git config user.email waddell-bot@users.noreply.github.com
-          git add -A
-          git commit -qm "backtest ${{ inputs.year }} $(date -u +%FT%TZ)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" backtest-results
+          mkdir -p /tmp/out && cp backend/backtest/*.csv backend/backtest/*.txt /tmp/out/
+          scripts/save_to_branch.sh backtest-results /tmp/out "backtest ${{ inputs.year }}"
 
       - uses: actions/upload-artifact@v4
         with:
