@@ -91,6 +91,9 @@ def parse_ndbc(text, max_rows=18):
                 "direction_deg": int(t[5]),
                 "speed_kt": round(float(t[6]) * MS_TO_KT, 1),
                 "gust_kt": round(float(t[7]) * MS_TO_KT, 1) if t[7] != "MM" else None,
+                "wave_ft": round(float(t[8]) * 3.28084, 1) if len(t) > 8 and t[8] != "MM" else None,
+                "period_s": float(t[9]) if len(t) > 9 and t[9] != "MM" else None,
+                "wave_dir_deg": int(t[11]) if len(t) > 11 and t[11] != "MM" else None,
             })
         except ValueError:
             continue
@@ -240,3 +243,37 @@ def fetch_sounding(now_utc, station=None):
         except Exception as e:
             print(f"Sounding {station} {ts:%Y-%m-%d %HZ} failed: {e}")
     return None
+
+
+# ---------------------------------------------------------------- surf + tide
+def surf_from(rows):
+    """Latest wave observation (NDBC reports waves less often than wind)."""
+    for r in rows or []:
+        if r.get("wave_ft") is not None:
+            return {"height_ft": r["wave_ft"], "period_s": r.get("period_s"), "direction_deg": r.get("wave_dir_deg"),
+                    "observed_at": r["observed_at"], "source": "Buoy 46012"}
+    return None
+
+
+TIDE_STATION = "9413745"   # Santa Cruz, Monterey Bay (NOAA CO-OPS)
+
+
+def parse_tides(payload):
+    out = []
+    for p in payload.get("predictions", []):
+        out.append({"time": p["t"], "height_ft": round(float(p["v"]), 1), "type": "high" if p["type"] == "H" else "low"})
+    return out
+
+
+def fetch_tides(day_from, days=2):
+    params = {"product": "predictions", "station": TIDE_STATION, "datum": "MLLW", "interval": "hilo",
+              "units": "english", "time_zone": "lst_ldt", "format": "json", "application": "WaddellWind",
+              "begin_date": day_from.strftime("%Y%m%d"), "range": 24 * days}
+    try:
+        r = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter", params=params,
+                         headers={"User-Agent": C.USER_AGENT}, timeout=20)
+        r.raise_for_status()
+        return parse_tides(r.json())
+    except Exception as e:
+        print(f"Tides failed: {e}")
+        return []

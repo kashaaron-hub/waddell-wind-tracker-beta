@@ -194,6 +194,7 @@ def fetch_raw(now_pt):
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
         "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
+        "tides": S.fetch_tides(now_pt.date()),
     }
 
 
@@ -210,6 +211,10 @@ def build_status(now=None, raw=None, prior_good=None):
     out["sunset"] = M.sunset_pt(now_pt.date()).isoformat()
     phase = M.day_phase(now_pt)
     out["day_phase"] = phase
+    out["surf"] = S.surf_from(raw.get("buoy"))
+    out["hmb"] = {k: (raw.get("nws") or {}).get("KHAF", {}) .get(k) if (raw.get("nws") or {}).get("KHAF") else None
+                  for k in ("speed_kt", "direction_deg", "observed_at")}
+    out["tides"] = raw.get("tides") or []
     out["alert_channel_url"] = C.ALERT_CHANNEL_URL
     # once today's session is decided (confirmed good, or late afternoon without wind), preview tomorrow too
     out["show_tomorrow"] = phase == "tomorrow" or (phase == "today" and (

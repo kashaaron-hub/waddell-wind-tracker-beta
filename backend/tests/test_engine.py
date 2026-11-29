@@ -242,3 +242,26 @@ def test_sunset_window():
     from datetime import date
     assert sunset_pt(date(2026, 6, 21)).strftime("%H:%M") in ("20:31", "20:32", "20:33", "20:34", "20:35")
     assert sunset_pt(date(2026, 12, 21)).hour == 16
+
+
+def test_calibrated_chances():
+    r = raw(); r["nws"]["KHAF"] = khaf(9, 310); r["buoy_46042"] = S.parse_ndbc(NDBC)
+    s = build_status(at(2026, 6, 20, 9), r)
+    m2 = s["models"]["WWF-WFM-2"]; m1 = s["models"]["WWF-WFM-1"]
+    assert 0 < m2["chance_pct"] <= 95 and "2026 mornings" in m2["chance_basis"]
+    assert m1["chance_pct"] in (43, 75, 95)
+    assert "chance_pct" not in build_status(at(2026, 6, 20, 14), r)["models"]["WWF-WFM-2"]   # live phase: no prediction %
+
+
+def test_notes_and_review():
+    from waddell import summaries as N
+    r = raw(); r["nws"]["KHAF"] = khaf(9, 310); r["buoy_46042"] = S.parse_ndbc(NDBC)
+    r["tides"] = S.parse_tides({"predictions": [{"t": "2026-06-20 15:40", "v": "4.8", "type": "H"}]})
+    s = build_status(at(2026, 6, 20, 9), r)
+    n = N.template_notes(s, "morning")
+    assert "% chance" in n["summary"] and len(n["how"]) >= 3 and n["author"] == "template"
+    live = N.template_notes(build_status(at(2026, 6, 20, 14), r), "today")
+    assert "surf" in live["conditions"] and "tide" in live["conditions"]
+    rv = N.review_text({"ndf_chance": 70, "ndf_date": "2026-06-20", "morning_status": "orange", "morning_headline": "Load the car"},
+                       False, [{"t": f"{h}:00", "est": 10, "buoy": 5, "bdir": 300, "eddy": True, "grad": 1.5, "s": "red"} for h in range(10, 20)])
+    assert "wrong" in rv["text"] and "eddy" in rv["why"]

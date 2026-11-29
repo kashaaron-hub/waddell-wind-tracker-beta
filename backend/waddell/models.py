@@ -79,6 +79,29 @@ def bluff_estimate(b12, b42, hmb, now_pt):
             "typical_error_mph": 3.5, "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"}
 
 
+# ---------------------------------------------------------------- calibrated chances (2026 replay vs iKitesurf Bluff, May–Aug)
+# (good days, similar days) for each morning call. Small samples are shown to the user as "x of y days".
+CHANCE_WFM1 = {"green": (2, 2), "orange": (12, 16), "red": (45, 104)}
+CHANCE_WFM2 = {"green": (20, 20), "orange_13": (13, 14), "orange_10": (13, 17), "orange_lo": (4, 11),
+               "red_lo": (4, 49), "red": (5, 11)}
+
+
+def chance(table, key):
+    g, n = table[key]
+    pct = round(100 * g / n)
+    pct = min(pct, 95) if n < 30 else pct                  # never claim certainty from a small sample
+    return {"chance_pct": pct, "chance_basis": f"{g} of {n} similar 2026 mornings turned into a session"}
+
+
+def wfm2_chance_key(status, est_kt):
+    e = est_kt if est_kt is not None else 0
+    if status == "green":
+        return "green"
+    if status == "orange":
+        return "orange_13" if e >= 13 else "orange_10" if e >= 10 else "orange_lo"
+    return "red_lo" if e < 6 else "red"
+
+
 # ---------------------------------------------------------------- WWF-WFM-1 (original rules)
 def wfm1(base, now_pt):
     sunset = sunset_pt(now_pt.date())
@@ -89,6 +112,7 @@ def wfm1(base, now_pt):
         "checks": base["checks"], "go_met": base["go_met"], "standby_met": base["standby_met"],
         "valid_until": sunset.isoformat(),
         "backtest_2026_may_aug": "9am call right 60% · go alerts 18/18 right · caught 31% of good days",
+        **(chance(CHANCE_WFM1, base["status"]) if now_pt.hour < 11 else {}),
     }
 
 
@@ -136,7 +160,10 @@ def wfm2(raw, base, now_pt):
             status, headline = "orange", "Building: be ready"
         else:
             status, headline = "red", "Red light: not enough wind"
+    extra = chance(CHANCE_WFM2, wfm2_chance_key(status, est and est["kt"])) if morning and not eddy else (
+        chance(CHANCE_WFM2, "red_lo") if morning else {})
     return {
+        **extra,
         "id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Station model (buoys + Half Moon Bay)",
         "status": status, "headline": headline,
         "summary": ("Morning: buoy 46012 ≥ 8 kt NW with no southerly at Half Moon Bay → likely on. "

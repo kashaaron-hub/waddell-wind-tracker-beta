@@ -17,6 +17,7 @@ import requests
 from waddell import config as C
 from waddell import models as M
 from waddell.engine import PT, build_status
+from waddell import summaries as NOTES
 
 ALERT_MODEL = os.environ.get("ALERT_MODEL", "WWF-WFM-2")   # which model sends Telegram alerts
 
@@ -37,7 +38,10 @@ def load_state(today):
     # new day: carry yesterday's outcome forward for the next-day model
     return {"date": today, "stage1_fired": False, "stage2_fired": False, "stage2b_fired": False,
             "wfm2_green_runs": 0, "today_good": None,
-            "yesterday_good": prev.get("today_good", prev.get("yesterday_good"))}
+            "yesterday_good": prev.get("today_good", prev.get("yesterday_good")),
+            "prev_ndf": prev.get("ndf_tonight"),           # last night's forecast for (new) today
+            "last_review": prev.get("review") or prev.get("last_review"),
+            "log": [], "morning_status": None, "morning_headline": None}
 
 
 def telegram(text):
@@ -117,6 +121,42 @@ def main():
         state["today_good"] = True
     elif now_pt >= M.sunset_pt(now_pt.date()) and state.get("today_good") is None:
         state["today_good"] = False
+    # ---- day log, morning call, evening review, forecaster's notes
+    state.setdefault("log", []).append(NOTES.snapshot(s, now_pt))
+    state["log"] = state["log"][-110:]
+    m2 = s["models"]["WWF-WFM-2"]
+    if s["day_phase"] == "morning" and now_pt.hour >= 9 and not state.get("morning_status"):
+        state["morning_status"], state["morning_headline"] = m2["status"], m2["headline"]
+    review = None
+    if s["day_phase"] == "tomorrow" and now_pt.hour >= 12:      # this evening: review today
+        prevf = {"ndf_chance": (state.get("prev_ndf") or {}).get("chance"),
+                 "ndf_date": (state.get("prev_ndf") or {}).get("date"),
+                 "morning_status": state.get("morning_status"), "morning_headline": state.get("morning_headline")}
+        review = NOTES.review_text(prevf, state.get("today_good"), state.get("log"))
+        state["review"] = review
+        nd = s["models"]["WWF-NDF-1"]
+        state["ndf_tonight"] = {"date": nd["forecast_date"], "chance": nd["chance_pct"]}
+    else:
+        review = state.get("last_review")
+    phase = "tomorrow" if s["day_phase"] == "tomorrow" else s["day_phase"]
+    draft = NOTES.template_notes(s, phase, review)
+    key = f"{phase}|" + "|".join(v["status"] for v in s["models"].values())
+    cached = state.get("ai_notes") or {}
+    notes = draft
+    if NOTES.API_KEY:
+        fresh = cached.get("key") == key and (now - datetime.fromisoformat(cached["at"])).total_seconds() < 3600
+        if fresh:
+            notes = cached["notes"]
+        else:
+            ai = NOTES.ai_notes(s, phase, review, draft)
+            if ai:
+                notes = ai
+                state["ai_notes"] = {"key": key, "at": now.isoformat(), "notes": ai}
+    s["notes"] = notes
+    s["review"] = review
+    with open(STATUS_FILE, "w") as f:
+        json.dump(s, f, indent=2)
+
     print(f"Default model {s['default_model']}: " + " | ".join(f"{k}: {v['status']} – {v['headline']}" for k, v in s["models"].items()))
     due = alerts_due(s, state, now_pt)
     if due and telegram(due[1]):

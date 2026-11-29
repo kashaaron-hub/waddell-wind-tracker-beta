@@ -52,6 +52,8 @@ Optional blockers (heating, storm, inversion, fog, eddy, heat) are skipped when 
 
 2026 replay vs iKitesurf Waddell Bluff (May–Aug): WFM-1 9am call right 60%, caught 31% of good days; **WFM-2 9am call right 83%, caught 92%** (fitted on 2026: confirm next season).
 Alerts follow `ALERT_MODEL` (default WWF-WFM-2): "load the car" (morning), "get out there" (confirmed go), "stalled" update.
+**Forecaster's notes:** every run writes a summary, a "how this forecast works" explanation, what to watch, and each evening a review of the day's forecast vs what happened (with the cause, from the day's logged signals). Without a key they're auto-written from the model checks; add repo secret `ANTHROPIC_API_KEY` (from console.anthropic.com, paid) for Claude-written notes. Claude only rewrites when the phase or a model's call changes, at most hourly.
+**Calibrated chances:** morning calls show "x% chance (n of m similar 2026 mornings)" from the 2026 replay vs iKitesurf.
 **Notify-me button:** create a public Telegram channel, add the bot as admin, set `TELEGRAM_CHAT_ID` to the channel (`@channelname`) and repo variable `ALERT_CHANNEL_URL` to its `https://t.me/...` link.
 
 ## Setup
