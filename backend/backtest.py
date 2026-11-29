@@ -69,7 +69,7 @@ def parse_iem(text):
                "direction_deg": None if drct is None else round(drct), "observed_at": S.iso(t)}
         out.setdefault("K" + row["station"], []).append((t, obs))
     for v in out.values():
-        v.sort()
+        v.sort(key=lambda x: x[0])          # duplicate timestamps: never compare the dicts
     return out
 
 
