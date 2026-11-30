@@ -232,9 +232,12 @@ def build_status(now=None, raw=None, prior_good=None):
     out["fog_now"] = raw.get("fog_now")
     out["hmb"] = {k: (raw.get("nws") or {}).get("KHAF", {}) .get(k) if (raw.get("nws") or {}).get("KHAF") else None
                   for k in ("speed_kt", "direction_deg", "observed_at")}
-    out["tides"] = raw.get("tides") or []
+    _all_tides = raw.get("tides") or []
+    _lo = (now_pt - timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
+    _hi = (now_pt + timedelta(hours=48)).strftime("%Y-%m-%d %H:%M")
+    out["tides"] = [t for t in _all_tides if _lo <= t.get("time", "") <= _hi]
     out["swell"] = S.swell_report(raw.get("waves") or {}, now)
-    out["tide_now"] = S.tide_now(out["tides"], now_pt)
+    out["tide_now"] = S.tide_now(_all_tides, now_pt)
     sw = next((b for b in out["swell"] if b["id"] == "46012"), None) or (out["swell"][-1] if out["swell"] else None)
     tn = out["tide_now"]
     wind_on = models["WWF-WFM-2"]["status"] == "green"

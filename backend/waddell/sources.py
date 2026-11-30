@@ -1,3 +1,5 @@
+import json
+import os
 """Raw data fetchers. Each returns plain dicts, or None/[] on failure (never raises)."""
 import socket
 from datetime import datetime, timezone
@@ -411,7 +413,7 @@ def parse_tides(payload):
     return out
 
 
-def fetch_tides(day_from, days=2):
+def fetch_tides(day_from, days=7):
     params = {"product": "predictions", "station": TIDE_STATION, "datum": "MLLW", "interval": "hilo",
               "units": "english", "time_zone": "lst_ldt", "format": "json", "application": "WaddellWind",
               "begin_date": day_from.strftime("%Y%m%d"), "range": 24 * days}
@@ -421,8 +423,33 @@ def fetch_tides(day_from, days=2):
             r = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter", params=params,
                              headers={"User-Agent": C.USER_AGENT}, timeout=20)
             r.raise_for_status()
-            return parse_tides(r.json())
+            tides = parse_tides(r.json())
+            if tides:
+                _tide_cache_save(tides)
+            return tides
         except Exception as e:
             print(f"Tides failed (try {attempt + 1}): {e}")
             time.sleep(3 * (attempt + 1))
-    return []
+    cached = _tide_cache_load()
+    print(f"Tides: using {len(cached)} cached predictions")
+    return cached
+
+
+TIDE_CACHE = os.environ.get("TIDE_CACHE", os.path.join(os.environ.get("OUT_DIR", "public"), "tides_cache.json"))
+
+
+def _tide_cache_save(tides):
+    try:
+        with open(TIDE_CACHE, "w") as f:
+            json.dump(tides, f, default=str)
+    except OSError as e:
+        print(f"Tide cache write failed: {e}")
+
+
+def _tide_cache_load():
+    """Predictions are fixed in advance, so a cached week stays valid through a CO-OPS outage."""
+    try:
+        with open(TIDE_CACHE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
