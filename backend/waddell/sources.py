@@ -415,11 +415,14 @@ def fetch_tides(day_from, days=2):
     params = {"product": "predictions", "station": TIDE_STATION, "datum": "MLLW", "interval": "hilo",
               "units": "english", "time_zone": "lst_ldt", "format": "json", "application": "WaddellWind",
               "begin_date": day_from.strftime("%Y%m%d"), "range": 24 * days}
-    try:
-        r = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter", params=params,
-                         headers={"User-Agent": C.USER_AGENT}, timeout=20)
-        r.raise_for_status()
-        return parse_tides(r.json())
-    except Exception as e:
-        print(f"Tides failed: {e}")
-        return []
+    import time
+    for attempt in range(3):                     # CO-OPS returns the odd 502; a retry usually works
+        try:
+            r = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter", params=params,
+                             headers={"User-Agent": C.USER_AGENT}, timeout=20)
+            r.raise_for_status()
+            return parse_tides(r.json())
+        except Exception as e:
+            print(f"Tides failed (try {attempt + 1}): {e}")
+            time.sleep(3 * (attempt + 1))
+    return []
