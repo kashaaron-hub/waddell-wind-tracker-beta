@@ -7,6 +7,9 @@ on:
         default: '2026'
       start:
         default: '03-01'
+      tag:
+        description: File-name suffix (w = winter)
+        default: ''
       end:
         default: '09-30'
 
@@ -25,7 +28,7 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Pull HRRR values
         working-directory: backend
-        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }}
+        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}'
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}

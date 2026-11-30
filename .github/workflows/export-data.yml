@@ -8,6 +8,9 @@ on:
         default: '2026'
       start:
         default: '03-01'
+      tag:
+        description: File-name suffix (w = winter)
+        default: ''
       end:
         default: '09-30'
       asos:
@@ -31,7 +34,7 @@ jobs:
         env:
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
           ASOS: ${{ inputs.asos }}
-        run: python export_obs.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }}
+        run: python export_obs.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}'
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}

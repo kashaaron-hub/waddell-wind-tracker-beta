@@ -93,6 +93,7 @@ def main():
     ap.add_argument("--year", type=int, default=2026)
     ap.add_argument("--start", default="03-01")
     ap.add_argument("--end", default="09-30")
+    ap.add_argument("--tag", default="", help="suffix on the year in file names, e.g. w for winter")
     a = ap.parse_args()
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     os.makedirs(OUT, exist_ok=True)
@@ -101,7 +102,7 @@ def main():
         time.sleep(10)
         try:
             text = asos(st, d0, d1)
-            path = os.path.join(OUT, f"{a.year}_K{st}.csv")
+            path = os.path.join(OUT, f"{a.year}{a.tag}_K{st}.csv")
             open(path, "w").write(text)
             print(f"K{st}: {text.count(chr(10)) - 1} rows")
         except Exception as e:
@@ -109,11 +110,11 @@ def main():
     for st in COOPS:
         for product in ("wind", "water_temperature"):
             text = coops(st, product, d0, d1)
-            open(os.path.join(OUT, f"{a.year}_coops_{st}_{product}.csv"), "w").write(text)
+            open(os.path.join(OUT, f"{a.year}{a.tag}_coops_{st}_{product}.csv"), "w").write(text)
             print(f"CO-OPS {st} {product}: {max(0, text.count(chr(10)) - 1)} rows")
     for bid in [b for b in os.environ.get("BUOYS", ",".join(BUOYS)).split(",") if b]:
         rows = buoy(bid, a.year, range(d0.month, d1.month + 1))
-        with open(os.path.join(OUT, f"{a.year}_{bid}.csv"), "w", newline="") as f:
+        with open(os.path.join(OUT, f"{a.year}{a.tag}_{bid}.csv"), "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["observed_at", "direction_deg", "speed_kt", "gust_kt", "wave_ft", "period_s", "wave_dir_deg"], extrasaction="ignore")
             w.writeheader(); w.writerows(rows)
         print(f"{bid}: {len(rows)} rows")

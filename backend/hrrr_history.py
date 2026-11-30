@@ -139,6 +139,7 @@ def main():
     ap.add_argument("--year", type=int, default=2026)
     ap.add_argument("--start", default="03-01")
     ap.add_argument("--end", default="09-30")
+    ap.add_argument("--tag", default="", help="suffix on the year in file names, e.g. w for winter")
     a = ap.parse_args()
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     jobs, d = [], d0
@@ -152,7 +153,7 @@ def main():
                 print(f"{i}/{len(jobs)} files, {len(rows)} rows", flush=True)
     os.makedirs("export", exist_ok=True)
     rows.sort(key=lambda r: (r["date"], r["kind"], r["valid_pt"], r["point"]))
-    with open(f"export/{a.year}_hrrr.csv", "w", newline="") as f:
+    with open(f"export/{a.year}{a.tag}_hrrr.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["date"]); w.writeheader(); w.writerows(rows)
     print(f"wrote {len(rows)} rows")
 
