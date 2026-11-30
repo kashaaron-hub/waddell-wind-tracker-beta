@@ -291,8 +291,8 @@ def wfm2(raw, base, now_pt, winter=False):
     call, next_call = Z.current_call(now_pt)
     call_id = call["id"] if call else "morning"
     p_good = extra.get("chance_pct") / 100 if morning and extra.get("chance_pct") is not None else None
-    outlook = [] if after_sunset or eddy and not (zn and zn["zone"] != "none") else \
-        Z.window_outlook(call_id, zn["zone"] if zn else "none", hour, p_good)
+    now_zone = "none" if (eddy or not zn) else zn["zone"]      # an eddy counts as calm for the outlook
+    outlook = [] if after_sunset else Z.window_outlook(call_id, now_zone, hour, p_good)
     nxt = f"next call {next_call['time']}" if next_call and not after_sunset else None
     note = None
     if status == "green" and zn and zn["zone"] != "none":
