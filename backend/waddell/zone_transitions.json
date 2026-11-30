@@ -1,0 +1,365 @@
+{
+ "afternoon": {
+  "light": {
+   "afternoon": {
+    "n": 73,
+    "none": 0.16,
+    "light": 0.48,
+    "normal": 0.36,
+    "nuking": 0.0
+   },
+   "evening": {
+    "n": 73,
+    "none": 0.4,
+    "light": 0.32,
+    "normal": 0.27,
+    "nuking": 0.01
+   }
+  },
+  "none_bad": {
+   "afternoon": {
+    "n": 489,
+    "none": 1.0,
+    "light": 0.0,
+    "normal": 0.0,
+    "nuking": 0.0
+   },
+   "evening": {
+    "n": 489,
+    "none": 0.97,
+    "light": 0.02,
+    "normal": 0.0,
+    "nuking": 0.0
+   }
+  },
+  "none_good": {
+   "afternoon": {
+    "n": 57,
+    "none": 0.44,
+    "light": 0.47,
+    "normal": 0.09,
+    "nuking": 0.0
+   },
+   "evening": {
+    "n": 57,
+    "none": 0.16,
+    "light": 0.42,
+    "normal": 0.42,
+    "nuking": 0.0
+   }
+  },
+  "normal": {
+   "afternoon": {
+    "n": 205,
+    "none": 0.0,
+    "light": 0.01,
+    "normal": 0.89,
+    "nuking": 0.09
+   },
+   "evening": {
+    "n": 205,
+    "none": 0.14,
+    "light": 0.18,
+    "normal": 0.64,
+    "nuking": 0.04
+   }
+  },
+  "nuking": {
+   "afternoon": {
+    "n": 151,
+    "none": 0.0,
+    "light": 0.0,
+    "normal": 0.19,
+    "nuking": 0.81
+   },
+   "evening": {
+    "n": 151,
+    "none": 0.03,
+    "light": 0.06,
+    "normal": 0.54,
+    "nuking": 0.37
+   }
+  }
+ },
+ "evening": {
+  "light": {
+   "evening": {
+    "n": 92,
+    "none": 0.38,
+    "light": 0.48,
+    "normal": 0.14,
+    "nuking": 0.0
+   }
+  },
+  "none_bad": {
+   "evening": {
+    "n": 489,
+    "none": 0.98,
+    "light": 0.02,
+    "normal": 0.0,
+    "nuking": 0.0
+   }
+  },
+  "none_good": {
+   "evening": {
+    "n": 17,
+    "none": 0.71,
+    "light": 0.24,
+    "normal": 0.06,
+    "nuking": 0.0
+   }
+  },
+  "normal": {
+   "evening": {
+    "n": 238,
+    "none": 0.08,
+    "light": 0.18,
+    "normal": 0.72,
+    "nuking": 0.02
+   }
+  },
+  "nuking": {
+   "evening": {
+    "n": 139,
+    "none": 0.01,
+    "light": 0.04,
+    "normal": 0.52,
+    "nuking": 0.43
+   }
+  }
+ },
+ "midday": {
+  "light": {
+   "afternoon": {
+    "n": 69,
+    "none": 0.09,
+    "light": 0.22,
+    "normal": 0.59,
+    "nuking": 0.1
+   },
+   "evening": {
+    "n": 69,
+    "none": 0.19,
+    "light": 0.17,
+    "normal": 0.59,
+    "nuking": 0.04
+   },
+   "midday": {
+    "n": 69,
+    "none": 0.1,
+    "light": 0.42,
+    "normal": 0.46,
+    "nuking": 0.01
+   }
+  },
+  "none_bad": {
+   "afternoon": {
+    "n": 494,
+    "none": 0.99,
+    "light": 0.01,
+    "normal": 0.0,
+    "nuking": 0.0
+   },
+   "evening": {
+    "n": 494,
+    "none": 0.97,
+    "light": 0.02,
+    "normal": 0.0,
+    "nuking": 0.0
+   },
+   "midday": {
+    "n": 494,
+    "none": 1.0,
+    "light": 0.0,
+    "normal": 0.0,
+    "nuking": 0.0
+   }
+  },
+  "none_good": {
+   "afternoon": {
+    "n": 171,
+    "none": 0.24,
+    "light": 0.27,
+    "normal": 0.45,
+    "nuking": 0.04
+   },
+   "evening": {
+    "n": 171,
+    "none": 0.24,
+    "light": 0.3,
+    "normal": 0.43,
+    "nuking": 0.03
+   },
+   "midday": {
+    "n": 171,
+    "none": 0.75,
+    "light": 0.22,
+    "normal": 0.03,
+    "nuking": 0.01
+   }
+  },
+  "normal": {
+   "afternoon": {
+    "n": 175,
+    "none": 0.02,
+    "light": 0.01,
+    "normal": 0.53,
+    "nuking": 0.45
+   },
+   "evening": {
+    "n": 175,
+    "none": 0.05,
+    "light": 0.14,
+    "normal": 0.65,
+    "nuking": 0.15
+   },
+   "midday": {
+    "n": 175,
+    "none": 0.01,
+    "light": 0.04,
+    "normal": 0.85,
+    "nuking": 0.11
+   }
+  },
+  "nuking": {
+   "afternoon": {
+    "n": 66,
+    "none": 0.0,
+    "light": 0.0,
+    "normal": 0.2,
+    "nuking": 0.8
+   },
+   "evening": {
+    "n": 66,
+    "none": 0.05,
+    "light": 0.06,
+    "normal": 0.44,
+    "nuking": 0.45
+   },
+   "midday": {
+    "n": 66,
+    "none": 0.0,
+    "light": 0.0,
+    "normal": 0.14,
+    "nuking": 0.86
+   }
+  }
+ },
+ "morning": {
+  "light": {
+   "afternoon": {
+    "n": 48,
+    "none": 0.0,
+    "light": 0.0,
+    "normal": 0.54,
+    "nuking": 0.46
+   },
+   "evening": {
+    "n": 48,
+    "none": 0.04,
+    "light": 0.1,
+    "normal": 0.67,
+    "nuking": 0.19
+   },
+   "midday": {
+    "n": 48,
+    "none": 0.02,
+    "light": 0.04,
+    "normal": 0.83,
+    "nuking": 0.1
+   }
+  },
+  "none_bad": {
+   "afternoon": {
+    "n": 498,
+    "none": 0.99,
+    "light": 0.01,
+    "normal": 0.0,
+    "nuking": 0.0
+   },
+   "evening": {
+    "n": 498,
+    "none": 0.97,
+    "light": 0.02,
+    "normal": 0.0,
+    "nuking": 0.0
+   },
+   "midday": {
+    "n": 498,
+    "none": 0.99,
+    "light": 0.01,
+    "normal": 0.0,
+    "nuking": 0.0
+   }
+  },
+  "none_good": {
+   "afternoon": {
+    "n": 320,
+    "none": 0.14,
+    "light": 0.2,
+    "normal": 0.53,
+    "nuking": 0.14
+   },
+   "evening": {
+    "n": 320,
+    "none": 0.17,
+    "light": 0.25,
+    "normal": 0.52,
+    "nuking": 0.07
+   },
+   "midday": {
+    "n": 320,
+    "none": 0.45,
+    "light": 0.21,
+    "normal": 0.32,
+    "nuking": 0.03
+   }
+  },
+  "normal": {
+   "afternoon": {
+    "n": 93,
+    "none": 0.01,
+    "light": 0.0,
+    "normal": 0.32,
+    "nuking": 0.67
+   },
+   "evening": {
+    "n": 93,
+    "none": 0.08,
+    "light": 0.09,
+    "normal": 0.59,
+    "nuking": 0.25
+   },
+   "midday": {
+    "n": 93,
+    "none": 0.01,
+    "light": 0.03,
+    "normal": 0.51,
+    "nuking": 0.45
+   }
+  },
+  "nuking": {
+   "afternoon": {
+    "n": 16,
+    "none": 0.0,
+    "light": 0.0,
+    "normal": 0.0,
+    "nuking": 1.0
+   },
+   "evening": {
+    "n": 16,
+    "none": 0.0,
+    "light": 0.06,
+    "normal": 0.19,
+    "nuking": 0.75
+   },
+   "midday": {
+    "n": 16,
+    "none": 0.0,
+    "light": 0.0,
+    "normal": 0.06,
+    "nuking": 0.94
+   }
+  }
+ }
+}

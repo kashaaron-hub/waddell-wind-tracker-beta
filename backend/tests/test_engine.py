@@ -218,7 +218,7 @@ def test_wfm2_flow_and_eddy():
     w2 = m["models"]["WWF-WFM-2"]
     assert w2["status"] in ("orange", "green") and w2["bluff_estimate"]["mph"] > 0
     d = build_status(at(2026, 6, 20, 14), r)
-    assert d["day_phase"] == "today" and d["models"]["WWF-WFM-2"]["headline"].startswith(("Wind is good", "Building", "Red"))
+    assert d["day_phase"] == "today" and d["models"]["WWF-WFM-2"]["headline"].startswith(("Light", "Normal", "Nuking", "Building", "Red"))
     r["nws"]["KHAF"] = khaf(8, 190)              # southerly at Half Moon Bay = eddy
     e = build_status(at(2026, 6, 20, 14), r)["models"]["WWF-WFM-2"]
     assert e["status"] == "red" and e["headline"].startswith("Eddy")
@@ -349,3 +349,30 @@ def test_swell_and_tide():
     t = tide_now(tides, datetime(2026, 12, 1, 12, tzinfo=PT))
     assert t["rising"] and t["level"] == "high" and t["favorable"]
     assert tide_now(tides, datetime(2026, 12, 1, 8, 30, tzinfo=PT))["level"] == "low"
+
+
+def test_zones_and_kites():
+    from waddell import zones as Z
+    assert Z.zone(15)["zone"] == "none"
+    l = Z.zone(18); assert l["zone"] == "light" and l["kite"]["size_m"] == 12
+    assert Z.zone(18, lull_mph=10)["lully"]
+    assert Z.zone(21)["zone"] == "normal" and Z.zone(21)["kite"]["size_m"] == 10
+    assert Z.zone(23, gust_mph=31)["zone"] == "nuking"            # gusts push into nuking
+    assert Z.zone(27)["zone"] == "nuking" and Z.zone(33)["kite"]["size_m"] == 5
+
+
+def test_calls_and_outlook():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from waddell import zones as Z
+    pt = ZoneInfo("America/Los_Angeles")
+    c, n = Z.current_call(datetime(2026, 6, 20, 11, tzinfo=pt))
+    assert c["id"] == "morning" and n["id"] == "midday" and n["time"] == "12:30 PM"
+    c, n = Z.current_call(datetime(2026, 6, 20, 17, 30, tzinfo=pt))
+    assert c["id"] == "evening" and n is None
+    o = Z.window_outlook("midday", "normal", 12.5)
+    assert [w["window"] for w in o] == ["midday", "afternoon", "evening"] and o[0]["likely"] == "normal"
+    calm = Z.window_outlook("morning", "none", 10, good_chance=0.9)
+    assert calm[1]["rideable_pct"] > 70
+    fw = Z.forecast_windows([{"hour": h, "wind_kt": k, "direction_deg": 315} for h, k in [(12, 10), (13, 12), (15, 18), (16, 20), (18, 12)]])
+    assert {w["window"]: w["zone"] for w in fw} == {"midday": "light", "afternoon": "nuking", "evening": "light"}

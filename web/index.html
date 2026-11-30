@@ -80,6 +80,10 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .models .modebar button{min-height:30px;padding:0 10px;font-size:12px}
 li.untested{color:#8a5a00;font-size:13px}
 li.ifcond{font-weight:600}
+.outlook{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.outlook .w{border-radius:10px;padding:4px 9px;font-size:13px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08)}
+.outlook .w b{font-weight:700}.outlook .w.none{opacity:.6}.outlook .w.light{background:#e6f4d9}.outlook .w.normal{background:#c9ebb0}.outlook .w.nuking{background:#ffd9b3}
+li.callnote{font-style:italic}
 .phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
 .tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
 .notify{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sea);color:#e8f2f3;font-weight:600;text-decoration:none;margin-top:6px}
@@ -100,7 +104,7 @@ li.ifcond{font-weight:600}
 <nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div>
   <div class="wrap modebar" id="modebar" aria-label="Season mode (testing)"></div></nav>
 <section class="flag" id="flag"><div class="wrap">
-  <div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
+  <div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="outlook" id="outlook"></div><div class="meta" id="meta"></div></div>
   <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
 </div></section>
 
@@ -227,9 +231,24 @@ function render(s, source) {
   const winter = m.mode === "winter";
   const items = [chanceLine, m.if_condition ? ["ifcond", m.if_condition] : "",
     (m.id === "WWF-NDF-1" || winter) ? m.summary : (s.notes && s.notes.summary && !chanceLine ? s.notes.summary : ""),
+    m.call_note ? ["callnote", m.call_note] : "",
     m.untested ? ["untested", "⚠ " + m.untested] : ""].filter(Boolean);
   $("reasons").replaceChildren(...items.map(t => { const li = document.createElement("li");
     if (Array.isArray(t)) { li.className = t[0]; li.textContent = t[1]; } else li.textContent = t; return li; }));
+
+  // Rest-of-day outlook (live models) or tomorrow's windows (NDF-1)
+  const chip = (cls, html, title) => { const d = document.createElement("span"); d.className = "w " + cls; d.innerHTML = html; if (title) d.title = title; return d; };
+  const zl = { none: "No wind", light: "Light", normal: "Normal", nuking: "Nuking" };
+  let chips = [];
+  if (m.outlook && m.outlook.length) {
+    chips = m.outlook.map(w => chip(w.likely, `<b>${w.label}</b> ${zl[w.likely]} ${w[w.likely]}%`,
+      `Light ${w.light}% · Normal ${w.normal}% · Nuking ${w.nuking}% · not enough ${w.none}% (how ${w.label} went on past days that looked like now)`));
+    chips.unshift(chip("none", "Rest of today:"));
+  } else if (m.windows && m.windows.length) {
+    chips = m.windows.map(w => chip(w.zone, `<b>${w.label}</b> ${w.zone_label}${w.zone !== "none" ? ` ~${w.avg_mph} mph${w.kite ? " · " + w.kite.text : ""}` : ""}`));
+    chips.unshift(chip("none", "Tomorrow:"));
+  }
+  $("outlook").replaceChildren(...chips); $("outlook").hidden = !chips.length;
 
   // Forecaster's notes
   const n = (MODE !== "auto" && MODE !== s.mode) ? null : s.notes;   // notes are written for the auto mode
@@ -256,7 +275,7 @@ function render(s, source) {
     $("tmTitle").textContent = "Tomorrow · " + fd;
     $("tmVal").textContent = nd.chance_pct != null ? nd.chance_pct + "% chance" : nd.headline.replace(/^Tomorrow: /, "");
     ok($("tmOk"), nd.status === "green", nd.name);
-    $("tmNote").textContent = nd.summary + (nd.if_condition ? " " + nd.if_condition : "") + (nd.untested ? " (" + nd.untested + ")" : "");
+    $("tmNote").textContent = (nd.windows && nd.windows.length ? "By window: " + nd.windows.map(w => `${w.label} ${w.zone_label}${w.zone !== "none" ? " ~" + w.avg_mph + " mph" : ""}`).join(" · ") + ". " : "") + nd.summary + (nd.if_condition ? " " + nd.if_condition : "") + (nd.untested ? " (" + nd.untested + ")" : "");
     const ch = s.alert_channel_url;
     $("tmNotify").hidden = !ch; if (ch) $("tmNotify").href = ch;
     $("tmNotifyNote").textContent = ch ? "Opens the Waddell alerts channel in Telegram. Join it to get the morning green light."

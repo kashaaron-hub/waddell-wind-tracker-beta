@@ -218,6 +218,9 @@ def wfm2_winter(raw, now_pt):
     }
 
 
+from waddell import zones as Z
+
+
 def wfm2(raw, base, now_pt, winter=False):
     if winter:
         return wfm2_winter(raw, now_pt)
@@ -246,7 +249,7 @@ def wfm2(raw, base, now_pt, winter=False):
         chk("estimate", "Estimated Bluff ≥ 14.5 kt", None if est is None else est_go,
             "—" if est is None else f"≈ {est['kt']} kt ({est['mph']} mph) ± ~3 kt"),
     ]
-    morning = hour < 11
+    morning = hour < 12.5                     # outlook until the 12:30 midday call (rideable typically starts ~11:30)
     after_sunset = now_pt >= sunset
     if eddy:
         status, headline = "red", "Eddy: southerly at " + ("Half Moon Bay" if hmb_south else "Monterey Bay")
@@ -283,10 +286,30 @@ def wfm2(raw, base, now_pt, winter=False):
             status, headline = "orange", "Maybe: stay posted" + (" (waiting on the fog)" if foggy else "")
         else:
             status, headline = "red", "Probably not today" + (": coast fogged in" if foggy else "")
+    # zones, named calls and window outlook
+    zn = Z.zone(est["mph"]) if est else None
+    call, next_call = Z.current_call(now_pt)
+    call_id = call["id"] if call else "morning"
+    p_good = extra.get("chance_pct") / 100 if morning and extra.get("chance_pct") is not None else None
+    outlook = [] if after_sunset or eddy and not (zn and zn["zone"] != "none") else \
+        Z.window_outlook(call_id, zn["zone"] if zn else "none", hour, p_good)
+    nxt = f"next call {next_call['time']}" if next_call and not after_sunset else None
+    note = None
+    if status == "green" and zn and zn["zone"] != "none":
+        headline = f"{zn['label']}: ~{zn['avg_mph']} mph ({zn['lull_mph']}–{zn['gust_mph']}) · {zn['kite']['text']}"
+        if zn["lully"]:
+            headline += " · lully"
+    elif morning and not after_sunset and not eddy:
+        note = ("Not called yet: conditions are still developing. "
+                + (f"Check back for the {next_call['label'].lower()} at {next_call['time']}" if next_call else "Check back later")
+                + ", or get a notification when the call is made.")
+    elif not after_sunset and nxt:
+        note = f"Updates every 15 min until sunset; {nxt}. Waddell can change fast."
     return {
         **extra,
         "id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Station model (buoys + Half Moon Bay)",
         "status": status, "headline": headline,
+        "zone_now": zn, "call": call, "next_call": next_call, "outlook": outlook, "call_note": note,
         "summary": ("Morning: buoy 46012 ≥ 8 kt NW with no southerly at Half Moon Bay → likely on. "
                     "Day: estimated Bluff wind from buoys + Half Moon Bay ≥ 14.5 kt → go."),
         "checks": checks, "go_met": status == "green" and not after_sunset,
@@ -390,6 +413,7 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
             chk("forecast", "Forecast wind", None if not hours else adj > 0, why),
         ],
         "check_back": "9:00 AM",
+        "windows": Z.forecast_windows(hours) if hours else [],
         "calibration": "Heuristic: persistence + season are calibrated on 2026; forecast weighting not yet backtested.",
     }
 
