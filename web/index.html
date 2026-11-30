@@ -243,7 +243,9 @@ function render(s, source) {
 
   // Now at the Bluff (live sensors, shown in every model view)
   const nw = s.now;
-  $("nowCard").hidden = !nw;
+  // hidden until its accuracy is confirmed; test view: add ?now=1 to the page address
+  const nowTest = new URLSearchParams(location.search).has("now");
+  $("nowCard").hidden = !(nw && nowTest);
   if (nw) {
     setNum($("nowVal"), "≈ " + nw.avg_mph, "mph");
     ok($("nowZone"), nw.zone !== "none", nw.label + (nw.lully ? " · lully" : ""), nw.zone === "none");
