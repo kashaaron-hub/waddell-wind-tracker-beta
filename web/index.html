@@ -84,6 +84,8 @@ li.ifcond{font-weight:600}
 .outlook .w{border-radius:10px;padding:4px 9px;font-size:13px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08)}
 .outlook .w b{font-weight:700}.outlook .w.none{opacity:.6}.outlook .w.light{background:#e6f4d9}.outlook .w.normal{background:#c9ebb0}.outlook .w.nuking{background:#ffd9b3}
 li.callnote{font-style:italic}
+.nowcard .nowrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.nowcard .big{font-size:44px;line-height:1}
+.nowcard #nowRange{font-size:15px;color:#444}.nowcard .kite{font-size:20px;font-weight:700;margin-top:4px}
 .phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
 .tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
 .notify{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sea);color:#e8f2f3;font-weight:600;text-decoration:none;margin-top:6px}
@@ -111,6 +113,9 @@ li.callnote{font-style:italic}
 <main class="wrap">
   <div class="warn" id="warn"></div>
   <div class="grid">
+    <article class="card wide nowcard" id="nowCard" hidden><h3>Now at the Bluff <span id="nowZone" class="ok"></span></h3>
+      <div class="nowrow"><div class="num big" id="nowVal"></div><div><div id="nowRange"></div><div id="nowKite" class="kite"></div></div></div>
+      <div class="note" id="nowNote"></div></article>
     <article class="card wide notes" id="notesCard" hidden><h3>Forecaster's notes <span id="notesBy" class="ok n"></span></h3>
       <p><b id="notesHead"></b></p><p id="notesSum"></p><p class="note" id="notesCond"></p>
       <details id="notesHowBox"><summary>How this forecast works</summary><ul id="notesHow"></ul></details>
@@ -235,6 +240,17 @@ function render(s, source) {
     m.untested ? ["untested", "⚠ " + m.untested] : ""].filter(Boolean);
   $("reasons").replaceChildren(...items.map(t => { const li = document.createElement("li");
     if (Array.isArray(t)) { li.className = t[0]; li.textContent = t[1]; } else li.textContent = t; return li; }));
+
+  // Now at the Bluff (live sensors, shown in every model view)
+  const nw = s.now;
+  $("nowCard").hidden = !nw;
+  if (nw) {
+    setNum($("nowVal"), "≈ " + nw.avg_mph, "mph");
+    ok($("nowZone"), nw.zone !== "none", nw.label + (nw.lully ? " · lully" : ""), nw.zone === "none");
+    $("nowRange").textContent = `Lulls ~${nw.lull_mph} · gusts ~${nw.gust_mph} mph`;
+    $("nowKite").textContent = nw.kite ? "Rig: " + nw.kite.text : "Not enough wind to rig";
+    $("nowNote").textContent = `± ~${Math.round(nw.error_mph)} mph · ${nw.basis} Kite guide assumes an 80 kg rider on a surfboard.` + (nw.caveat ? " " + nw.caveat : "");
+  }
 
   // Rest-of-day outlook (live models) or tomorrow's windows (NDF-1)
   const chip = (cls, html, title) => { const d = document.createElement("span"); d.className = "w " + cls; d.innerHTML = html; if (title) d.title = title; return d; };
