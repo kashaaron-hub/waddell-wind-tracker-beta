@@ -323,6 +323,9 @@ def test_winter_south_redirect_and_dual_modes():
     noon = datetime(2026, 12, 1, 12, tzinfo=ZoneInfo("America/Los_Angeles"))
     r = wfm2(_winter_raw(18, 190, 24), {}, noon, winter=True)
     assert r["status"] == "red" and "Monterey Bay" in r["headline"]
+    sw = wfm2(_winter_raw(20, 220, 28), {}, noon, winter=True)                    # SSW/SW frontal: experts-only yellow
+    assert sw["status"] == "orange" and "Experts only" in sw["headline"] and "Monterey Bay" in sw["if_condition"]
+    assert wfm2(_winter_raw(13, 220, 18), {}, noon, winter=True)["status"] == "red"   # SW but too light
     s = E.build_status(datetime(2026, 12, 1, 20, tzinfo=timezone.utc), _winter_raw(19, 305, 24))
     assert s["mode"] == "winter" and s["models"]["WWF-WFM-2"]["mode"] == "winter"
     assert s["models_alt"]["WWF-WFM-2"].get("mode") != "winter"

@@ -138,6 +138,11 @@ WIN_DIR = (285, 335)          # WNW–NW sweet spot; past ~335° is gusty/side-o
 WIN_GO_KT, WIN_BUILD_KT = 17, 12
 WIN_GUST_SPREAD = 9           # gust − average, kt
 WIN_REBOUND_MB = 1.5          # pressure rise over 3 h after the front
+SW_DIR = (200, 240)           # SSW–SW: frontal wind, side-onshore at Waddell — rideable for experts only
+SW_GO_KT = 17
+EXPERTS_ONLY = ("Experts only: frontal SSW/SW wind. Expect rain squalls, big lulls and violent gusts, fast direction "
+                "shifts, heavy disorganised surf and ~53°F water. If the wind shuts off you're self-rescuing in big surf. "
+                "Inside Monterey Bay (Seabright / Twin Lakes / Rio Del Mar) is the safer south-wind call.")
 UNTESTED = "Winter mode: rules from rider knowledge, not yet tested against winter Bluff data"
 
 
@@ -180,6 +185,9 @@ def wfm2_winter(raw, now_pt):
         status, headline = "red", "After sunset: see WWF-NDF-1 for tomorrow"
     elif spd is None:
         status, headline = "orange", "No buoy reading: can't call it"
+    elif in_sector(d, *SW_DIR) and spd >= SW_GO_KT:
+        status, headline = "orange", "Experts only: SSW/SW frontal wind at Waddell"
+        reason = EXPERTS_ONLY
     elif south and (spd or 0) >= WIN_BUILD_KT:
         status, headline = "red", "Southerly: Waddell's off. Try inside Monterey Bay (Seabright / Twin Lakes / Rio Del Mar)"
         reason = "Pre-frontal south wind. Watch for the snap to WNW/NW with pressure rising: that's the clearing wind arriving at Waddell."
@@ -299,7 +307,7 @@ def ndf1_winter(raw, now_pt):
     day = [h for h in hours if 10 <= (h.get("hour") or 0) <= 17 and h.get("wind_kt") is not None]
     nw = [h for h in day if in_sector(h.get("direction_deg"), *WIN_DIR)]
     north = [h for h in day if h.get("direction_deg") is not None and (h["direction_deg"] > WIN_DIR[1] or h["direction_deg"] < 20)]
-    south = [h for h in day if in_sector(h.get("direction_deg"), 130, 220)]
+    south = [h for h in day if in_sector(h.get("direction_deg"), 130, SW_DIR[1])]
     peak_nw = max((h["wind_kt"] for h in nw), default=None)
     peak_n = max((h["wind_kt"] for h in north), default=None)
     reason = None
@@ -315,7 +323,12 @@ def ndf1_winter(raw, now_pt):
         why = f"forecast N/NNW peak {peak_n:.0f} kt"
     elif south and len(south) >= len(day) / 2:
         peak_s = max(h["wind_kt"] for h in south)
-        if peak_s >= WIN_BUILD_KT:
+        sw = [h for h in day if in_sector(h.get("direction_deg"), *SW_DIR) and h["wind_kt"] >= SW_GO_KT]
+        if sw:
+            status, headline = "orange", "Tomorrow: experts only (SSW/SW frontal wind)"
+            why = f"forecast SSW/SW up to {max(h['wind_kt'] for h in sw):.0f} kt. " + EXPERTS_ONLY
+            reason = EXPERTS_ONLY
+        elif peak_s >= WIN_BUILD_KT:
             status, headline = "red", "Tomorrow: southerly, try inside Monterey Bay"
             why = f"forecast S/SW peak {peak_s:.0f} kt: Seabright / Twin Lakes / Rio Del Mar work on south wind, Waddell doesn't"
         else:
