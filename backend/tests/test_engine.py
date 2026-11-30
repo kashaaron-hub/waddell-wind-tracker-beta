@@ -328,3 +328,21 @@ def test_winter_south_redirect_and_dual_modes():
     assert s["models_alt"]["WWF-WFM-2"].get("mode") != "winter"
     s2 = E.build_status(datetime(2026, 7, 1, 17, tzinfo=timezone.utc), _winter_raw(19, 305, 24))
     assert s2["mode"] == "season" and s2["models_alt"]["WWF-WFM-2"]["mode"] == "winter"
+
+
+def test_swell_and_tide():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    from waddell.sources import parse_ndbc_waves, swell_report, tide_now
+    txt = ("#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES\n"
+           "2026 12 01 20 00  MM   MM   MM   3.0  14.0   9.0 300 1018\n"
+           "2026 12 01 17 00  MM   MM   MM   2.0  13.0   9.0 300 1017\n")
+    w = parse_ndbc_waves(txt)
+    assert w[0]["wave_ft"] == 9.8 and w[0]["period_s"] == 14.0
+    r = swell_report({"46214": w}, datetime(2026, 12, 1, 20, 30, tzinfo=timezone.utc))
+    assert r[0]["trend_3h_ft"] == 3.2 and 2.5 < r[0]["lead_h"] < 4.5
+    PT = ZoneInfo("America/Los_Angeles")
+    tides = [{"time": "2026-12-01 08:00", "height_ft": 0.5, "type": "low"}, {"time": "2026-12-01 14:00", "height_ft": 5.5, "type": "high"}]
+    t = tide_now(tides, datetime(2026, 12, 1, 12, tzinfo=PT))
+    assert t["rising"] and t["level"] == "high" and t["favorable"]
+    assert tide_now(tides, datetime(2026, 12, 1, 8, 30, tzinfo=PT))["level"] == "low"

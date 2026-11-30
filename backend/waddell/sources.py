@@ -305,6 +305,102 @@ def surf_from(rows, now=None):
     return None
 
 
+# ---------------------------------------------------------------- swell (waves only; works for wave-only buoys too)
+SWELL_BUOYS = {   # id: (name, lat, lon) — upstream first
+    "46214": ("Point Reyes", 37.937, -123.463),
+    "46026": ("San Francisco", 37.755, -122.839),
+    "46012": ("Half Moon Bay", 37.361, -122.881),
+}
+WADDELL = (37.096, -122.280)
+
+
+def parse_ndbc_waves(text, max_rows=40):
+    """NDBC realtime2: WVHT (col 8, m), DPD (9, s), MWD (11, deg). Rows without waves are skipped."""
+    rows = []
+    for line in text.splitlines():
+        t = line.split()
+        if not t or line.startswith("#") or len(t) < 12 or t[8] == "MM":
+            continue
+        try:
+            ts = datetime(int(t[0]), int(t[1]), int(t[2]), int(t[3]), int(t[4]), tzinfo=timezone.utc)
+            h = float(t[8])
+        except ValueError:
+            continue
+        if h >= 99:
+            continue
+        rows.append({"observed_at": iso(ts), "wave_ft": round(h * 3.28084, 1),
+                     "period_s": None if t[9] == "MM" else float(t[9]),
+                     "wave_dir_deg": None if t[11] == "MM" else int(float(t[11]))})
+        if len(rows) >= max_rows:
+            break
+    return rows
+
+
+def ndbc_waves(bid):
+    try:
+        r = requests.get(f"https://www.ndbc.noaa.gov/data/realtime2/{bid}.txt", headers={"User-Agent": C.USER_AGENT}, timeout=20)
+        r.raise_for_status()
+        return parse_ndbc_waves(r.text)
+    except Exception as e:
+        print(f"NDBC waves {bid} failed: {e}")
+        return []
+
+
+def _nm(a, b):
+    import math
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 3440.1 * 2 * math.asin(math.sqrt(h))
+
+
+def swell_report(waves_by_buoy, now=None):
+    """Latest swell per buoy, 3 h trend, and rough arrival time at Waddell (deep-water group speed ≈ 1.52 × period kt)."""
+    now = now or datetime.now(timezone.utc)
+    out = []
+    for bid, (name, la, lo) in SWELL_BUOYS.items():
+        rows = waves_by_buoy.get(bid) or []
+        if not rows:
+            continue
+        r0 = rows[0]
+        t0 = datetime.fromisoformat(r0["observed_at"].replace("Z", "+00:00"))
+        if (now - t0).total_seconds() > 4 * 3600:
+            continue
+        old = [r for r in rows if 2.5 * 3600 <= (t0 - datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00"))).total_seconds() <= 3.5 * 3600]
+        trend = None if not old else round(r0["wave_ft"] - old[0]["wave_ft"], 1)
+        dist = _nm((la, lo), WADDELL)
+        lead = None if not r0.get("period_s") else round(dist / (1.52 * r0["period_s"]), 1)
+        out.append({"id": bid, "name": name, "height_ft": r0["wave_ft"], "period_s": r0.get("period_s"),
+                    "direction_deg": r0.get("wave_dir_deg"), "trend_3h_ft": trend, "distance_nm": round(dist),
+                    "lead_h": lead, "observed_at": r0["observed_at"]})
+    return out
+
+
+def tide_now(tides, now_pt):
+    """Where the tide is between the bracketing high/low predictions (local time strings 'YYYY-MM-DD HH:MM')."""
+    import math
+    pts = []
+    for t in tides or []:
+        try:
+            pts.append((datetime.strptime(t["time"], "%Y-%m-%d %H:%M").replace(tzinfo=now_pt.tzinfo), t["height_ft"], t["type"]))
+        except (KeyError, ValueError):
+            continue
+    pts.sort()
+    for (ta, ha, ka), (tb, hb, kb) in zip(pts, pts[1:]):
+        if ta <= now_pt <= tb:
+            f = (now_pt - ta).total_seconds() / max((tb - ta).total_seconds(), 1)
+            h = ha + (hb - ha) * (1 - math.cos(math.pi * f)) / 2          # cosine curve between extremes
+            rising = kb == "high"
+            lo, hi = min(ha, hb), max(ha, hb)
+            level = "low" if h < lo + (hi - lo) / 3 else "high" if h > lo + 2 * (hi - lo) / 3 else "mid"
+            good = level != "low" and (rising or level == "high")
+            return {"height_ft": round(h, 1), "rising": rising, "level": level, "favorable": good,
+                    "next": {"type": kb, "time": tb.strftime("%H:%M"), "height_ft": hb},
+                    "note": ("Mid-to-high incoming: smoother, better-shaped peaks and more water over the rocks."
+                             if good else "Low tide: the beach break dumps faster and the rocks are more exposed."
+                             if level == "low" else "Dropping toward low: shape and depth get worse as it falls.")}
+    return None
+
+
 TIDE_STATION = "9413745"   # Santa Cruz, Monterey Bay (NOAA CO-OPS)
 
 

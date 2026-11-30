@@ -192,6 +192,7 @@ def fetch_raw(now_pt):
         "buoy": S.ndbc_history(C.BUOY_ID),
         "buoy_46042": S.ndbc_history("46042"),
         "buoy_46026": S.ndbc_history("46026"),
+        "waves": {bid: S.ndbc_waves(bid) for bid in S.SWELL_BUOYS},
         "synoptic": syn,
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
@@ -232,6 +233,16 @@ def build_status(now=None, raw=None, prior_good=None):
     out["hmb"] = {k: (raw.get("nws") or {}).get("KHAF", {}) .get(k) if (raw.get("nws") or {}).get("KHAF") else None
                   for k in ("speed_kt", "direction_deg", "observed_at")}
     out["tides"] = raw.get("tides") or []
+    out["swell"] = S.swell_report(raw.get("waves") or {}, now)
+    out["tide_now"] = S.tide_now(out["tides"], now_pt)
+    sw = next((b for b in out["swell"] if b["id"] == "46012"), None) or (out["swell"][-1] if out["swell"] else None)
+    tn = out["tide_now"]
+    wind_on = models["WWF-WFM-2"]["status"] == "green"
+    if sw and tn and not wind_on and 3 <= sw["height_ft"] <= 12 and (sw["period_s"] or 0) >= 10 and tn["favorable"]:
+        out["surf_call"] = (f"Light wind, but the surf could be worth it: {sw['height_ft']} ft @ {sw['period_s']:.0f} s "
+                            f"with a {tn['level']}, {'rising' if tn['rising'] else 'falling'} tide.")
+    else:
+        out["surf_call"] = None
     out["alert_channel_url"] = C.ALERT_CHANNEL_URL
     # once today's session is decided (confirmed good, or late afternoon without wind), preview tomorrow too
     out["show_tomorrow"] = phase == "tomorrow" or (phase == "today" and (
