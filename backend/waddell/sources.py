@@ -70,6 +70,32 @@ def parse_nws_obs(payload):
     return out if any(v is not None for k, v in out.items() if k not in ("observed_at", "pressure_change_3h")) else None
 
 
+def parse_nws_series(payload):
+    """All recent observations, newest first: observed_at, speed_kt, direction_deg, temp_f."""
+    out = []
+    for feat in payload.get("features", []):
+        p = feat.get("properties", {})
+        ws, wd = p.get("windSpeed") or {}, p.get("windDirection") or {}
+        spd = None
+        if ws.get("value") is not None:
+            spd = round(ws["value"] / (1.852 if "km_h" in (ws.get("unitCode") or "km_h") else 0.514444), 1)
+        out.append({"observed_at": iso(p.get("timestamp")), "speed_kt": spd,
+                    "direction_deg": None if wd.get("value") is None else round(wd["value"]),
+                    "temp_f": c_to_f((p.get("temperature") or {}).get("value"))})
+    return out
+
+
+def nws_series(station, limit=72):
+    try:
+        r = requests.get(f"https://api.weather.gov/stations/{station}/observations?limit={limit}",
+                         headers={"User-Agent": C.USER_AGENT, "Accept": "application/geo+json"}, timeout=15)
+        r.raise_for_status()
+        return parse_nws_series(r.json())
+    except Exception as e:
+        print(f"NWS series {station} failed: {e}")
+        return []
+
+
 def nws_obs(station):
     url = f"https://api.weather.gov/stations/{station}/observations?limit=12"
     try:
@@ -114,12 +140,12 @@ def parse_ndbc(text, max_rows=18):
     return rows
 
 
-def ndbc_history(buoy):
+def ndbc_history(buoy, max_rows=18):
     url = f"https://www.ndbc.noaa.gov/data/realtime2/{buoy}.txt"
     try:
         r = requests.get(url, headers={"User-Agent": C.USER_AGENT}, timeout=15)
         r.raise_for_status()
-        return parse_ndbc(r.text)
+        return parse_ndbc(r.text, max_rows=max_rows)
     except Exception as e:
         print(f"NDBC {buoy} failed: {e}")
         return []

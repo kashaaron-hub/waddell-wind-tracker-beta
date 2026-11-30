@@ -376,3 +376,25 @@ def test_calls_and_outlook():
     assert calm[1]["rideable_pct"] > 70
     fw = Z.forecast_windows([{"hour": h, "wind_kt": k, "direction_deg": 315} for h, k in [(12, 10), (13, 12), (15, 18), (16, 20), (18, 12)]])
     assert {w["window"]: w["zone"] for w in fw} == {"midday": "light", "afternoon": "nuking", "evening": "light"}
+
+
+def test_nowcast_windy_vs_calm():
+    from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+    from waddell import nowcast as NC
+    pt = ZoneInfo("America/Los_Angeles")
+    now_pt = datetime(2026, 6, 20, 15, tzinfo=pt)
+    t0 = now_pt.astimezone(timezone.utc) - timedelta(minutes=30)
+    def ser(spd, d, n, step, gust=None):
+        return [{"observed_at": (t0 - timedelta(minutes=step * i)).strftime("%Y-%m-%dT%H:%M:%SZ"), "speed_kt": spd,
+                 "direction_deg": d, "gust_kt": gust, "temp_f": 60} for i in range(n)]
+    def inp(b42, b26, haf):
+        return {"buoys": {"46042": ser(*b42, 60, 10, gust=b42[0] + 4), "46026": ser(*b26, 60, 10, gust=b26[0] + 4)},
+                "asos": {s: ser(*(haf if s == "KHAF" else (10, 300)), 30, 20) for s in NC.ASOS}}
+    sunset = now_pt.replace(hour=20, minute=30)
+    w = NC.nowcast(inp((18, 305), (20, 315), (14, 310)), now_pt, sunset)
+    assert w["status"] == "green" and w["kite_text"]
+    c = NC.nowcast(inp((4, 250), (6, 280), (3, 200)), now_pt, sunset)
+    assert c["status"] == "red" and c["kite_text"] is None
+    assert NC.nowcast(inp((18, 305), (20, 315), (14, 310)), now_pt.replace(hour=9), sunset) is None   # before 10am
+    assert NC.nowcast({"buoys": {}, "asos": {}}, now_pt, sunset)["status"] == "unknown"

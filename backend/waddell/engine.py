@@ -14,6 +14,7 @@ from . import forecast as F
 from . import sources as S
 from . import models as M
 from . import fog as FG
+from . import nowcast as NC
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -198,6 +199,7 @@ def fetch_raw(now_pt):
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
         "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
         "tides": S.fetch_tides(now_pt.date()),
+        "nowcast": NC.fetch_inputs() if 10 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None,
         # satellite cloud mask: daylight only (5 min back so the file exists)
         "fog_now": (FG.fetch_fractions(now_pt.astimezone(timezone.utc) - timedelta(minutes=5))
                     if 6 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None),
@@ -251,16 +253,13 @@ def build_status(now=None, raw=None, prior_good=None):
     out["show_tomorrow"] = phase == "tomorrow" or (phase == "today" and (
         prior_good is True or (now_pt.hour >= 16 and models["WWF-WFM-2"]["status"] == "red")))
     out["bluff_estimate"] = models["WWF-WFM-2"]["bluff_estimate"]
-    # "Now at the Bluff": live sensors only (buoys + Half Moon Bay), not a forecast model
-    from waddell import zones as Z
-    est_now = M.bluff_estimate((raw.get("buoy") or [{}])[0] if raw.get("buoy") else {},
-                               (raw.get("buoy_46042") or [{}])[0] if raw.get("buoy_46042") else {},
-                               (raw.get("nws") or {}).get("KHAF") or {}, now_pt)
-    daylight = 7 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date())
-    zn = Z.zone(est_now["mph"]) if est_now and daylight else None
-    out["now"] = None if not zn else {**zn, "error_mph": est_now["typical_error_mph"], "sources": est_now["sources"],
-        "basis": "Live estimate from the Monterey Bay & Half Moon Bay buoys and Half Moon Bay airport. Not a forecast.",
-        "caveat": "Calibrated on summer wind; winter readings are rougher." if auto_winter else None}
+    # "Now at the Bluff": live sensors only (buoys + coastal airports), not a forecast model
+    try:
+        out["now"] = NC.nowcast(raw.get("nowcast"), now_pt, M.sunset_pt(now_pt.date()))
+    except Exception as e:                      # never let the live card break the status
+        print(f"Nowcast failed: {e}"); out["now"] = None
+    if out["now"] and auto_winter:
+        out["now"]["caveat"] = "Trained on Apr–Sep wind; winter readings are rougher."
     # top-level flag follows the default model (older clients read these)
     out["rules_status"], out["rules_headline"] = out["status"], out["headline"]
     out["status"], out["headline"] = models[default]["status"], models[default]["headline"]

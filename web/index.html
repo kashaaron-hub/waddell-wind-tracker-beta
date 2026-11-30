@@ -84,7 +84,7 @@ li.ifcond{font-weight:600}
 .outlook .w{border-radius:10px;padding:4px 9px;font-size:13px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08)}
 .outlook .w b{font-weight:700}.outlook .w.none{opacity:.6}.outlook .w.light{background:#e6f4d9}.outlook .w.normal{background:#c9ebb0}.outlook .w.nuking{background:#ffd9b3}
 li.callnote{font-style:italic}
-.nowcard .nowrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.nowcard .big{font-size:44px;line-height:1}
+.nowcard .nowrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.nowcard .big{font-size:26px;line-height:1.15}.nowcard.green{border-left:6px solid var(--go)}.nowcard.mid{border-left:6px solid var(--mid)}.nowcard.red{border-left:6px solid #c0392b}
 .nowcard #nowRange{font-size:15px;color:#444}.nowcard .kite{font-size:20px;font-weight:700;margin-top:4px}
 .phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
 .tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
@@ -247,11 +247,12 @@ function render(s, source) {
   const nowTest = new URLSearchParams(location.search).has("now");
   $("nowCard").hidden = !(nw && nowTest);
   if (nw) {
-    setNum($("nowVal"), "≈ " + nw.avg_mph, "mph");
-    ok($("nowZone"), nw.zone !== "none", nw.label + (nw.lully ? " · lully" : ""), nw.zone === "none");
-    $("nowRange").textContent = `Lulls ~${nw.lull_mph} · gusts ~${nw.gust_mph} mph`;
-    $("nowKite").textContent = nw.kite ? "Rig: " + nw.kite.text : "Not enough wind to rig";
-    $("nowNote").textContent = `± ~${Math.round(nw.error_mph)} mph · ${nw.basis} Kite guide assumes an 80 kg rider on a surfboard.` + (nw.caveat ? " " + nw.caveat : "");
+    $("nowCard").className = "card wide nowcard " + (nw.status === "orange" ? "mid" : nw.status);
+    $("nowVal").textContent = nw.headline;
+    ok($("nowZone"), nw.status === "green", nw.status === "unknown" ? "offline" : `${nw.rideable_pct}% rideable`, nw.status === "red");
+    $("nowRange").textContent = nw.zone_probs ? `Light ${nw.zone_probs.light}% · Normal ${nw.zone_probs.normal}% · Nuking ${nw.zone_probs.nuking}%` : "";
+    $("nowKite").textContent = nw.kite_text || "";
+    $("nowNote").textContent = [nw.basis, nw.accuracy, "Kite guide assumes an 80 kg rider on a surfboard.", nw.caveat].filter(Boolean).join(" ");
   }
 
   // Rest-of-day outlook (live models) or tomorrow's windows (NDF-1)

@@ -1,0 +1,120 @@
+"""Now at the Bluff: live rideable status + likely zone from live sensors only (no forecast models).
+
+Trained on iKitesurf Bluff readings, Apr–Sep 2021–26 (19,500 half-hours, 10:00–19:30). Inputs mirror the
+training exactly: latest buoy obs (46042, 46026), latest ASOS obs (KHAF, KSFO, KMRY, KSQL, KPAO, KOAK), the
+reading about an hour earlier, and today's max / mean NW wind since 10am at 46042, 46026 and KHAF.
+Status: red if rideable chance < 3% (missed 3.2% of rideable times in testing, right 98%), green from 85% (right 92%),
+yellow in between. The zone is shown as the likely pair of neighbouring zones (right 85% on green).
+"""
+import math, os
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+
+from waddell import zones as Z
+
+_M = None
+ASOS = ["KHAF", "KSFO", "KMRY", "KSQL", "KPAO", "KOAK"]
+BUOYS = ["46042", "46026"]
+
+
+def _model():
+    global _M
+    if _M is None:
+        import joblib
+        _M = joblib.load(os.path.join(os.path.dirname(__file__), "nowcast_model.joblib"))
+    return _M
+
+
+def fetch_inputs():
+    from waddell import sources as S
+    return {"buoys": {b: S.ndbc_history(b, max_rows=90) for b in BUOYS},
+            "asos": {s: S.nws_series(s, limit=72 if s == "KHAF" else 6) for s in ASOS}}
+
+
+def _t(r):
+    try:
+        return datetime.fromisoformat(r["observed_at"].replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+
+def _nw(spd, d):
+    return None if spd is None or d is None else spd * math.cos(math.radians(d - 315))
+
+
+def _x(spd, d):
+    return None if spd is None or d is None else spd * math.sin(math.radians(d - 315))
+
+
+def _rows(series, now):
+    """Rows with a time and a speed, newest first, no older than 12 h and not from the future."""
+    out = [(t, r) for r in series or [] if r.get("speed_kt") is not None and (t := _t(r)) and now - timedelta(hours=12) <= t <= now + timedelta(minutes=5)]
+    return sorted(out, key=lambda x: x[0], reverse=True)
+
+
+def features(inputs, now_pt):
+    now = now_pt.astimezone(timezone.utc)
+    f = {"h": now_pt.hour + now_pt.minute / 60, "doy": now_pt.timetuple().tm_yday}
+    day_start = now_pt.replace(hour=9, minute=25, second=0, microsecond=0).astimezone(timezone.utc)  # 10:00 minus data delay
+    used = []
+    for name, series, is_buoy in [(b, inputs["buoys"].get(b), True) for b in BUOYS] + [(s, inputs["asos"].get(s), False) for s in ASOS]:
+        rows = _rows(series, now)
+        if not rows or now - rows[0][0] > timedelta(minutes=110):
+            continue
+        t0, r = rows[0]
+        spd, d = r["speed_kt"], r.get("direction_deg")
+        used.append(name)
+        f[f"{name}_spd"], f[f"{name}_nw"], f[f"{name}_x"] = spd, _nw(spd, d), _x(spd, d)
+        if is_buoy and r.get("gust_kt") is not None:
+            f[f"{name}_gsp"] = r["gust_kt"] - spd
+        if not is_buoy:
+            f[f"{name}_t"] = r.get("temp_f")
+        if name in ("46042", "46026", "KHAF"):
+            old = [(abs((t0 - t).total_seconds() - 3600), rr) for t, rr in rows if 1800 <= (t0 - t).total_seconds() <= 5400]
+            if old:
+                rr = min(old, key=lambda x: x[0])[1]
+                f[f"{name}_nw_m60"] = _nw(rr["speed_kt"], rr.get("direction_deg"))
+            today = [_nw(rr["speed_kt"], rr.get("direction_deg")) for t, rr in rows if t >= day_start]
+            today = [v for v in today if v is not None]
+            if today:
+                f[f"{name}_nwmax"], f[f"{name}_nwmean"] = max(today), sum(today) / len(today)
+    return f, used
+
+
+def nowcast(inputs, now_pt, sunset_pt):
+    if not inputs:
+        return None
+    h = now_pt.hour + now_pt.minute / 60
+    if h < 10 or now_pt >= sunset_pt:
+        return None                                  # trained 10:00–19:30 only
+    M = _model()
+    f, used = features(inputs, now_pt)
+    if not any(u in used for u in BUOYS) or "KHAF" not in used:
+        return {"status": "unknown", "headline": "Live sensors offline", "sources": used}
+    import pandas as pd
+    x = pd.DataFrame([[np.nan if f.get(c) is None else f[c] for c in M["features"]]], columns=M["features"], dtype=float)
+    p = M["model"].predict_proba(x)[0]               # none, light, normal, nuking
+    p_ride = float(p[1:].sum())
+    status = "red" if p_ride < M["red_below"] else "green" if p_ride >= M["green_from"] else "orange"
+    pz = p[1:] / max(p[1:].sum(), 1e-9)
+    top = int(pz.argmax()) + 1
+    nb = 2 if top in (1, 3) else (1 if pz[0] > pz[2] else 3)
+    pair = sorted({top, nb})
+    names = [Z.ZONES[i] for i in pair]
+    label = "–".join(Z.ZONE_LABEL[n] for n in names)
+    rep = {"light": 18, "normal": 22, "nuking": 27}            # representative avg mph for kite advice
+    k_top = Z.kite(Z.ZONES[top], rep[Z.ZONES[top]], rep[Z.ZONES[top]] + Z.SPREAD_MPH)
+    k_alt = Z.kite(Z.ZONES[nb], rep[Z.ZONES[nb]], rep[Z.ZONES[nb]] + Z.SPREAD_MPH)
+    kite = f"Rig the {k_top['text']}, have the {k_alt['text']} ready" if k_alt and k_alt["text"] != k_top["text"] else f"Rig the {k_top['text']}"
+    if status == "red":
+        headline, kite = "Not rideable right now", None
+    elif status == "orange":
+        headline = f"Could go either way · if it's on: {label}"
+    else:
+        headline = f"Rideable · likely {label}"
+    return {"status": status, "headline": headline, "rideable_pct": round(p_ride * 100),
+            "zone_pair": names, "zone_label": label, "zone_probs": {Z.ZONES[i]: round(float(p[i]) * 100) for i in range(4)},
+            "kite_text": kite, "sources": used,
+            "basis": "Live estimate from buoys 46042 & 46026 and 6 coastal airports, trained on 6 summers of Bluff readings. Not a forecast.",
+            "accuracy": "Tested on past summers: red missed 3% of rideable times; green was right 92%; the zone pair was right 85%."}
