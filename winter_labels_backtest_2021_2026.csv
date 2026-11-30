@@ -905,92 +905,92 @@ date,speed_good,dir,n_src,spread_deg,gust_spread,good,sw_windy,wfm1_9,wfm2_9,wfm
 2026-02-26,False,319,4,21.0,1.7,False,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
 2026-02-27,False,334,4,179.0,1.4,False,False,red,red,Not enough wind,red,red,Not enough wind,red,Tomorrow: probably not
 2026-02-28,False,287,3,35.0,1.7,False,False,red,red,Not enough wind,red,red,Not enough wind,red,Tomorrow: probably not
-2026-09-01,False,234,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-09-02,False,173,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-09-03,False,133,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-09-04,True,283,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-05,True,296,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-06,True,299,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-07,False,281,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-09-08,False,291,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-09-09,False,300,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-10,False,296,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-11,True,296,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-12,True,306,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-13,True,315,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-14,True,302,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-15,False,279,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-09-16,False,283,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-09-17,False,187,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-09-18,True,303,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-19,True,298,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-20,True,295,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-21,False,275,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-09-22,True,296,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-23,False,293,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-09-24,False,294,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-25,True,313,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-26,True,288,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-27,True,297,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-28,True,300,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-29,False,304,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-09-30,False,295,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-01,False,270,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-02,False,281,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-03,False,294,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-04,False,293,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-05,False,294,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-06,False,283,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-07,False,301,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-08,False,292,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-09,False,255,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-10-10,True,302,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-11,False,284,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-12,False,277,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-10-13,True,306,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-14,False,286,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-15,False,291,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-16,False,131,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-17,False,298,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-18,True,305,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-19,True,300,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-20,False,283,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-21,False,280,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-09-01,False,212,4,44.0,1.3,False,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,red,Tomorrow: front still coming through
+2026-09-02,False,231,4,97.0,1.3,False,False,red,red,Southerly: Waddell's off. Try inside Monterey Bay (Seabright / Twin Lakes / Rio Del Mar),red,red,Front hasn't cleared: wind still southerly,red,Tomorrow: front still coming through
+2026-09-03,False,157,4,51.0,2.5,False,False,red,red,Front hasn't cleared: wind still southerly,red,red,Front hasn't cleared: wind still southerly,red,Tomorrow: front still coming through
+2026-09-04,True,298,4,26.0,1.8,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-05,True,308,4,29.0,2.6,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-06,True,309,4,17.0,2.8,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-07,False,300,4,30.0,2.0,False,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,red,Tomorrow: probably not
+2026-09-08,False,276,4,48.0,1.6,False,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,red,Tomorrow: probably not
+2026-09-09,False,314,4,29.0,1.8,False,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-10,False,301,4,24.0,2.0,False,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-11,True,300,4,6.0,2.1,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-12,True,304,4,27.0,2.7,True,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-13,True,314,4,37.0,3.1,True,False,red,orange,Maybe: clearing wind filling in,red,orange,Maybe: clearing wind filling in,orange,Tomorrow: possible clearing session
+2026-09-14,True,310,4,21.0,2.7,True,False,red,orange,Maybe: clearing wind filling in,red,orange,Maybe: clearing wind filling in,orange,Tomorrow: possible clearing session
+2026-09-15,False,288,3,14.0,2.7,False,False,red,red,Not enough wind,red,red,Not enough wind,red,Tomorrow: probably not
+2026-09-16,False,267,4,48.0,2.0,False,False,red,orange,Maybe: clearing wind filling in,red,orange,Maybe: clearing wind filling in,red,Tomorrow: probably not
+2026-09-17,False,211,4,50.0,1.1,False,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,red,Tomorrow: front still coming through
+2026-09-18,True,315,4,35.0,2.6,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-19,True,314,4,30.0,3.1,True,False,red,orange,Maybe: clearing wind filling in,red,orange,Maybe: clearing wind filling in,orange,Tomorrow: possible clearing session
+2026-09-20,True,307,4,22.0,2.9,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-21,False,254,4,80.0,1.9,False,False,red,red,Not enough wind,red,red,Not enough wind,red,Tomorrow: probably not
+2026-09-22,True,303,4,29.0,3.1,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-23,False,313,4,33.0,2.8,False,False,red,red,Not enough wind,red,red,Not enough wind,red,Tomorrow: probably not
+2026-09-24,False,303,4,24.0,2.3,False,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-25,True,317,4,22.0,2.9,True,False,red,red,Not enough wind,red,orange,Maybe: clearing wind filling in,orange,Tomorrow: possible clearing session
+2026-09-26,True,287,4,55.0,2.6,True,False,red,red,Not enough wind,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-27,True,306,4,20.0,3.2,True,False,red,orange,Maybe: clearing wind filling in,red,orange,Maybe: clearing wind filling in,orange,Tomorrow: possible clearing session
+2026-09-28,True,311,4,20.0,3.2,True,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,orange,Tomorrow: possible clearing session
+2026-09-29,False,316,4,18.0,3.6,False,False,red,orange,Maybe: clearing wind filling in,red,orange,Maybe: clearing wind filling in,orange,Tomorrow: possible clearing session
+2026-09-30,False,304,4,22.0,3.3,False,False,red,orange,Maybe: clearing wind filling in,red,red,Not enough wind,red,Tomorrow: probably not
+2026-10-01,False,231,2,77.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-02,False,298,2,34.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-03,False,297,2,6.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-04,False,302,2,19.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-05,False,310,2,32.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-06,False,303,2,40.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-07,False,314,2,25.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-08,False,310,2,35.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-09,False,215,2,80.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
+2026-10-10,True,306,2,8.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-11,False,283,2,2.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-12,False,256,2,43.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
+2026-10-13,True,318,2,23.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-14,False,298,2,23.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-15,False,340,2,97.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-16,False,204,2,147.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-17,False,311,2,26.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-18,True,316,2,23.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-19,True,306,2,12.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-20,False,308,2,50.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-21,False,322,2,85.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
 2026-10-22,False,191,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-10-23,True,333,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-24,False,204,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-25,False,263,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-26,True,314,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-27,True,311,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-28,True,317,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-23,True,332,2,1.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-24,False,280,2,151.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-25,False,272,2,18.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-26,True,322,2,15.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-27,True,322,2,22.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-28,True,324,2,14.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
 2026-10-29,False,271,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-10-30,False,287,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-10-31,False,287,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-01,True,312,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-02,False,263,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-03,False,237,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: experts only (SSW/SW frontal wind)
-2026-11-04,True,312,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-05,False,303,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-06,True,307,1,,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-07,False,302,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-08,False,300,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-09,False,312,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-10,False,300,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-11,False,282,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-12,True,178,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,"Tomorrow: southerly, try inside Monterey Bay"
-2026-11-13,True,263,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-14,False,182,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-11-15,True,176,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,"Tomorrow: southerly, try inside Monterey Bay"
-2026-11-16,False,313,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-17,False,166,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-11-18,True,232,1,,,False,True,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-19,False,304,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
-2026-11-20,False,207,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-21,False,151,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-11-22,False,295,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-23,False,169,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
-2026-11-24,True,166,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,"Tomorrow: southerly, try inside Monterey Bay"
-2026-11-25,False,162,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
-2026-11-26,False,307,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-10-30,False,294,2,15.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-10-31,False,304,2,33.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-01,True,321,2,18.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-02,False,286,2,47.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-03,False,214,2,46.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: experts only (SSW/SW frontal wind)
+2026-11-04,True,325,2,26.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-05,False,318,2,30.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-06,True,320,2,26.0,,True,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-07,False,287,2,30.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-08,False,316,2,32.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-09,False,326,2,28.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-10,False,316,2,32.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-11,False,300,2,36.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-12,True,182,2,9.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,"Tomorrow: southerly, try inside Monterey Bay"
+2026-11-13,True,270,2,14.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-14,False,186,2,9.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
+2026-11-15,True,187,2,22.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,"Tomorrow: southerly, try inside Monterey Bay"
+2026-11-16,False,332,2,37.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-17,False,184,2,37.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
+2026-11-18,True,195,2,74.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-19,False,314,2,21.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,orange,Tomorrow: possible clearing session
+2026-11-20,False,122,2,170.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-21,False,166,2,29.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
+2026-11-22,False,331,2,72.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-23,False,209,2,80.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: front still coming through
+2026-11-24,True,173,2,14.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,"Tomorrow: southerly, try inside Monterey Bay"
+2026-11-25,False,87,2,150.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
+2026-11-26,False,322,2,31.0,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
 2026-11-27,False,295,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
 2026-11-28,False,147,1,,,False,False,red,orange,No buoy reading: can't call it,red,orange,No buoy reading: can't call it,red,Tomorrow: probably not
