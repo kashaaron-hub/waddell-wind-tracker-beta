@@ -76,6 +76,10 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .models button{min-height:40px;padding:0 14px;border-radius:99px;font-size:14px;background:#134656;border-color:#2c6273}
 .models button[aria-pressed=true]{background:#e8f2f3;color:#0b3442;border-color:#e8f2f3}
 .models small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.modebar{margin-top:8px;align-items:center;font-size:12px;color:#cfe3e7}
+.models .modebar button{min-height:30px;padding:0 10px;font-size:12px}
+li.untested{color:#8a5a00;font-size:13px}
+li.ifcond{font-weight:600}
 .phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
 .tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
 .notify{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sea);color:#e8f2f3;font-weight:600;text-decoration:none;margin-top:6px}
@@ -93,7 +97,8 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 <header><div class="wrap"><div><h1>Waddell Wind <small style="font-size:14px;color:#ffb44d">BETA</small></h1><small id="sub">Waddell Creek · Davenport</small></div>
 <button id="refresh" type="button">Refresh</button></div></header>
 
-<nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div></nav>
+<nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div>
+  <div class="wrap modebar" id="modebar" aria-label="Season mode (testing)"></div></nav>
 <section class="flag" id="flag"><div class="wrap">
   <div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
   <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
@@ -165,14 +170,26 @@ function compass(dir, range) {
      ${labels}${arrow}<circle cx="100" cy="100" r="6" fill="#fff"/>`;
 }
 
-let LAST = null, LAST_SRC = null, PICK = null;
-try { PICK = localStorage.getItem("waddell:model"); } catch (_) {}
+let LAST = null, LAST_SRC = null, PICK = null, MODE = "auto";
+try { PICK = localStorage.getItem("waddell:model"); MODE = localStorage.getItem("waddell:mode") || "auto"; } catch (_) {}
+// Testing only: force winter (off-season) or in-season mode. Auto follows the date like WFM-1 (winter = Nov 1 – Feb 21).
+function modeModels(s) {
+  if (MODE === "auto" || !s.models_alt || MODE === s.mode) return s.models || {};
+  return s.models_alt;
+}
 const PHASE = { tomorrow: "Evening forecast · tomorrow", morning: "Morning prediction", today: "Live · today's wind" };
 
 function render(s, source) {
   LAST = s; LAST_SRC = source;
-  const models = s.models || {};
+  const models = modeModels(s);
   const ids = Object.keys(models);
+  const autoName = s.mode === "winter" ? "winter" : "in-season";
+  $("modebar").replaceChildren(document.createTextNode("Mode (testing): "), ...[["auto", `Auto (${autoName})`], ["winter", "Winter"], ["season", "In-season"]].map(([k, t]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b.setAttribute("aria-pressed", String(MODE === k));
+    b.addEventListener("click", () => { MODE = k; try { localStorage.setItem("waddell:mode", k); } catch (_) {} render(LAST, LAST_SRC); });
+    return b;
+  }));
   const sel = (PICK && models[PICK]) ? PICK : (s.default_model || ids[0]);
   const m = models[sel] || { status: s.status, headline: s.headline, summary: "", checks: s.checks, id: "WWF-WFM-1" };
   $("models").replaceChildren(...ids.map(id => {
@@ -187,11 +204,15 @@ function render(s, source) {
   $("phase").textContent = m.id === "WWF-NDF-1" ? PHASE.tomorrow : (PHASE[s.day_phase] || "");
   $("headline").textContent = m.headline;
   const chanceLine = (m.chance_pct != null && m.id !== "WWF-NDF-1") ? `${m.chance_pct}% chance of a session today · ${m.chance_basis}` : "";
-  $("reasons").replaceChildren(...[chanceLine, m.id === "WWF-NDF-1" ? m.summary : (s.notes && s.notes.summary && !chanceLine ? s.notes.summary : "")].filter(Boolean)
-    .map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  const winter = m.mode === "winter";
+  const items = [chanceLine, m.if_condition ? ["ifcond", m.if_condition] : "",
+    (m.id === "WWF-NDF-1" || winter) ? m.summary : (s.notes && s.notes.summary && !chanceLine ? s.notes.summary : ""),
+    m.untested ? ["untested", "⚠ " + m.untested] : ""].filter(Boolean);
+  $("reasons").replaceChildren(...items.map(t => { const li = document.createElement("li");
+    if (Array.isArray(t)) { li.className = t[0]; li.textContent = t[1]; } else li.textContent = t; return li; }));
 
   // Forecaster's notes
-  const n = s.notes;
+  const n = (MODE !== "auto" && MODE !== s.mode) ? null : s.notes;   // notes are written for the auto mode
   $("notesCard").hidden = !n;
   if (n) {
     $("notesBy").textContent = n.author === "template" ? "auto-written" : "written by " + n.author;
@@ -213,9 +234,9 @@ function render(s, source) {
     $("tmCard").className = "card wide tm " + nd.status;
     const fd = nd.forecast_date ? new Date(nd.forecast_date + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "";
     $("tmTitle").textContent = "Tomorrow · " + fd;
-    $("tmVal").textContent = (nd.chance_pct ?? "—") + "% chance";
+    $("tmVal").textContent = nd.chance_pct != null ? nd.chance_pct + "% chance" : nd.headline.replace(/^Tomorrow: /, "");
     ok($("tmOk"), nd.status === "green", nd.name);
-    $("tmNote").textContent = nd.summary;
+    $("tmNote").textContent = nd.summary + (nd.if_condition ? " " + nd.if_condition : "") + (nd.untested ? " (" + nd.untested + ")" : "");
     const ch = s.alert_channel_url;
     $("tmNotify").hidden = !ch; if (ch) $("tmNotify").href = ch;
     $("tmNotifyNote").textContent = ch ? "Opens the Waddell alerts channel in Telegram. Join it to get the morning green light."

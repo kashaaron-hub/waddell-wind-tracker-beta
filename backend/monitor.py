@@ -137,7 +137,7 @@ def main():
         review = NOTES.review_text(prevf, state.get("today_good"), state.get("log"))
         state["review"] = review
         nd = s["models"]["WWF-NDF-1"]
-        state["ndf_tonight"] = {"date": nd["forecast_date"], "chance": nd["chance_pct"]}
+        state["ndf_tonight"] = {"date": nd["forecast_date"], "chance": nd.get("chance_pct"), "headline": nd.get("headline")}
     else:
         review = state.get("last_review")
     phase = "tomorrow" if s["day_phase"] == "tomorrow" else s["day_phase"]
@@ -145,7 +145,7 @@ def main():
     key = f"{phase}|" + "|".join(v["status"] for v in s["models"].values())
     cached = state.get("ai_notes") or {}
     notes = draft
-    if NOTES.API_KEY:
+    if NOTES.API_KEY and s.get("mode") != "winter":      # winter: template notes until the winter model is tested
         fresh = cached.get("key") == key and (now - datetime.fromisoformat(cached["at"])).total_seconds() < 3600
         if fresh:
             notes = cached["notes"]

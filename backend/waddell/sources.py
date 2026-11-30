@@ -40,7 +40,8 @@ def c_to_f(c):
 def parse_nws_obs(payload):
     """Newest non-null pressure (sea-level preferred), temp and dewpoint from recent observations."""
     out = {"pressure_mb": None, "temp_f": None, "dewpoint_f": None,
-           "speed_kt": None, "direction_deg": None, "observed_at": None}
+           "speed_kt": None, "direction_deg": None, "observed_at": None, "pressure_change_3h": None}
+    series = []
     for feat in payload.get("features", []):
         p = feat.get("properties", {})
         if out["observed_at"] is None:
@@ -48,6 +49,8 @@ def parse_nws_obs(payload):
         pa = (p.get("seaLevelPressure") or {}).get("value") or (p.get("barometricPressure") or {}).get("value")
         if out["pressure_mb"] is None and pa:
             out["pressure_mb"] = round(pa / 100, 2)
+        if pa and p.get("timestamp"):
+            series.append((datetime.fromisoformat(p["timestamp"].replace("Z", "+00:00")), pa / 100))
         if out["temp_f"] is None:
             out["temp_f"] = c_to_f((p.get("temperature") or {}).get("value"))
         if out["dewpoint_f"] is None:
@@ -57,11 +60,16 @@ def parse_nws_obs(payload):
             div = 1.852 if "km_h" in (ws.get("unitCode") or "km_h") else 0.514444   # km/h or m/s → kt
             out["speed_kt"] = round(ws["value"] / div, 1)
             out["direction_deg"] = None if wd.get("value") is None else round(wd["value"])
-    return out if any(v is not None for k, v in out.items() if k != "observed_at") else None
+    if len(series) >= 2:
+        t0, p0 = series[0]
+        old = [(abs((t0 - t).total_seconds() - 3 * 3600), pv) for t, pv in series[1:] if 2 * 3600 <= (t0 - t).total_seconds() <= 4 * 3600]
+        if old:
+            out["pressure_change_3h"] = round(p0 - min(old)[1], 1)
+    return out if any(v is not None for k, v in out.items() if k not in ("observed_at", "pressure_change_3h")) else None
 
 
 def nws_obs(station):
-    url = f"https://api.weather.gov/stations/{station}/observations?limit=6"
+    url = f"https://api.weather.gov/stations/{station}/observations?limit=12"
     try:
         r = requests.get(url, headers={"User-Agent": C.USER_AGENT, "Accept": "application/geo+json"}, timeout=15)
         r.raise_for_status()

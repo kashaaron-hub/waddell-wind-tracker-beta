@@ -33,9 +33,9 @@ def f1(v, unit=""):
     return "—" if v is None else f"{v:.1f}{unit}"
 
 
-def evaluate(raw, now):
+def evaluate(raw, now, season_override=None):
     now_pt = now.astimezone(PT)
-    season = C.season(now_pt.month, now_pt.day)
+    season = season_override or C.season(now_pt.month, now_pt.day)
     nws = raw.get("nws") or {}
     syn = raw.get("synoptic") or {}
     p = lambda sid: (nws.get(sid) or {}).get("pressure_mb")
@@ -191,6 +191,7 @@ def fetch_raw(now_pt):
         "nws": {sid: S.nws_obs(sid) for sid in C.NWS_STATIONS},
         "buoy": S.ndbc_history(C.BUOY_ID),
         "buoy_46042": S.ndbc_history("46042"),
+        "buoy_46026": S.ndbc_history("46026"),
         "synoptic": syn,
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
         "forecast": F.fetch_forecast(forecast_day(now_pt)),
@@ -207,10 +208,21 @@ def build_status(now=None, raw=None, prior_good=None):
     now = now or datetime.now(timezone.utc)
     now_pt = now.astimezone(PT)
     raw = raw if raw is not None else fetch_raw(now_pt)
-    out = evaluate(raw, now)
-    models = {m["id"]: m for m in (M.wfm1(out, now_pt), M.wfm2(raw, out, now_pt), M.ndf1(raw, out, now_pt, prior_good))}
+    auto_winter = C.season(now_pt.month, now_pt.day) == "winter"
+
+    def model_set(winter):
+        season = None if winter == auto_winter else ("winter" if winter else "spring")
+        ev = evaluate(raw, now, season)
+        ms = {m["id"]: m for m in (M.wfm1(ev, now_pt), M.wfm2(raw, ev, now_pt, winter=winter),
+                                     M.ndf1(raw, ev, now_pt, prior_good, winter=winter))}
+        return ev, ms
+
+    out, models = model_set(auto_winter)
+    _, alt = model_set(not auto_winter)
     default = M.default_model(now_pt)
     out["models"] = models
+    out["mode"] = "winter" if auto_winter else "season"
+    out["models_alt"] = alt            # the other mode, for the temporary test toggle in the app
     out["default_model"] = default
     out["sunset"] = M.sunset_pt(now_pt.date()).isoformat()
     phase = M.day_phase(now_pt)

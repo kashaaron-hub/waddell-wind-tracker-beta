@@ -285,3 +285,46 @@ def test_parse_erddap():
            "46012,2024-06-01T16:00:00Z,310,7.5,9.0,1.8,9.0,300\n46012,2024-06-01T17:00:00Z,NaN,NaN,NaN,NaN,NaN,NaN\n")
     rows = parse_erddap(txt)
     assert len(rows) == 1 and rows[0]["direction_deg"] == 310 and rows[0]["speed_kt"] == 14.6
+
+
+def _winter_raw(spd, d, gust=None, hmb=(5, 300), b42=(6, 300), dp=None):
+    return {"nws": {"KHAF": {"speed_kt": hmb[0], "direction_deg": hmb[1]}, "KSFO": {"pressure_mb": 1018, "pressure_change_3h": dp}},
+            "buoy": [{"speed_kt": spd, "direction_deg": d, "gust_kt": gust, "observed_at": "2026-12-01T20:00:00Z"}],
+            "buoy_46042": [{"speed_kt": b42[0], "direction_deg": b42[1]}]}
+
+
+def test_winter_wfm2_states():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from waddell.models import wfm2
+    noon = datetime(2026, 12, 1, 12, tzinfo=ZoneInfo("America/Los_Angeles"))
+    assert wfm2(_winter_raw(19, 305, 24), {}, noon, winter=True)["status"] == "green"
+    assert wfm2(_winter_raw(19, 305, 32), {}, noon, winter=True)["status"] == "orange"          # too gusty
+    too_n = wfm2(_winter_raw(20, 350, 26), {}, noon, winter=True)
+    assert too_n["status"] == "red" and "Gazos" in too_n["headline"]
+    assert wfm2(_winter_raw(14, 300, 18), {}, noon, winter=True)["status"] == "orange"          # building
+    assert wfm2(_winter_raw(15, 170, 20), {}, noon, winter=True)["status"] == "red"             # front not through
+    assert wfm2(_winter_raw(6, 290, 8, dp=2.0), {}, noon, winter=True)["status"] == "orange"    # pressure rebound
+    assert wfm2(_winter_raw(6, 290, 8), {}, noon, winter=True)["if_condition"] is None
+
+
+def test_pressure_change_3h():
+    from waddell.sources import parse_nws_obs
+    feats = [{"properties": {"timestamp": f"2026-12-01T{h:02d}:00:00+00:00", "seaLevelPressure": {"value": v * 100}}}
+             for h, v in ((20, 1016.0), (19, 1015.2), (18, 1014.6), (17, 1014.0), (16, 1013.5))]
+    assert parse_nws_obs({"features": feats})["pressure_change_3h"] == 2.0
+
+
+def test_winter_south_redirect_and_dual_modes():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    from waddell.models import wfm2
+    from waddell import engine as E
+    noon = datetime(2026, 12, 1, 12, tzinfo=ZoneInfo("America/Los_Angeles"))
+    r = wfm2(_winter_raw(18, 190, 24), {}, noon, winter=True)
+    assert r["status"] == "red" and "Monterey Bay" in r["headline"]
+    s = E.build_status(datetime(2026, 12, 1, 20, tzinfo=timezone.utc), _winter_raw(19, 305, 24))
+    assert s["mode"] == "winter" and s["models"]["WWF-WFM-2"]["mode"] == "winter"
+    assert s["models_alt"]["WWF-WFM-2"].get("mode") != "winter"
+    s2 = E.build_status(datetime(2026, 7, 1, 17, tzinfo=timezone.utc), _winter_raw(19, 305, 24))
+    assert s2["mode"] == "season" and s2["models_alt"]["WWF-WFM-2"]["mode"] == "winter"

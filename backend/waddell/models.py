@@ -131,7 +131,88 @@ def wfm1(base, now_pt):
 
 
 # ---------------------------------------------------------------- WWF-WFM-2 (station model)
-def wfm2(raw, base, now_pt):
+# ---------------------------------------------------------------- winter (off-season) mode
+# Nov 1 – Feb 21, same switch as WFM-1. Post-frontal clearing wind, not thermal draw.
+# Thresholds come from rider knowledge + WFM-1 winter rules; NOT yet tested against winter Bluff data.
+WIN_DIR = (285, 335)          # WNW–NW sweet spot; past ~335° is gusty/side-offshore at Waddell (Gazos better)
+WIN_GO_KT, WIN_BUILD_KT = 17, 12
+WIN_GUST_SPREAD = 9           # gust − average, kt
+WIN_REBOUND_MB = 1.5          # pressure rise over 3 h after the front
+UNTESTED = "Winter mode: rules from rider knowledge, not yet tested against winter Bluff data"
+
+
+def _buoy(raw):
+    for key, bid in (("buoy", "46012"), ("buoy_46026", "46026")):
+        rows = raw.get(key) or []
+        if rows and rows[0].get("speed_kt") is not None:
+            return bid, rows[0]
+    return None, {}
+
+
+def wfm2_winter(raw, now_pt):
+    nws = raw.get("nws") or {}
+    hmb, sfo = nws.get("KHAF") or {}, nws.get("KSFO") or {}
+    b42 = (raw.get("buoy_46042") or [{}])[0] if raw.get("buoy_46042") else {}
+    bid, b = _buoy(raw)
+    spd, d, gust = b.get("speed_kt"), b.get("direction_deg"), b.get("gust_kt")
+    spread = None if spd is None or gust is None else round(gust - spd, 1)
+    sunset = sunset_pt(now_pt.date())
+    nw = in_sector(d, *WIN_DIR)
+    too_north = d is not None and (d > WIN_DIR[1] or d < 20)
+    south = (in_sector(d, 130, 220) and (spd or 0) >= 8) or (in_sector(hmb.get("direction_deg"), 130, 220) and (hmb.get("speed_kt") or 0) >= 8)
+    eddy = in_sector(b42.get("direction_deg"), 130, 220) and (b42.get("speed_kt") or 0) >= 4 and not south
+    rebound = sfo.get("pressure_change_3h")
+    gust_ok = None if spread is None else spread <= WIN_GUST_SPREAD
+    checks = [
+        chk("w_front", "Front has cleared (no southerly)", None if d is None else not south,
+            f"buoy {bid or '—'} {f1(spd)} kt @ {d if d is not None else '—'}° · Half Moon Bay {f1(hmb.get('speed_kt'))} kt @ {hmb.get('direction_deg', '—')}°"),
+        chk("w_dir", f"Direction {WIN_DIR[0]}–{WIN_DIR[1]}° (WNW–NW)", None if d is None else nw,
+            "—" if d is None else (f"{d}° — too north for Waddell: gusty, side-offshore; Gazos is usually cleaner" if too_north else f"{d}°")),
+        chk("w_speed", f"Buoy ≥ {WIN_GO_KT} kt", None if spd is None else spd >= WIN_GO_KT, f"{f1(spd)} kt"),
+        chk("w_gust", f"Gusts ≤ {WIN_GUST_SPREAD} kt over average", gust_ok, "—" if spread is None else f"gust {f1(gust)} kt, spread {spread} kt"),
+        chk("w_rebound", f"Pressure rising ≥ {WIN_REBOUND_MB} mb / 3 h (SFO)", None if rebound is None else rebound >= WIN_REBOUND_MB,
+            "—" if rebound is None else f"{rebound:+.1f} mb in 3 h"),
+        chk("w_eddy", "Monterey Bay not southerly", None if b42.get("direction_deg") is None else not eddy,
+            f"46042 {f1(b42.get('speed_kt'))} kt @ {b42.get('direction_deg', '—')}°"),
+    ]
+    reason = None
+    if now_pt >= sunset:
+        status, headline = "red", "After sunset: see WWF-NDF-1 for tomorrow"
+    elif spd is None:
+        status, headline = "orange", "No buoy reading: can't call it"
+    elif south and (spd or 0) >= WIN_BUILD_KT:
+        status, headline = "red", "Southerly: Waddell's off. Try inside Monterey Bay (Seabright / Twin Lakes / Rio Del Mar)"
+        reason = "Pre-frontal south wind. Watch for the snap to WNW/NW with pressure rising: that's the clearing wind arriving at Waddell."
+    elif south:
+        status, headline = "red", "Front hasn't cleared: wind still southerly"
+        reason = "Watch for the snap to WNW/NW with pressure rising: that's the clearing wind arriving."
+    elif too_north and spd >= WIN_BUILD_KT:
+        status, headline = "red", "Too north for Waddell: try Gazos"
+        reason = f"Turns green if it backs to {WIN_DIR[1]}° or less while holding {WIN_GO_KT}+ kt."
+    elif nw and spd >= WIN_GO_KT and gust_ok is not False and not eddy:
+        status, headline = "green", "Clearing wind is on: get out there"
+    elif nw and spd >= WIN_GO_KT:
+        status, headline = "orange", "Strong but very gusty" if gust_ok is False else "Strong NW, eddy in the bay"
+        reason = "Turns green if the gusts settle (spread under 9 kt)." if gust_ok is False else "Turns green if Monterey Bay swings back NW."
+    elif (nw and spd >= WIN_BUILD_KT) or (rebound is not None and rebound >= WIN_REBOUND_MB):
+        status, headline = "orange", "Maybe: clearing wind filling in"
+        reason = f"Turns green if buoy {bid} reaches {WIN_GO_KT} kt from {WIN_DIR[0]}–{WIN_DIR[1]}°. Check back in an hour."
+    else:
+        status, headline = "red", "Not enough wind"
+    return {
+        "id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Winter mode: post-frontal clearing",
+        "mode": "winter", "untested": UNTESTED,
+        "status": status, "headline": headline, "if_condition": reason,
+        "summary": (f"Winter: green when the front has cleared and buoy {bid or '46012'} holds {WIN_GO_KT}+ kt from "
+                    f"{WIN_DIR[0]}–{WIN_DIR[1]}° without big gusts. Past {WIN_DIR[1]}° is too north for Waddell."),
+        "checks": checks, "go_met": status == "green", "bluff_estimate": None, "eddy": eddy,
+        "go_window_end": sunset.isoformat(),
+    }
+
+
+def wfm2(raw, base, now_pt, winter=False):
+    if winter:
+        return wfm2_winter(raw, now_pt)
     nws = raw.get("nws") or {}
     b12 = (raw.get("buoy") or [{}])[0] if raw.get("buoy") else {}
     b42 = (raw.get("buoy_46042") or [{}])[0] if raw.get("buoy_46042") else {}
@@ -211,8 +292,50 @@ MONTH_BASE = {3: 0.35, 4: 0.40, 5: 0.57, 6: 0.43, 7: 0.55, 8: 0.39, 9: 0.35}   #
 P_AFTER_GOOD, P_AFTER_BAD = 0.75, 0.23                                       # 2026 May–Aug persistence
 
 
-def ndf1(raw, base, now_pt, today_good):
+def ndf1_winter(raw, now_pt):
+    tomorrow = (now_pt + timedelta(days=1 if now_pt.hour >= 12 else 0)).date()
+    fc = raw.get("forecast") or {}
+    hours = fc.get("hours") or [] if fc.get("date") == str(tomorrow) else []
+    day = [h for h in hours if 10 <= (h.get("hour") or 0) <= 17 and h.get("wind_kt") is not None]
+    nw = [h for h in day if in_sector(h.get("direction_deg"), *WIN_DIR)]
+    north = [h for h in day if h.get("direction_deg") is not None and (h["direction_deg"] > WIN_DIR[1] or h["direction_deg"] < 20)]
+    south = [h for h in day if in_sector(h.get("direction_deg"), 130, 220)]
+    peak_nw = max((h["wind_kt"] for h in nw), default=None)
+    peak_n = max((h["wind_kt"] for h in north), default=None)
+    reason = None
+    if not day:
+        status, headline, why = "orange", "Tomorrow: no forecast yet", "no forecast for tomorrow yet"
+    elif peak_nw is not None and peak_nw >= WIN_BUILD_KT:
+        status, headline = "orange", "Tomorrow: possible clearing session"
+        why = f"forecast NW peak {peak_nw:.0f} kt"
+        reason = (f"Turns green in the morning if the front has cleared and the buoy holds {WIN_GO_KT}+ kt from "
+                  f"{WIN_DIR[0]}–{WIN_DIR[1]}°. Check back after 9:00 AM.")
+    elif peak_n is not None and peak_n >= WIN_BUILD_KT:
+        status, headline = "red", "Tomorrow: too north for Waddell (Gazos?)"
+        why = f"forecast N/NNW peak {peak_n:.0f} kt"
+    elif south and len(south) >= len(day) / 2:
+        peak_s = max(h["wind_kt"] for h in south)
+        if peak_s >= WIN_BUILD_KT:
+            status, headline = "red", "Tomorrow: southerly, try inside Monterey Bay"
+            why = f"forecast S/SW peak {peak_s:.0f} kt: Seabright / Twin Lakes / Rio Del Mar work on south wind, Waddell doesn't"
+        else:
+            status, headline, why = "red", "Tomorrow: front still coming through", "forecast southerly most of the day"
+    else:
+        status, headline, why = "red", "Tomorrow: probably not", "forecast shows no strong NW wind"
+    return {
+        "id": "WWF-NDF-1", "name": "WWF-NDF-1 Beta", "kind": "Next-day forecast (evening), winter mode",
+        "mode": "winter", "untested": UNTESTED,
+        "status": status, "headline": headline, "if_condition": reason, "forecast_date": str(tomorrow),
+        "summary": f"Winter forecast for tomorrow: {why}. Clearing winds are hard to time a day out; the morning call settles it.",
+        "checks": [chk("w_fc", "Forecast WNW–NW ≥ 12 kt", None if not day else (peak_nw or 0) >= WIN_BUILD_KT, why)],
+        "check_back": "9:00 AM",
+    }
+
+
+def ndf1(raw, base, now_pt, today_good, winter=False):
     """Tomorrow's chance of a good session, from tonight's forecast + persistence. Shown after sunset."""
+    if winter:
+        return ndf1_winter(raw, now_pt)
     tomorrow = (now_pt + timedelta(days=1 if now_pt.hour >= 12 else 0)).date()
     fc = raw.get("forecast") or {}
     hours = fc.get("hours") or [] if fc.get("date") == str(tomorrow) else []

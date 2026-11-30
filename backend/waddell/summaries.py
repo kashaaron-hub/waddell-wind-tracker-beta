@@ -94,9 +94,35 @@ def _conditions(F):
     return " · ".join(parts)
 
 
+WINTER_LESSONS = {
+    "w_front": "Before a winter front the wind blows from the south with rain; once it passes, high pressure builds in and the wind snaps to WNW/NW.",
+    "w_dir": "Waddell wants WNW–NW. Past about 335° the wind comes off the bluffs gusty and side-offshore; Gazos Creek usually handles a true north better.",
+    "w_speed": "Post-frontal air is cold and dense, so 17 kt in winter pulls harder than 17 kt in July.",
+    "w_gust": "Clearing winds come with sharper lulls and gusts than summer thermals; a big gust spread means punchy, erratic conditions.",
+    "w_rebound": "A pressure rise of 1.5–3 mb in 3 hours after the low passes is the sign of high pressure pushing in behind the front.",
+    "w_eddy": "A southerly in Monterey Bay can still stall the NW line near Año Nuevo.",
+    "w_fc": "Clearing winds are hard to time a day out; the forecast gives the setup, the morning buoys confirm it.",
+}
+WINTER_WATCH = ["The snap: buoy 46012 swinging from S/SE to WNW/NW and holding 15–18+ kt.",
+                "Pressure at SFO rising 1.5+ mb over 3 hours after the low.",
+                "Direction creeping past 335° (NNW/N): gusty at Waddell, check Gazos instead.",
+                "Strong S/SW before the front: Waddell's off, but spots inside Monterey Bay (Seabright, Twin Lakes, Rio Del Mar) work."]
+
+
+def _winter_notes(status, phase, review, nd, m2):
+    m = nd if phase == "tomorrow" else m2
+    how = [f"{c['label']}: {c['detail']}. " + WINTER_LESSONS.get(c["id"], "") for c in m["checks"]]
+    summary = m["summary"] + (" " + m["if_condition"] if m.get("if_condition") else "")
+    return {"phase": phase, "headline": m["headline"], "summary": summary,
+            "conditions": "", "how": how, "watch": WINTER_WATCH, "review": review, "author": "template",
+            "untested": m.get("untested")}
+
+
 def template_notes(status, phase, review=None):
-    F = facts(status, phase, review)
     m2 = status["models"]["WWF-WFM-2"]; nd = status["models"]["WWF-NDF-1"]
+    if m2.get("mode") == "winter":
+        return _winter_notes(status, phase, review and review.get("text") if isinstance(review, dict) else review, nd, m2)
+    F = facts(status, phase, review)
     checks = {c["id"]: c for c in m2["checks"]}
     how, watch = [], []
     if phase == "tomorrow":
