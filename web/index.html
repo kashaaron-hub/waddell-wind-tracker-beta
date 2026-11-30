@@ -151,6 +151,23 @@ const $ = id => document.getElementById(id);
 const f = (v, d = 1) => v == null ? "—" : Number(v).toFixed(d);
 const PTS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 const pt = d => d == null ? "—" : PTS[Math.round(d / 22.5) % 16];
+// Display in mph (backend stays in knots). Converts numbers on the page and any "N kt" in backend text.
+const KT2MPH = 1.15078;
+const mph = kt => kt == null ? null : kt * KT2MPH;
+const m0 = v => Math.round(Number(v) * KT2MPH);
+function toMph(t) {
+  if (!t || !/\d\+?\s*(kts?|knots)\b/.test(t)) return t;
+  return t
+    .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((\d+(?:\.\d+)?)\s*mph\)/g, (_, a, b) => `${Math.round(b)} mph`)
+    .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((≥|≤|>=|<=)\s*(\d+(?:\.\d+)?)\)/g, (_, a, op, b) => `${m0(a)} mph (${op}${m0(b)})`)
+    .replace(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kts?\b/g, (_, a, b) => `${m0(a)}–${m0(b)} mph`)
+    .replace(/(\d+(?:\.\d+)?)(\+?)\s*(?:kts?|knots)\b/g, (_, a, plus) => `${m0(a)}${plus} mph`);
+}
+function mphify(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const t = toMph(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+  root.querySelectorAll("[title]").forEach(el => { el.title = toMph(el.title); });
+}
 const setNum = (el, val, unit) => { el.textContent = val; const s = document.createElement("span"); s.textContent = unit; el.append(s); };
 const ok = (el, good, text, bad) => { el.textContent = text; el.className = "ok " + (good ? "y" : bad ? "bad" : "n"); };
 
@@ -281,12 +298,12 @@ function render(s, source) {
   $("estCard").hidden = !est;
   if (est) {
     const goKt = 14.5, top = 30;
-    setNum($("estVal"), "≈ " + f(est.kt), "kt");
+    setNum($("estVal"), "≈ " + f(est.mph ?? mph(est.kt), 0), "mph");
     ok($("estOk"), est.kt >= goKt, est.kt >= goKt ? "Go" : "Below");
     $("estBar").style.width = Math.min(100, est.kt / top * 100) + "%";
     $("estBar").style.background = est.kt >= goKt ? "var(--go)" : "var(--mid)";
     $("estMark").style.left = (goKt / top * 100) + "%";
-    $("estNote").textContent = `${f(est.mph)} mph ± ~3 · from buoys + Half Moon Bay (calibrated on 2026 iKitesurf Bluff data)`;
+    $("estNote").textContent = `± ~3 mph · from buoys + Half Moon Bay (calibrated on 2026 iKitesurf Bluff data)`;
   }
   const stale = Date.now() - new Date(s.generated_at) > 45 * 60000;
   $("meta").textContent = source === "sample" ? "Sample morning · Jun 20, 9:15am" : "Updated " + ago(s.generated_at);
@@ -302,7 +319,7 @@ function render(s, source) {
   $("gNote").textContent = `Go ≥ ${f(g.threshold_mb)} mb · SFO ${f(g.sfo_mb)} · SAC ${f(g.sac_mb)} · ACV−MRY ${f(g.acv_mry_mb)} mb`;
 
   const b = s.buoy;
-  setNum($("bVal"), f(b.speed_kt), "kt " + pt(b.direction_deg));
+  setNum($("bVal"), f(mph(b.speed_kt), 0), "mph " + pt(b.direction_deg));
   ok($("bOk"), b.met, b.met ? "On" : "Off");
   const tr = b.trend_kt == null ? "" : ` · ${b.trend_kt >= 0 ? "▲ +" : "▼ "}${f(b.trend_kt)} kt/hr`;
   $("bNote").textContent = `Gust ${f(b.gust_kt)} kt · ${b.direction_deg ?? "—"}°${tr}`;
@@ -337,7 +354,7 @@ function render(s, source) {
     const top = Math.max(25, ...fc.hours.map(h => h.wind_kt || 0)) * 1.15;
     $("fChart").replaceChildren(...fc.hours.map(h => {
       const c = document.createElement("div"); c.className = "col";
-      const v = document.createElement("span"); v.className = "v"; v.textContent = h.wind_kt == null ? "" : Math.round(h.wind_kt);
+      const v = document.createElement("span"); v.className = "v"; v.textContent = h.wind_kt == null ? "" : m0(h.wind_kt);
       const b = document.createElement("div"); b.className = "b" + (h.rideable ? " r" : "");
       b.style.height = ((h.wind_kt || 0) / top * 82) + "%";
       b.title = `${h12(h.hour)}: ${f(h.wind_kt)} kt (gust ${f(h.gust_kt)}) ${pt(h.direction_deg)}, gradient ${f(h.gradient_mb)} mb`;
@@ -346,7 +363,7 @@ function render(s, source) {
     const t = document.createElement("div"); t.className = "thr";
     t.style.bottom = (s.buoy.threshold_kt / top * 82) + "%"; $("fChart").append(t);
     $("fHrs").replaceChildren(...fc.hours.map(h => { const d = document.createElement("span"); d.textContent = h12(h.hour); return d; }));
-    $("fNote").textContent = `Beach wind (kt), green = rideable direction and speed. Peak gradient ${f(fc.peak_gradient_mb)} mb · model ${fc.model}. Models often under-read coastal wind; the backtest will calibrate this.`;
+    $("fNote").textContent = `Beach wind (mph), green = rideable direction and speed. Peak gradient ${f(fc.peak_gradient_mb)} mb · model ${fc.model}. Models often under-read coastal wind; the backtest will calibrate this.`;
   }
 
   $("cMode").textContent = m.name || (s.season === "winter" ? "Winter mode" : s.season);
@@ -383,6 +400,9 @@ function render(s, source) {
   if (s.missing_sources.length) warns.push("No data from: " + s.missing_sources.join(", "));
   $("warn").textContent = warns.join(" ");
 }
+
+const renderKt = render;
+render = (s, source) => { renderKt(s, source); mphify(document.body); };
 
 async function load() {
   $("refresh").disabled = true;
