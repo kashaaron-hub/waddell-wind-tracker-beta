@@ -403,3 +403,9 @@ def test_nowcast_windy_vs_calm():
     assert c["status"] == "red" and c["kite_text"] is None
     assert NC.nowcast(inp((18, 305), (20, 315), (14, 310)), now_pt.replace(hour=9), sunset) is None   # before 10am
     assert NC.nowcast({"buoys": {}, "asos": {}}, now_pt, sunset)["status"] == "unknown"
+
+
+def test_simulated_season_alerts_fire():
+    import monitor
+    msgs = monitor.simulated_season_alerts()
+    assert len(msgs) == 2 and "load the car" in msgs[0] and "get out there" in msgs[1]

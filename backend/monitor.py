@@ -82,6 +82,10 @@ def alerts_due(s, state, now_pt):
     return None
 
 
+def mph(kt):
+    return "—" if kt is None else f"{round(kt * 1.15078)} mph"
+
+
 def alerts_wfm2(s, state, now_pt):
     """WWF-WFM-2 alerts: morning 'likely on', confirmed go (2 runs in a row), and a stalled-morning update."""
     m = s["models"]["WWF-WFM-2"]; est = m.get("bluff_estimate") or {}
@@ -89,16 +93,32 @@ def alerts_wfm2(s, state, now_pt):
     sunset = M.sunset_pt(now_pt.date())
     if 8 <= h < 11 and m["status"] == "orange" and (m.get("chance_pct") or 0) >= 65 and not state["stage1_fired"]:
         return "stage1_fired", ("🏎️ *Waddell: load the car* (WWF-WFM-2)\n"
-                                f"Buoy set up NW, no southerly at Half Moon Bay. Bluff estimate now ≈ {est.get('kt', '—')} kt.\n"
+                                f"Buoy set up NW, no southerly at Half Moon Bay. Bluff estimate now ≈ {mph(est.get('kt'))}.\n"
                                 f"{m.get('chance_pct')}% chance: {m.get('chance_basis', '')}. Watch for the go alert.")
     if m["status"] == "green" and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
         return "stage2_fired", ("🚨 *Waddell: wind is good, get out there* (WWF-WFM-2)\n"
-                                f"Bluff estimated ≈ {est.get('kt', '—')} kt (± ~3) for 30+ min.\n"
-                                f"Buoy {s['buoy']['speed_kt']} kt @ {s['buoy']['direction_deg']}°. Head out!")
+                                f"Bluff estimated ≈ {mph(est.get('kt'))} (± ~3) for 30+ min.\n"
+                                f"Buoy {mph(s['buoy']['speed_kt'])} @ {s['buoy']['direction_deg']}°. Head out!")
     if (h, now_pt.minute) >= (12, 30) and state["stage1_fired"] and not state["stage2_fired"] and not state["stage2b_fired"] \
             and m["status"] == "red":
         return "stage2b_fired", f"🟡 *Waddell update*: morning setup stalled ({m['headline']}). Hold off for now."
     return None
+
+
+def simulated_season_alerts():
+    """The alerts a typical in-season green day would send (load the car, then go), built by the real alert code."""
+    from datetime import datetime
+    day = datetime(2026, 6, 20, tzinfo=PT)
+    est = {"kt": 17.4, "mph": 20.0}
+    s_am = {"models": {"WWF-WFM-2": {"status": "orange", "chance_pct": 78, "headline": "Load the car",
+            "chance_basis": "21 of 24 past mornings like this turned good", "bluff_estimate": est}},
+            "buoy": {"speed_kt": 12.0, "direction_deg": 310}}
+    s_pm = {"models": {"WWF-WFM-2": {"status": "green", "headline": "Normal: ~21 mph (16–26) · 10m", "bluff_estimate": est}},
+            "buoy": {"speed_kt": 16.0, "direction_deg": 305}}
+    fresh = {"stage1_fired": False, "stage2_fired": False, "stage2b_fired": False}
+    out = [alerts_wfm2(s_am, dict(fresh), day.replace(hour=9, minute=30)),
+           alerts_wfm2(s_pm, dict(fresh, stage1_fired=True, wfm2_green_runs=2), day.replace(hour=14))]
+    return [m for _, m in filter(None, out)]
 
 
 def history_record(s, now_pt):
@@ -129,6 +149,11 @@ def append_history(s, now_pt):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    if os.environ.get("TEST_ALERT") == "true":            # manual run: prove alerts reach the phone
+        msgs = simulated_season_alerts()
+        ok = [telegram("🧪 *TEST* (simulated in-season green day, not real conditions)\n" + m) for m in msgs]
+        print(f"Test alerts: {len(msgs)} built, {sum(ok)} delivered" + ("" if all(ok) else " (check TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID secrets)"))
+        return
     now = datetime.now(timezone.utc)
     now_pt = now.astimezone(PT)
     state = load_state(now_pt.strftime("%Y-%m-%d"))

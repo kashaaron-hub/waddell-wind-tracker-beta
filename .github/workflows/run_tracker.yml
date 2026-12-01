@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '*/15 * * * *'     # GitHub may delay scheduled runs by several minutes
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Send test Telegram alerts (simulated in-season green day) instead of a normal run
+        type: boolean
+        default: false
 
 permissions:
   contents: write              # to push status.json to the `status` branch
@@ -39,6 +44,7 @@ jobs:
           SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST_ALERT: ${{ inputs.test_alert }}
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
           ALERT_CHANNEL_URL: ${{ vars.ALERT_CHANNEL_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # optional: Claude-written forecaster's notes
