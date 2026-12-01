@@ -251,8 +251,13 @@ def wfm2(raw, base, now_pt, winter=False):
     ]
     morning = hour < 12.5                     # outlook until the 12:30 midday call (rideable typically starts ~11:30)
     after_sunset = now_pt >= sunset
-    if eddy:
-        status, headline = "red", "Eddy: southerly at " + ("Half Moon Bay" if hmb_south else "Monterey Bay")
+    # Monterey Bay buoy southerly: 1 of 67 such days good (2021–26) → red.
+    # Half Moon Bay southerly alone: 14% good (37 of 258) → yellow, so good days aren't written off.
+    soft_eddy = hmb_south and not b42_south
+    if b42_south:
+        status, headline = "red", "Eddy: southerly at Monterey Bay"
+    elif soft_eddy and not after_sunset:
+        status, headline = "orange", "Eddy risk: southerly at Half Moon Bay"
     elif after_sunset:
         status, headline = "red", "After sunset: see WWF-NDF-1 for tomorrow"
     elif morning:
@@ -276,6 +281,11 @@ def wfm2(raw, base, now_pt, winter=False):
         extra = chance(CHANCE_WFM2, wfm2_chance_key(status, est and est["kt"]))
     else:
         extra = chance(CHANCE_WFM2, "red_lo") if morning else {}
+    if soft_eddy and not after_sunset:
+        extra = {**extra, "if_condition": ("Could go either way: 14% of days with a southerly at Half Moon Bay still turned on "
+                 "(2021–26). Green if Half Moon Bay swings back to NW; it usually leads the Bluff by about an hour.")}
+        if morning:
+            extra.update(chance_pct=14, chance_basis="37 of 258 Apr–Sep 2021–26 days with a 9am southerly at Half Moon Bay turned into a session")
     # the morning headline follows the calibrated chance, so words and numbers never disagree
     if morning and not eddy and status != "green" and extra.get("chance_pct") is not None:
         p = extra["chance_pct"]

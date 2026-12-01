@@ -219,9 +219,14 @@ def test_wfm2_flow_and_eddy():
     assert w2["status"] in ("orange", "green") and w2["bluff_estimate"]["mph"] > 0
     d = build_status(at(2026, 6, 20, 14), r)
     assert d["day_phase"] == "today" and d["models"]["WWF-WFM-2"]["headline"].startswith(("Light", "Normal", "Nuking", "Building", "Red"))
-    r["nws"]["KHAF"] = khaf(8, 190)              # southerly at Half Moon Bay = eddy
+    r["nws"]["KHAF"] = khaf(8, 190)              # southerly at Half Moon Bay alone = eddy risk, yellow (14% still good)
     e = build_status(at(2026, 6, 20, 14), r)["models"]["WWF-WFM-2"]
-    assert e["status"] == "red" and e["headline"].startswith("Eddy")
+    assert e["status"] == "orange" and e["headline"].startswith("Eddy risk") and "either way" in e["if_condition"]
+    m9 = build_status(at(2026, 6, 20, 9), r)["models"]["WWF-WFM-2"]
+    assert m9["status"] == "orange" and m9["chance_pct"] == 14
+    r["buoy_46042"] = [{"observed_at": r["buoy"][0]["observed_at"], "speed_kt": 10.0, "direction_deg": 180, "gust_kt": 12.0}]
+    e = build_status(at(2026, 6, 20, 14), r)["models"]["WWF-WFM-2"]      # Monterey Bay buoy southerly = red (1% good)
+    assert e["status"] == "red" and e["headline"] == "Eddy: southerly at Monterey Bay"
 
 
 def test_ndf_evening_forecast():
