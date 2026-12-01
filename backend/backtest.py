@@ -259,7 +259,7 @@ def score_day(day, nws, buoy_by_day, syn, sounding=None):
     eddy_clear = None
     seen = False
     for h in range(6, 15):
-        on = evaluate(raw_at(pt_time(day, h), nws, rows, syn), pt_time(day, h))["eddy"]["detected"]
+        on = evaluate(raw_at(pt_time(day, h), nws, rows, syn), pt_time(day, h))["eddy"]["wfm1_detected"]
         seen |= on
         if seen and not on:
             eddy_clear = h
@@ -283,7 +283,7 @@ def score_day(day, nws, buoy_by_day, syn, sounding=None):
         "buoy_9am_dir": m["buoy"]["direction_deg"],
         "inversion_9am_f": m["inversion"]["delta_f"],
         "marine_layer_ft": m["inversion"]["marine_layer_ft"] if m["inversion"]["marine_layer_ft"] is not None else "",
-        "eddy_9am": m["eddy"]["detected"] if m["eddy"]["source"] else "",
+        "eddy_9am": m["eddy"]["wfm1_detected"] if m["eddy"]["source"] else "",
         "eddy_clear_hour": eddy_clear if eddy_clear is not None else "",
         "afternoon_peak_kt": max((r["speed_kt"] for r in aft), default=""),
         "afternoon_rideable_min": ride_min,
