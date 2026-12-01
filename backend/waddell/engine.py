@@ -201,6 +201,28 @@ def fetch_raw(now_pt):
     }
 
 
+def surf_estimate(swell):
+    """Rough breaking-wave height at Waddell from buoy 46012 (fallback 46026). Not calibrated: Waddell faces W–NW swell
+    head-on, so long-period swell breaks at roughly 0.8–1.15× the buoy height and short-period wind swell smaller.
+    To be checked against Surfline / rider reports and tuned."""
+    by = {b["id"]: b for b in swell or []}
+    b = by.get("46012") or by.get("46026")
+    if not b or b.get("height_ft") is None:
+        return None
+    hs, per = b["height_ft"], b.get("period_s") or 0
+    d = b.get("direction_deg") if b.get("direction_deg") is not None else (by.get("46026") or {}).get("direction_deg")
+    lo_f, hi_f = (0.8, 1.15) if per >= 12 else (0.65, 0.95) if per >= 9 else (0.5, 0.8)
+    if d is not None and not 230 <= d <= 330:            # S or N swell: Waddell is partly shadowed
+        lo_f, hi_f = lo_f * 0.7, hi_f * 0.7
+    lo, hi = max(1, round(hs * lo_f)), max(2, round(hs * hi_f))
+    hi = max(hi, lo + 1)
+    mid = (lo + hi) / 2
+    size = ("ankle–knee" if mid < 2 else "waist" if mid < 3 else "chest–shoulder" if mid < 4.5 else "head high"
+            if mid < 6 else "overhead" if mid < 8 else "2× overhead" if mid < 13 else "3× overhead+")
+    return {"low_ft": lo, "high_ft": hi, "size": size, "buoy": b["id"], "buoy_ft": hs, "period_s": per, "direction_deg": d,
+            "note": f"Rough estimate from buoy {b['id']} ({hs} ft @ {per:.0f} s); not yet checked against the beach."}
+
+
 def eddy_card(raw, wind_obs, eddy_on, eddy_src):
     """Eddy card: the free signals that mark the eddy. SCXC1 / F2595 (original doc) are Synoptic-only, so not shown.
     9am southerly ≥ 4 kt, Apr–Sep 2021–26: Half Moon Bay 14% of days good (vs 66%), Monterey Bay buoy 1% (vs 54%),
@@ -252,6 +274,7 @@ def build_status(now=None, raw=None, prior_good=None):
     out["tides"] = [t for t in _all_tides if _lo <= t.get("time", "") <= _hi]
     out["swell"] = S.swell_report(raw.get("waves") or {}, now)
     out["tide_now"] = S.tide_now(_all_tides, now_pt)
+    out["surf_est"] = surf_estimate(out["swell"])
     sw = next((b for b in out["swell"] if b["id"] == "46012"), None) or (out["swell"][-1] if out["swell"] else None)
     tn = out["tide_now"]
     wind_on = models["WWF-WFM-2"]["status"] == "green"

@@ -84,6 +84,7 @@ li.ifcond{font-weight:600}
 .outlook .w{border-radius:10px;padding:4px 9px;font-size:13px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08)}
 .outlook .w b{font-weight:700}.outlook .w.none{opacity:.6}.outlook .w.light{background:#e6f4d9}.outlook .w.normal{background:#c9ebb0}.outlook .w.nuking{background:#ffd9b3}
 li.callnote{font-style:italic}
+.tideline{font-size:18px;font-weight:600;margin-top:10px}
 .nowcard .nowrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.nowcard .big{font-size:26px;line-height:1.15}.nowcard.green{border-left:6px solid var(--go)}.nowcard.mid{border-left:6px solid var(--mid)}.nowcard.red{border-left:6px solid #c0392b}
 .nowcard #nowRange{font-size:15px;color:#444}.nowcard .kite{font-size:20px;font-weight:700;margin-top:4px}
 .phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
@@ -127,7 +128,8 @@ li.callnote{font-style:italic}
       <p><a id="tmNotify" class="notify" href="#" target="_blank" rel="noopener">🔔 Notify me in the morning if it's a go</a></p>
       <div class="note" id="tmNotifyNote"></div></article>
     <article class="card" id="surfCard" hidden><h3>Surf &amp; tide <span id="tideOk" class="ok"></span></h3>
-      <div class="num" id="tideVal"></div><div class="note" id="tideNote"></div>
+      <div class="num" id="surfVal"></div><div class="note" id="surfNote"></div>
+      <div class="tideline" id="tideVal"></div><div class="note" id="tideNote"></div>
       <div id="swellRows" class="note"></div><div class="note" id="surfCall"></div></article>
     <article class="card" id="fogCard" hidden><h3>Marine layer · satellite <span id="fogOk" class="ok"></span></h3>
       <div id="fogRows"></div><div class="note" id="fogNote"></div></article>
@@ -301,10 +303,12 @@ function render(s, source) {
       : "Morning alerts: coming soon in the beta.";
   }
   // Surf & tide (same in every mode)
-  const tn = s.tide_now, sw = s.swell || [];
+  const tn = s.tide_now, sw = s.swell || [], se = s.surf_est;
+  $("surfVal").textContent = se ? `Surf ~${se.low_ft}–${se.high_ft} ft · ${se.size}` : "";
+  $("surfNote").textContent = se ? se.note : "";
   $("surfCard").hidden = !(tn || sw.length);
   if (tn) {
-    $("tideVal").textContent = `${tn.height_ft} ft · ${tn.level}, ${tn.rising ? "rising" : "falling"}`;
+    $("tideVal").textContent = `Tide ${tn.height_ft} ft · ${tn.level}, ${tn.rising ? "rising" : "falling"}`;
     ok($("tideOk"), tn.favorable, tn.favorable ? "good tide" : "poor tide");
     $("tideNote").textContent = `${tn.note} Next ${tn.next.type} ${tn.next.height_ft} ft at ${tn.next.time}.`;
   } else { $("tideVal").textContent = ""; $("tideNote").textContent = ""; }
