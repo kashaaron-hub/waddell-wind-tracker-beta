@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p backend/public
           git fetch origin status --depth=1 2>/dev/null \
-            && { git show origin/status:state.json > backend/public/state.json 2>/dev/null; git show origin/status:tides_cache.json > backend/public/tides_cache.json 2>/dev/null; } || true
+            && { git show origin/status:state.json > backend/public/state.json 2>/dev/null; git show origin/status:tides_cache.json > backend/public/tides_cache.json 2>/dev/null; git --work-tree=backend/public checkout origin/status -- history 2>/dev/null; git reset -q 2>/dev/null; } || true
 
       - uses: actions/setup-python@v5
         with:
@@ -56,6 +56,6 @@ jobs:
           git init -q -b status
           git config user.name  "waddell-bot"
           git config user.email "waddell-bot@users.noreply.github.com"
-          git add status.json state.json index.html .nojekyll; git add tides_cache.json 2>/dev/null || true
+          git add status.json state.json index.html .nojekyll; git add tides_cache.json 2>/dev/null || true; git add history 2>/dev/null || true
           git commit -qm "status $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" status

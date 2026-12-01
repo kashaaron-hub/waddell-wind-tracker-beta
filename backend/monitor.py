@@ -101,6 +101,30 @@ def alerts_wfm2(s, state, now_pt):
     return None
 
 
+def history_record(s, now_pt):
+    """One compact line per run, for scoring calls against the Bluff day by day (eddy signals, models, nowcast)."""
+    def mdl(ms):
+        return {k: {"status": v.get("status"), "headline": v.get("headline"), "chance": v.get("chance_pct")} for k, v in (ms or {}).items()}
+    e = s.get("eddy") or {}
+    nw = s.get("now") or {}
+    return {"t": now_pt.strftime("%Y-%m-%dT%H:%M"), "mode": s.get("mode"),
+            "models": mdl(s.get("models")), "models_alt": mdl(s.get("models_alt")),
+            "eddy": {st["id"]: [st.get("speed_kt"), st.get("direction_deg"), st.get("southerly")] for st in e.get("stations", [])},
+            "eddy_wfm1": e.get("wfm1_detected"),
+            "now": {k: nw.get(k) for k in ("status", "rideable_pct", "zone_probs")} if nw else None,
+            "fog": (s.get("fog_now") or {}).get("coast"), "grad": (s.get("gradient") or {}).get("delta_mb"),
+            "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")]}
+
+
+def append_history(s, now_pt):
+    try:
+        d = os.path.join(OUT_DIR, "history"); os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, now_pt.strftime("%Y-%m") + ".jsonl"), "a") as f:
+            f.write(json.dumps(history_record(s, now_pt), separators=(",", ":"), default=str) + "\n")
+    except Exception as e:
+        print(f"History append failed: {e}")
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     now = datetime.now(timezone.utc)
@@ -110,6 +134,7 @@ def main():
     s = build_status(now, prior_good=prior)
     with open(STATUS_FILE, "w") as f:
         json.dump(s, f, indent=2)
+    append_history(s, now_pt)
     print(f"[{s['season']} · {s['phase']}] {s['status'].upper()}: {s['headline']}")
     for c in s["checks"]:
         print(f"  {'✓' if c['passes'] else '✗'} {c['stage']:<7} {c['label']}: {c['detail']}")

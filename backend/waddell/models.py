@@ -283,7 +283,8 @@ def wfm2(raw, base, now_pt, winter=False):
         extra = chance(CHANCE_WFM2, "red_lo") if morning else {}
     if soft_eddy and not after_sunset:
         extra = {**extra, "if_condition": ("Could go either way: 14% of days with a southerly at Half Moon Bay still turned on "
-                 "(2021–26). Green if Half Moon Bay swings back to NW; it usually leads the Bluff by about an hour.")}
+                 "(2021–26). If Half Moon Bay swings back to NW before about 1pm, chances rise to ~40%; the Bluff usually "
+                 "turns on about 2 hours after that.")}
         if morning:
             extra.update(chance_pct=14, chance_basis="37 of 258 Apr–Sep 2021–26 days with a 9am southerly at Half Moon Bay turned into a session")
     # the morning headline follows the calibrated chance, so words and numbers never disagree
