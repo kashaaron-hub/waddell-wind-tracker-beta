@@ -338,6 +338,7 @@ SWELL_BUOYS = {   # id: (name, lat, lon) — upstream first
     "46214": ("Point Reyes", 37.937, -123.463),
     "46026": ("San Francisco", 37.755, -122.839),
     "46012": ("Half Moon Bay", 37.361, -122.881),
+    "46042": ("Monterey Bay", 36.785, -122.396),   # south of Waddell: first to see S/SW swell
 }
 WADDELL = (37.096, -122.280)
 
@@ -397,6 +398,9 @@ def swell_report(waves_by_buoy, now=None):
         trend = None if not old else round(r0["wave_ft"] - old[0]["wave_ft"], 1)
         dist = _nm((la, lo), WADDELL)
         lead = None if not r0.get("period_s") else round(dist / (1.52 * r0["period_s"]), 1)
+        wd = r0.get("wave_dir_deg")
+        if bid == "46042" and not (wd is not None and 150 <= wd <= 250):
+            lead = None                      # south of Waddell: only "upstream" for S/SW swell
         out.append({"id": bid, "name": name, "height_ft": r0["wave_ft"], "period_s": r0.get("period_s"),
                     "direction_deg": r0.get("wave_dir_deg"), "trend_3h_ft": trend, "distance_nm": round(dist),
                     "lead_h": lead, "observed_at": r0["observed_at"]})

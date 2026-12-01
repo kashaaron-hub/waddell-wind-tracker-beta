@@ -113,6 +113,7 @@ def history_record(s, now_pt):
             "eddy_wfm1": e.get("wfm1_detected"),
             "now": {k: nw.get(k) for k in ("status", "rideable_pct", "zone_probs")} if nw else None,
             "surf": [(s.get("surf_est") or {}).get(k) for k in ("low_ft", "high_ft", "buoy_ft", "period_s")],
+            "swell": {b["id"]: [b.get("height_ft"), b.get("period_s"), b.get("direction_deg")] for b in s.get("swell") or []},
             "fog": (s.get("fog_now") or {}).get("coast"), "grad": (s.get("gradient") or {}).get("delta_mb"),
             "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")]}
 
