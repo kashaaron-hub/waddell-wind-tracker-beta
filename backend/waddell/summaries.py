@@ -20,10 +20,10 @@ LESSONS = {
     "buoy_nw": ("Buoy 46012 sits offshore of Pigeon Point. If it already reads 8+ kt from the NW by 9am, the big-scale "
                 "NW flow is in place before the afternoon sea breeze adds to it. In 2026 that test alone called 79% of days right."),
     "hmb_south": ("A southerly at Half Moon Bay means the coastal eddy, the counter-clockwise swirl out of Monterey Bay, "
-                  "has pushed north past Waddell and is fighting the NW flow. In 2026, 0 of 41 days with a 9am southerly "
-                  "at Half Moon Bay turned into a session."),
+                  "has pushed north past Waddell and is fighting the NW flow. Over Apr–Sep 2021–26, 37 of 258 days "
+                  "(14%) with a 9am southerly at Half Moon Bay turned into a session, vs 66% otherwise."),
     "b42_south": ("The Monterey Bay buoy (46042) shows the eddy from the south side. Southerly there is the same "
-                  "warning sign: 0 of 13 such days were good in 2026."),
+                  "warning sign, and the stronger one: 1 of 67 such days (1%) was good over Apr–Sep 2021–26."),
     "estimate": ("There's no free sensor on the beach, so the app estimates Bluff wind from the buoys, Half Moon Bay and "
                  "time of day. It was fitted to iKitesurf's Waddell Bluff readings and is usually within about 3 kt."),
     "gradient": ("SFO minus Sacramento pressure measures the push from the cool ocean toward the hot Central Valley, the "

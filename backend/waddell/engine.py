@@ -203,7 +203,8 @@ def fetch_raw(now_pt):
 
 def eddy_card(raw, wind_obs, eddy_on, eddy_src):
     """Eddy card: the free signals that mark the eddy. SCXC1 / F2595 (original doc) are Synoptic-only, so not shown.
-    Half Moon Bay or the Monterey Bay buoy southerly ≥ 4 kt: 0 of 41 / 0 of 13 such 2026 mornings were good.
+    9am southerly ≥ 4 kt, Apr–Sep 2021–26: Half Moon Bay 14% of days good (vs 66%), Monterey Bay buoy 1% (vs 54%),
+    Watsonville ~no signal (30% vs 49%, rarely southerly at 9am; 49% vs 49% at 11am).
     WFM-1's own eddy rule is unchanged (first of SCXC1/KWVI/F2595 reporting, which is KWVI)."""
     b42 = (raw.get("buoy_46042") or [{}])[0] if raw.get("buoy_46042") else {}
     rows = []

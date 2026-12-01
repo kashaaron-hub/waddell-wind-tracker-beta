@@ -241,7 +241,7 @@ def wfm2(raw, base, now_pt, winter=False):
 
     checks = [
         chk("hmb_south", "Half Moon Bay not southerly", None if hmb.get("direction_deg") is None else not hmb_south,
-            f"KHAF {f1(hmb.get('speed_kt'))} kt @ {hmb.get('direction_deg', '—')}° (southerly = eddy: 0 of 41 such days were good)"),
+            f"KHAF {f1(hmb.get('speed_kt'))} kt @ {hmb.get('direction_deg', '—')}° (9am southerly: 14% of such days good, 2021–26)"),
         chk("b42_south", "Monterey Bay buoy not southerly", None if b42.get("direction_deg") is None else not b42_south,
             f"46042 {f1(b42.get('speed_kt'))} kt @ {b42.get('direction_deg', '—')}°"),
         chk("buoy_nw", "Buoy 46012 ≥ 8 kt NW", None if b12.get("speed_kt") is None else buoy_nw,
