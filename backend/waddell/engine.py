@@ -160,12 +160,7 @@ def evaluate(raw, now, season_override=None):
                       "marine_layer_ft": snd.get("marine_layer_ft"),
                       "balloon_inversion_f": snd.get("inversion_strength_f"),
                       "balloon_valid": snd.get("valid")},
-        "eddy": {"detected": eddy_on, "source": eddy_src,
-                 "stations": [{"id": s, "direction_deg": wind_obs(s).get("direction_deg"),
-                               "speed_kt": wind_obs(s).get("speed_kt"),
-                               "southerly": in_sector(wind_obs(s).get("direction_deg"), C.EDDY_DIR)
-                                            and (wind_obs(s).get("speed_kt") or 0) >= C.EDDY_MIN_KT}
-                              for s in C.EDDY_STATIONS]},
+        "eddy": eddy_card(raw, wind_obs, eddy_on, eddy_src),
     }
 
 
@@ -204,6 +199,22 @@ def fetch_raw(now_pt):
         "fog_now": (FG.fetch_fractions(now_pt.astimezone(timezone.utc) - timedelta(minutes=5))
                     if 6 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None),
     }
+
+
+def eddy_card(raw, wind_obs, eddy_on, eddy_src):
+    """Eddy card: the free signals that mark the eddy. SCXC1 / F2595 (original doc) are Synoptic-only, so not shown.
+    Half Moon Bay or the Monterey Bay buoy southerly ≥ 4 kt: 0 of 41 / 0 of 13 such 2026 mornings were good.
+    WFM-1's own eddy rule is unchanged (first of SCXC1/KWVI/F2595 reporting, which is KWVI)."""
+    b42 = (raw.get("buoy_46042") or [{}])[0] if raw.get("buoy_46042") else {}
+    rows = []
+    for sid, label, o, min_kt in [("KHAF", "Half Moon Bay", wind_obs("KHAF"), 4.0),
+                                  ("46042", "Monterey Bay buoy", b42, 4.0),
+                                  ("KWVI", "Watsonville", wind_obs("KWVI"), C.EDDY_MIN_KT)]:
+        d, spd = o.get("direction_deg"), o.get("speed_kt")
+        rows.append({"id": sid, "label": label, "direction_deg": d, "speed_kt": spd,
+                     "southerly": in_sector(d, C.EDDY_DIR) and (spd or 0) >= min_kt})
+    return {"detected": eddy_on or rows[0]["southerly"] or rows[1]["southerly"], "wfm1_detected": eddy_on,
+            "source": eddy_src, "stations": rows}
 
 
 def build_status(now=None, raw=None, prior_good=None):

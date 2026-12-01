@@ -374,7 +374,7 @@ function render(s, source) {
   ok($("eOk"), !e.detected, e.detected ? "Eddy!" : "Clear", e.detected);
   $("eRows").replaceChildren(...e.stations.map(st => {
     const d = document.createElement("div"); d.className = "row";
-    const a = document.createElement("span"); a.textContent = st.id;
+    const a = document.createElement("span"); a.textContent = st.label || st.id;
     const v = document.createElement("span"); v.textContent = `${st.speed_kt == null ? "—" : m0(st.speed_kt) + " mph"} ${pt(st.direction_deg)} ${st.southerly ? "⚠" : "✓"}`;
     if (st.southerly) v.style.color = "var(--no)";
     d.append(a, v); return d;
