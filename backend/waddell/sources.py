@@ -79,9 +79,11 @@ def parse_nws_series(payload):
         spd = None
         if ws.get("value") is not None:
             spd = round(ws["value"] / (1.852 if "km_h" in (ws.get("unitCode") or "km_h") else 0.514444), 1)
+        slp = (p.get("seaLevelPressure") or {}).get("value")
         out.append({"observed_at": iso(p.get("timestamp")), "speed_kt": spd,
                     "direction_deg": None if wd.get("value") is None else round(wd["value"]),
-                    "temp_f": c_to_f((p.get("temperature") or {}).get("value"))})
+                    "temp_f": c_to_f((p.get("temperature") or {}).get("value")),
+                    "pressure_mb": None if slp is None else round(slp / 100, 2)})
     return out
 
 

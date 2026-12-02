@@ -1,0 +1,46 @@
+"""Train the shadow summer models (9am call) on the shared-code table and save backend/waddell/summer_ml.joblib.
+
+    python training/summer_model/train_shadow.py --table /tmp/ml/f9_lag2.pkl
+
+Variants: "base" (all inputs) and "band" (+ band closeness). Thresholds come from the leave-one-year-out test:
+red below the chance that misses 5% of good days, green from the lowest chance where ≥90% of calls were good.
+"""
+import argparse, os, sys
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scoreboard import PARAMS, base_features, loyo, thresholds  # noqa: E402
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "..", "backend", "waddell", "summer_ml.joblib")
+BAND = ["band_ratio", "band_diff"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--table", required=True)
+    a = ap.parse_args()
+    df = pd.read_pickle(a.table)
+    df = df[pd.to_datetime(df.date).dt.month.between(4, 9)].reset_index(drop=True)
+    g = df.good.values.astype(int)
+    base = base_features(df, exclude=BAND + ["inv_9am"])
+    bundle = {"trained_on": f"{df.date.min()}..{df.date.max()} ({len(df)} days, Apr–Sep)", "variants": {}}
+    for name, cols in (("base", base), ("band", base + BAND)):
+        pr = loyo(df, cols)
+        red, grn = thresholds(pr, g)
+        m = HistGradientBoostingClassifier(**PARAMS).fit(df[cols], df.good)
+        test = {"right": float(((pr >= 0.5) == g).mean()),
+                "red_miss": float(((pr < red) & (g == 1)).sum() / g.sum()),
+                "green_right": float(g[pr >= grn].mean()),
+                "decided": float(((pr < red) | (pr >= grn)).mean())}
+        bundle["variants"][name] = {"model": m, "columns": cols, "red_below": float(red), "green_from": float(grn), "test": test}
+        print(name, len(cols), "inputs", {k: round(v, 3) for k, v in test.items()}, "red<", round(red, 3), "green>=", round(grn, 3))
+    joblib.dump(bundle, OUT, compress=3)
+    print("saved", os.path.abspath(OUT), os.path.getsize(OUT) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

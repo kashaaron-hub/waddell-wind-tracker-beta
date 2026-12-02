@@ -135,7 +135,10 @@ def history_record(s, now_pt):
             "surf": [(s.get("surf_est") or {}).get(k) for k in ("low_ft", "high_ft", "buoy_ft", "period_s")],
             "swell": {b["id"]: [b.get("height_ft"), b.get("period_s"), b.get("direction_deg")] for b in s.get("swell") or []},
             "fog": (s.get("fog_now") or {}).get("coast"), "grad": (s.get("gradient") or {}).get("delta_mb"),
-            "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")]}
+            "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")],
+            "summer_ml": ({"date": sm.get("date"), "hrrr_run": sm.get("hrrr_run"), "present": sm.get("features_present"),
+                           "models": {k: [v.get("chance"), v.get("status")] for k, v in (sm.get("models") or {}).items()}}
+                          if (sm := s.get("summer_ml")) else None)}
 
 
 def append_history(s, now_pt):
@@ -159,6 +162,11 @@ def main():
     state = load_state(now_pt.strftime("%Y-%m-%d"))
     prior = state.get("today_good") if now_pt >= M.sunset_pt(now_pt.date()) else state.get("yesterday_good")
     s = build_status(now, prior_good=prior)
+    try:                     # trained summer model, background only (not shown): today's 9am call, once per day
+        from waddell import summer_ml as SML
+        s["summer_ml"] = SML.run(now_pt, sounding={"marine_layer_ft": (s.get("inversion") or {}).get("marine_layer_ft")}, state=state)
+    except Exception as e:
+        print(f"Summer model (shadow) failed: {type(e).__name__}: {e}")
     with open(STATUS_FILE, "w") as f:
         json.dump(s, f, indent=2)
     append_history(s, now_pt)

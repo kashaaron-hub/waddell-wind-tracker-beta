@@ -139,14 +139,14 @@ def nearest_key(dt_utc, tol_min=10):
     return min(keys, key=lambda k: abs((key_time(k) - dt_utc).total_seconds())) if keys else None
 
 
-def fetch_fractions(dt_utc):
+def fetch_fractions(dt_utc, grid=False):
     key = nearest_key(dt_utc)
     if not key:
         return None
     try:
-        r = requests.get(f"{BUCKET}/{key}", timeout=60)
+        r = requests.get(f"{bucket_for(dt_utc)}/{key}", timeout=60)
         r.raise_for_status()
-        out = cloud_fractions(r.content)
+        out = cloud_fractions(r.content, grid=grid)
         out["key"] = key.rsplit("/", 1)[-1]
         return out
     except Exception as e:
