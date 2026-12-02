@@ -218,16 +218,17 @@ def _ts(s):
         return None
 
 
-def _hrrr(d, now_utc):
-    """HRRR values for day d from the run published by the 9am call (7am run; earlier runs if missing) and the
-    00Z run (evening before). Returns {(kind, 'HH:MM', point): {...}} and the run used."""
+def _hrrr(d, now_utc, lag=LAG_H):
+    """HRRR values for day d from the run `lag` hours before 9am (2 = the 7am run, what's out at the 9am call; 0 = the
+    9am run, out by ~10:30, used from the midday call on; earlier runs if missing) and the 00Z run (evening before).
+    Returns {(kind, 'HH:MM', point): {...}} and the run used."""
     import hrrr_history as HR
     out, used = {}, None
     nine = datetime(d.year, d.month, d.day, HOUR, tzinfo=PT).astimezone(timezone.utc)
-    for lag in (LAG_H, LAG_H + 1, LAG_H + 2):
-        run = nine - timedelta(hours=lag)
+    for lg in (lag, lag + 1, lag + 2):
+        run = nine - timedelta(hours=lg)
         rows = []
-        for kind, fh in [("anl9", lag)] + [("run9", x + lag) for x in (4, 5, 6, 7)]:
+        for kind, fh in [("anl9", lg)] + [("run9", x + lg) for x in (4, 5, 6, 7)]:
             blob = HR.fetch(run, fh)
             if not blob:
                 rows = None
@@ -270,8 +271,8 @@ def _coops_latest(station, product, d):
         return []
 
 
-def fetch_inputs(d, now_utc, balloon=None):
-    """Live inputs for day d (call any time after ~9:15 PT). balloon: the engine's parsed sounding."""
+def fetch_inputs(d, now_utc, balloon=None, hour=HOUR, lag=LAG_H):
+    """Live inputs for day d as of `hour` (call any time after hour:15 PT). balloon: the engine's parsed sounding."""
     from . import sources as S
     from . import fog as FG
     asos = {}
@@ -287,13 +288,14 @@ def fetch_inputs(d, now_utc, balloon=None):
     for b in BUOYS:
         bu[b] = [(_ts(r.get("observed_at")), r.get("speed_kt"), r.get("direction_deg")) for r in S.ndbc_history(b, max_rows=200)]
     fog = {}
-    for hh in ("07:00", "08:00", "09:00"):
+    h2 = max(hour - 2, 6)
+    for hh in sorted({"08:00", f"{h2:02d}:00", f"{hour:02d}:00", f"{min(hour, 13):02d}:30", f"{hour - 1:02d}:30"}):
         tt = datetime.fromisoformat(f"{d}T{hh}").replace(tzinfo=PT).astimezone(timezone.utc)
         x = FG.fetch_fractions(tt, grid=True) if tt <= now_utc else None
         if x:
             fog[hh] = x
     try:
-        hrrr, run_used = _hrrr(d, now_utc)
+        hrrr, run_used = _hrrr(d, now_utc, lag)
     except Exception as e:
         print(f"HRRR live fetch failed: {type(e).__name__}: {e}")
         hrrr, run_used = {}, None
@@ -354,6 +356,7 @@ def run(now_pt, raw=None, sounding=None, state=None):
 
 # ---------------------------------------------------------------- window outlook for every named call (shadow)
 WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
+CALLS_VERSION = 2              # bump to drop a day's cached calls after a fix
 CALL_TIMES = {"morning": (9, 0), "midday": (12, 30), "afternoon": (15, 0), "evening": (17, 0)}
 ZN = ("none", "light", "normal", "nuking")
 _W = None
@@ -405,8 +408,8 @@ def run_calls(now_pt, state, morning=None):
     morning: today's run() result (its 9am features feed the morning call)."""
     d = now_pt.date()
     cache = (state or {}).get("summer_calls")
-    if not cache or cache.get("date") != str(d):
-        cache = {"date": str(d), "calls": {}}
+    if not cache or cache.get("date") != str(d) or cache.get("v") != CALLS_VERSION:
+        cache = {"date": str(d), "v": CALLS_VERSION, "calls": {}}
     due = [c for c, (hh, mm) in CALL_TIMES.items()
            if c not in cache["calls"] and now_pt >= now_pt.replace(hour=hh, minute=mm, second=0, microsecond=0) + timedelta(minutes=15)]
     if not due:
@@ -422,7 +425,9 @@ def run_calls(now_pt, state, morning=None):
                 res = _predict_call(call, feats, None)
             else:
                 if "feats12" not in cache:
-                    inp = fetch_inputs(d, now_pt.astimezone(timezone.utc))
+                    ml = (morning or {}).get("features") or {}
+                    inp = fetch_inputs(d, now_pt.astimezone(timezone.utc), balloon={"marine_layer_ft": ml.get("marine_layer_ft")},
+                                       hour=12, lag=0)
                     cache["feats12"] = {k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in features(inp, d, 12).items()}
                     cache["hrrr_run12"] = inp.get("hrrr_run")
                 if now_in is None:
