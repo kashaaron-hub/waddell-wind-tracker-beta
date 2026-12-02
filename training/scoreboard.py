@@ -1,0 +1,123 @@
+"""Model scoreboard: a change ships only if it beats the version it replaces.
+
+Every candidate is scored against the current model on the same days, with the same
+leave-one-year-out test (each year predicted by a model trained on the other years).
+
+Reported, in priority order:
+  1. red misses (share of good days called red; target <= 5%)
+  2. green right (target >= 90%)
+  3. decided (share of days called red or green; higher = fewer yellows)
+  4. right at 50% and log loss (tiebreak)
+Broken down overall, by day type, and by year. A small overall gain only counts if it
+holds in most years and no day type gets worse.
+
+Usage:
+  python training/scoreboard.py --table f9b.pkl --add band_ratio,band_diff
+  (the table needs date, year, good and feature columns; --drop removes features)
+"""
+import argparse
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.metrics import log_loss
+
+SKIP = {"date", "year", "good", "month", "prev_good"}
+PARAMS = dict(max_depth=4, learning_rate=0.05, max_iter=300,
+              l2_regularization=1.0, min_samples_leaf=25)
+
+
+def base_features(df, exclude=()):
+    return [c for c in df.columns
+            if c not in SKIP and c not in exclude and df[c].dtype != object
+            and df[c].notna().mean() > 0.2 and df[c].nunique() > 1]
+
+
+def loyo(df, cols):
+    pr = np.zeros(len(df))
+    for y in df.year.unique():
+        tr, te = (df.year != y).values, (df.year == y).values
+        m = HistGradientBoostingClassifier(**PARAMS).fit(df.loc[tr, cols], df.loc[tr, "good"])
+        pr[te] = m.predict_proba(df.loc[te, cols])[:, 1]
+    return pr
+
+
+def thresholds(pr, good, miss=0.05, green=0.90):
+    red = np.quantile(pr[good == 1], miss)
+    grn = next((t for t in np.arange(0.5, 0.995, 0.01) if good[pr >= t].mean() >= green), 0.995)
+    return red, grn
+
+
+def score(pr, good, th, mask):
+    p, g = pr[mask], good[mask]
+    red, grn = th
+    return {
+        "days": int(mask.sum()),
+        "red_miss": ((p < red) & (g == 1)).sum() / max(g.sum(), 1),
+        "green_right": g[p >= grn].mean() if (p >= grn).any() else np.nan,
+        "decided": ((p < red) | (p >= grn)).mean(),
+        "right": ((p >= 0.5) == g).mean(),
+    }
+
+
+def day_types(df):
+    doy = pd.to_datetime(df.date).dt.dayofyear
+    t = {"spring clearing": (doy < 167).values, "summer thermal": (doy >= 167).values}
+    if "KHAF_south" in df and "46042_nw" in df:
+        t["eddy days"] = ((df.KHAF_south > 0.5) | (df["46042_nw"] < 0)).values
+    return t
+
+
+def compare(df, old_cols, new_cols):
+    good = df.good.values.astype(int)
+    a, b = loyo(df, old_cols), loyo(df, new_cols)
+    ta, tb = thresholds(a, good), thresholds(b, good)
+    rows = []
+    groups = {"overall": np.ones(len(df), bool), **day_types(df)}
+    groups.update({f"year {y}": (df.year == y).values for y in sorted(df.year.unique())})
+    for name, m in groups.items():
+        for label, pr, th in (("old", a, ta), ("new", b, tb)):
+            rows.append({"group": name, "model": label, **score(pr, good, th, m)})
+    out = pd.DataFrame(rows)
+    ll = (log_loss(good, a), log_loss(good, b))
+    return out, ll
+
+
+def verdict(out):
+    o = out[out.group == "overall"].set_index("model")
+    ok_miss = o.loc["new", "red_miss"] <= max(0.05, o.loc["old", "red_miss"]) + 1e-9
+    ok_green = o.loc["new", "green_right"] >= min(0.90, o.loc["old", "green_right"]) - 1e-9
+    better = o.loc["new", "decided"] - o.loc["old", "decided"]
+    years = out[out.group.str.startswith("year")].pivot(index="group", columns="model", values="right")
+    held = (years["new"] >= years["old"] - 1e-9).mean()
+    types = out[~out.group.str.startswith(("year", "overall"))].pivot(index="group", columns="model", values="right")
+    worse = list(types.index[types["new"] < types["old"] - 0.01])
+    passed = ok_miss and ok_green and better >= 0 and held >= 0.6 and not worse
+    return passed, dict(red_ok=ok_miss, green_ok=ok_green, decided_change=better,
+                        years_held=held, day_types_worse=worse)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--table", required=True)
+    ap.add_argument("--add", default="")
+    ap.add_argument("--drop", default="")
+    ap.add_argument("--months", default="4-9")
+    a = ap.parse_args()
+    df = pd.read_pickle(a.table) if a.table.endswith(".pkl") else pd.read_csv(a.table)
+    lo, hi = map(int, a.months.split("-"))
+    df = df[pd.to_datetime(df.date).dt.month.between(lo, hi)].reset_index(drop=True)
+    add = [c for c in a.add.split(",") if c]
+    drop = [c for c in a.drop.split(",") if c]
+    old = base_features(df, exclude=add)
+    new = [c for c in old if c not in drop] + add
+    out, ll = compare(df, old, new)
+    pd.set_option("display.width", 140)
+    print(out.round(3).to_string(index=False))
+    print(f"log loss old {ll[0]:.3f} new {ll[1]:.3f}")
+    passed, why = verdict(out)
+    print("PASS" if passed else "FAIL", why)
+
+
+if __name__ == "__main__":
+    main()
