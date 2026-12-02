@@ -48,17 +48,20 @@ def main():
             if s > e:
                 continue
             h = fetch(model, s, e)
+            print(f"{model} {y} keys: {sorted(h)[:8]}", flush=True)
+            col = lambda v, k: next((h[c] for c in h if c.startswith(f"{v}_previous_day{k}")), None) or []
+            series = {(v, k): col(v, k) for v in VARS for k in (0, 1)}
+            at = lambda v, k, i: series[(v, k)][i] if i < len(series[(v, k)]) else None
             for i, t in enumerate(h.get("time", [])):
                 hr = int(t[11:13])
                 if not 8 <= hr <= 20:
                     continue
                 for k in (0, 1):
-                    w = h.get(f"wind_speed_10m_previous_day{k}", [None])[i]
+                    w = at("wind_speed_10m", k, i)
                     if w is None:
                         continue
                     rows.append({"model": model, "time_pt": t, "lead": f"day{k}", "wind_mph": w,
-                                 "gust_mph": h.get(f"wind_gusts_10m_previous_day{k}", [None])[i],
-                                 "dir_deg": h.get(f"wind_direction_10m_previous_day{k}", [None])[i]})
+                                 "gust_mph": at("wind_gusts_10m", k, i), "dir_deg": at("wind_direction_10m", k, i)})
             print(f"{model} {y}: {len(rows)} rows so far", flush=True)
             time.sleep(2)
     os.makedirs("export", exist_ok=True)
