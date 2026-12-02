@@ -12,6 +12,9 @@ on:
         default: ''
       end:
         default: '09-30'
+      lag:
+        description: Hours before 9am of the run to use (2 = what is published by the 9am call); 0 = the 9am run
+        default: '0'
 
 permissions:
   contents: write
@@ -28,7 +31,7 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Pull HRRR values
         working-directory: backend
-        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}'
+        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }}
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}

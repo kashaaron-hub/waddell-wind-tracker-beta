@@ -112,8 +112,13 @@ def rows_for(vals, d, kind, valid_utc):
     return out
 
 
-def day_jobs(d):
+def day_jobs(d, lag=0):
+    """lag > 0: use the run made `lag` hours before 9am (what is actually published by the 9am call; the 9am run itself
+    lands around 10:30). Kinds keep their names (anl9 = valid 9am, run9 = valid 1-4pm); the evening run is skipped."""
     nine = datetime(d.year, d.month, d.day, 9, tzinfo=PT).astimezone(timezone.utc)
+    if lag:
+        run = nine - timedelta(hours=lag)
+        return [(d, "anl9", run, lag)] + [(d, "run9", run, fh + lag) for fh in (4, 5, 6, 7)]
     eve = datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc)          # 00Z run = 4-5pm PT the evening before
     jobs = [(d, "anl9", nine, 0)]
     jobs += [(d, "run9", nine, fh) for fh in (4, 5, 6, 7)]          # 1pm-4pm from the 9am run
@@ -140,11 +145,12 @@ def main():
     ap.add_argument("--start", default="03-01")
     ap.add_argument("--end", default="09-30")
     ap.add_argument("--tag", default="", help="suffix on the year in file names, e.g. w for winter")
+    ap.add_argument("--lag", type=int, default=0, help="hours before 9am of the run to use (2 = what is out at the 9am call)")
     a = ap.parse_args()
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     jobs, d = [], d0
     while d <= d1:
-        jobs += day_jobs(d); d += timedelta(days=1)
+        jobs += day_jobs(d, a.lag); d += timedelta(days=1)
     rows = []
     with ThreadPoolExecutor(max_workers=12) as ex:
         for i, r in enumerate(ex.map(job, jobs)):
