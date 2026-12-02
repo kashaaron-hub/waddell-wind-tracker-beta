@@ -28,7 +28,8 @@ KW = dict(max_depth=4, learning_rate=0.05, max_iter=300, l2_regularization=1.0, 
 WINS = ["midday", "afternoon", "evening"]
 CALLS = {"morning": (9.0, WINS), "midday": (12.5, WINS), "afternoon": (15.0, ["afternoon", "evening"]), "evening": (17.0, ["evening"])}
 ZN = ["none", "light", "normal", "nuking"]
-DROP = {"date", "year", "good", "month", "prev_good", "inv_9am", "band_ratio", "band_diff"}
+DROP = {"date", "year", "good", "month", "prev_good", "inv_9am", "band_ratio", "band_diff",
+        "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"}          # not reliably available live
 
 
 def zone_at(h):

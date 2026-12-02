@@ -17,6 +17,10 @@ from scoreboard import PARAMS, base_features, loyo, thresholds  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "backend", "waddell", "summer_ml.joblib")
 BAND = ["band_ratio", "band_diff"]
+# inputs that are not reliably available live (2026-12-02): inversion came from a private station in history;
+# Watsonville wind, San Carlos direction and SF / Santa Cruz water temps drop out of the live feeds.
+# Dropping them passed the scoreboard (same or slightly better).
+NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"]
 
 
 def main():
@@ -26,7 +30,7 @@ def main():
     df = pd.read_pickle(a.table)
     df = df[pd.to_datetime(df.date).dt.month.between(4, 9)].reset_index(drop=True)
     g = df.good.values.astype(int)
-    base = base_features(df, exclude=BAND + ["inv_9am"])
+    base = base_features(df, exclude=BAND + NOT_LIVE)
     bundle = {"trained_on": f"{df.date.min()}..{df.date.max()} ({len(df)} days, Apr–Sep)", "variants": {}}
     for name, cols in (("base", base), ("band", base + BAND)):
         pr = loyo(df, cols)
