@@ -223,6 +223,31 @@ def surf_estimate(swell):
             "note": f"Rough estimate from buoy {b['id']} ({hs} ft @ {per:.0f} s); not yet checked against the beach."}
 
 
+SURF_CAUTION_FT = 6     # estimated surf at Waddell (middle of the range): bigger than this is experts only (user, 2026-12-02)
+SURF_DANGER_FT = 10     # dangerous for almost everyone
+
+
+def surf_warning(est, wind_status, winter):
+    """Big-surf caution shown above the wind call. Does not change the wind call itself."""
+    if not est:
+        return None
+    lo, hi = est["low_ft"], est["high_ft"]
+    mid = (lo + hi) / 2
+    if mid < SURF_CAUTION_FT:
+        return None
+    chop = " plus leftover chop from the storm front" if winter else ""
+    wind_ok = wind_status in ("green", "orange")
+    if mid >= SURF_DANGER_FT:
+        text = (f"Dangerous surf: about {lo}–{hi} ft at Waddell{chop}. "
+                + ("The wind looks good, but these waves are too big for almost everyone. " if wind_ok else "")
+                + "Check local surf forecasts before heading out to the Bluff!")
+        return {"level": "danger", "text": text, "low_ft": lo, "high_ft": hi}
+    text = (f"Big surf: about {lo}–{hi} ft at Waddell{chop}, experts only. "
+            + ("The wind looks good, but plan for a heavy shore break. " if wind_ok else "")
+            + "Check local surf forecasts before heading out.")
+    return {"level": "caution", "text": text, "low_ft": lo, "high_ft": hi}
+
+
 def eddy_card(raw, wind_obs, eddy_on, eddy_src):
     """Eddy card: the free signals that mark the eddy. SCXC1 / F2595 (original doc) are Synoptic-only, so not shown.
     9am southerly ≥ 4 kt, Apr–Sep 2021–26: Half Moon Bay 14% of days good (vs 66%), Monterey Bay buoy 1% (vs 54%),
@@ -275,6 +300,8 @@ def build_status(now=None, raw=None, prior_good=None):
     out["swell"] = S.swell_report(raw.get("waves") or {}, now)
     out["tide_now"] = S.tide_now(_all_tides, now_pt)
     out["surf_est"] = surf_estimate(out["swell"])
+    _w2 = models["WWF-WFM-2"]
+    out["surf_warning"] = surf_warning(out["surf_est"], _w2["status"], _w2.get("mode") == "winter")
     sw = next((b for b in out["swell"] if b["id"] == "46012"), None) or (out["swell"][-1] if out["swell"] else None)
     tn = out["tide_now"]
     wind_on = models["WWF-WFM-2"]["status"] == "green"

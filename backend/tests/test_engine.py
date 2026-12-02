@@ -409,3 +409,14 @@ def test_simulated_season_alerts_fire():
     import monitor
     msgs = monitor.simulated_season_alerts()
     assert len(msgs) == 2 and "load the car" in msgs[0] and "get out there" in msgs[1]
+
+
+def test_surf_warning_levels():
+    from waddell.engine import surf_warning
+    est = lambda lo, hi: {"low_ft": lo, "high_ft": hi}
+    assert surf_warning(est(3, 5), "green", False) is None
+    c = surf_warning(est(5, 8), "red", False)
+    assert c["level"] == "caution" and "experts only" in c["text"] and "wind looks good" not in c["text"]
+    d = surf_warning(est(11, 16), "green", True)
+    assert d["level"] == "danger" and "11–16 ft" in d["text"] and "storm front" in d["text"] and "wind looks good" in d["text"]
+    assert surf_warning(None, "green", True) is None

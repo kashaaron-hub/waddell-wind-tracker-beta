@@ -40,6 +40,9 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .flag h2{margin:0;font-size:clamp(40px,11vw,72px);line-height:1;font-weight:800;text-wrap:balance}
 .flag ul{margin:10px 0 0;padding:0;list-style:none;font-size:16px}
 .flag li{padding:2px 0}
+.surfwarn{background:#fff;color:#1d2a30;border-left:8px solid #f2a900;border-radius:6px;padding:10px 14px;margin:0 0 14px;font-weight:700;font-size:17px;line-height:1.35}
+.surfwarn.danger{border-left-color:#d0021b;color:#8a0012}
+.surfwarn::before{content:"⚠ ";font-size:20px}
 .flag .meta{margin-top:10px;font-size:14px;opacity:.9}
 .pill{display:inline-block;background:rgba(0,0,0,.25);border-radius:99px;padding:2px 10px;margin-left:6px;font-weight:600}
 .compass{width:clamp(120px,32vw,190px);aspect-ratio:1}
@@ -107,7 +110,7 @@ li.callnote{font-style:italic}
 <nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div>
   <div class="wrap modebar" id="modebar" aria-label="Season mode (testing)"></div></nav>
 <section class="flag" id="flag"><div class="wrap">
-  <div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="outlook" id="outlook"></div><div class="meta" id="meta"></div></div>
+  <div><div class="surfwarn" id="surfWarn" role="alert" hidden></div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="outlook" id="outlook"></div><div class="meta" id="meta"></div></div>
   <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
 </div></section>
 
@@ -237,6 +240,9 @@ function render(s, source) {
   $("flag").className = "flag " + m.status;
   $("phase").textContent = m.id === "WWF-NDF-1" ? PHASE.tomorrow : (PHASE[s.day_phase] || "");
   $("headline").textContent = m.headline;
+  const surfW = s.surf_warning;
+  $("surfWarn").hidden = !surfW;
+  if (surfW) { $("surfWarn").className = "surfwarn " + surfW.level; $("surfWarn").textContent = surfW.text; }
   const chanceLine = (m.chance_pct != null && m.id !== "WWF-NDF-1") ? `${m.chance_pct}% chance of a session today · ${m.chance_basis}` : "";
   const winter = m.mode === "winter";
   const items = [chanceLine, m.if_condition ? ["ifcond", m.if_condition] : "",

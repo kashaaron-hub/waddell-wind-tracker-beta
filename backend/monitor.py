@@ -213,6 +213,8 @@ def main():
 
     print(f"Default model {s['default_model']}: " + " | ".join(f"{k}: {v['status']} – {v['headline']}" for k, v in s["models"].items()))
     due = alerts_due(s, state, now_pt)
+    if due and s.get("surf_warning"):          # big surf goes first, above the wind news
+        due = (due[0], f"⚠️ *{s['surf_warning']['text']}*\n\n" + due[1])
     if due and telegram(due[1]):
         state[due[0]] = True
     with open(STATE_FILE, "w") as f:
