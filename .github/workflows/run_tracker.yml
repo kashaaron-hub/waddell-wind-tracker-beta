@@ -55,6 +55,7 @@ jobs:
       # Also serves the web app: enable Settings → Pages → branch `status`, folder / (root)
       # → https://<owner>.github.io/<repo>/  (page + status.json on the same origin)
       - name: Publish status.json + web app
+        if: ${{ !inputs.test_alert }}     # test-alert runs don't build a status file
         working-directory: backend/public
         run: |
           cp ../../web/index.html .
