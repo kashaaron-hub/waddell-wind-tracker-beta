@@ -277,7 +277,10 @@ def fetch_inputs(d, now_utc, balloon=None):
     for st in ASOS:
         rows = []
         for r in S.nws_series(st, limit=120 if st == "KSAC" else 48):
-            rows.append((_ts(r.get("observed_at")), r.get("speed_kt"), r.get("direction_deg"), r.get("pressure_mb"), r.get("temp_f")))
+            spd, dirn = r.get("speed_kt"), r.get("direction_deg")
+            if spd == 0 and dirn is None:          # calm: training data (IEM) record calm as 0 kt from 0°
+                dirn = 0
+            rows.append((_ts(r.get("observed_at")), spd, dirn, r.get("pressure_mb"), r.get("temp_f")))
         asos[st] = rows
     bu = {}
     for b in BUOYS:
