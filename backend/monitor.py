@@ -138,7 +138,9 @@ def history_record(s, now_pt):
             "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")],
             "summer_ml": ({"date": sm.get("date"), "hrrr_run": sm.get("hrrr_run"), "present": sm.get("features_present"),
                            "models": {k: [v.get("chance"), v.get("status")] for k, v in (sm.get("models") or {}).items()}}
-                          if (sm := s.get("summer_ml")) else None)}
+                          if (sm := s.get("summer_ml")) else None),
+            "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair")] for w, v in r["windows"].items()}
+                              for c, r in (sc.get("calls") or {}).items()} if (sc := s.get("summer_calls")) else None)}
 
 
 def append_history(s, now_pt):
@@ -165,6 +167,7 @@ def main():
     try:                     # trained summer model, background only (not shown): today's 9am call, once per day
         from waddell import summer_ml as SML
         s["summer_ml"] = SML.run(now_pt, sounding={"marine_layer_ft": (s.get("inversion") or {}).get("marine_layer_ft")}, state=state)
+        s["summer_calls"] = SML.run_calls(now_pt, state, s.get("summer_ml"))
     except Exception as e:
         print(f"Summer model (shadow) failed: {type(e).__name__}: {e}")
     with open(STATUS_FILE, "w") as f:

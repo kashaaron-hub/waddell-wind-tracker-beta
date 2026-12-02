@@ -93,7 +93,7 @@ def gridstats(r):
 
 
 # ---------------------------------------------------------------- features
-def features(inp, d):
+def features(inp, d, hour=HOUR):
     """inp (normalised inputs for day d):
         asos:   {station: [(t_utc, speed_kt, dir_deg, mslp_mb, temp_f), ...]}
         buoys:  {buoy: [(t_utc, speed_kt, dir_deg), ...]}
@@ -107,7 +107,7 @@ def features(inp, d):
     B = {b: S_(inp.get("buoys", {}).get(b)) for b in BUOYS}
     F = inp.get("fog", {}) or {}
     Hh = inp.get("hrrr", {}) or {}
-    t = datetime(d.year, d.month, d.day, HOUR, 0, tzinfo=PT).astimezone(timezone.utc)
+    t = datetime(d.year, d.month, d.day, hour, 0, tzinfo=PT).astimezone(timezone.utc)
     t3 = t - timedelta(hours=3)
     f = {"doy": d.timetuple().tm_yday}
     for st in WIND_ST:
@@ -182,8 +182,9 @@ def features(inp, d):
     f["band_ratio"] = beach / max(off, 1) if not np.isnan(beach) and not np.isnan(off) else NAN
     f["band_diff"] = beach - off
 
-    g7 = gridstats(F.get("07:00"))
-    g9 = gridstats(F.get("09:00") or F.get("09:30"))
+    H0, H2 = f"{hour:02d}:00", f"{max(hour - 2, 6):02d}:00"      # names say 07/09 (the 9am call); they mean call-2h / call
+    g7 = gridstats(F.get(H2))
+    g9 = gridstats(F.get(H0) or F.get(f"{min(hour, 13):02d}:30"))
     for nm, g in (("g9", g9), ("g7", g7)):
         for i, lab in enumerate(("tot", "lon", "lat", "near", "far")):
             f[f"{nm}_{lab}"] = g[i] if g else NAN
@@ -192,8 +193,8 @@ def features(inp, d):
         f["fog_tot_change"] = g9[0] - g7[0]; f["fog_near_change"] = g9[3] - g7[3]
     else:
         f["fog_move_east"] = f["fog_move_north"] = f["fog_tot_change"] = f["fog_near_change"] = NAN
-    r9 = F.get("09:00") or F.get("08:30")
-    r7 = F.get("07:00")
+    r9 = F.get(H0) or F.get(f"{hour - 1:02d}:30")
+    r7 = F.get(H2)
     for reg in ("coast", "offshore", "mbay", "hills"):
         f[f"fog_{reg}_09"] = _nan(_num(r9[reg])) if r9 else NAN
         f[f"fog_{reg}_07"] = _nan(_num(r7[reg])) if r7 else NAN
@@ -349,3 +350,93 @@ def run(now_pt, raw=None, sounding=None, state=None):
     if state is not None:
         state["summer_ml"] = res
     return res
+
+
+# ---------------------------------------------------------------- window outlook for every named call (shadow)
+WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
+CALL_TIMES = {"morning": (9, 0), "midday": (12, 30), "afternoon": (15, 0), "evening": (17, 0)}
+ZN = ("none", "light", "normal", "nuking")
+_W = None
+
+
+def _windows_model():
+    global _W
+    if _W is None and os.path.exists(WIN_FILE):
+        import joblib
+        _W = joblib.load(WIN_FILE)
+    return _W
+
+
+def _now_inputs():
+    """Live station inputs for the nowcast features, with enough history to compute them as of an earlier call."""
+    from . import sources as S
+    from . import nowcast as NCm
+    return {"buoys": {b: S.ndbc_history(b, max_rows=200) for b in NCm.BUOYS},
+            "asos": {s: S.nws_series(s, limit=72) for s in NCm.ASOS}}
+
+
+def _predict_call(call, feats, now_feats):
+    """{windows: {window: {status, rideable_pct, probs, zone_pair}}} for one call from its feature dicts."""
+    import pandas as pd
+    W = _windows_model()
+    if not W or call not in W["calls"]:
+        return None
+    c = W["calls"][call]
+    row = dict(feats or {})
+    row.update(now_feats or {})
+    X = pd.DataFrame([{k: (NAN if row.get(k) is None else row.get(k)) for k in c["columns"]}], dtype=float)
+    out = {}
+    for w, m in c["windows"].items():
+        p = np.zeros(4)
+        p[np.array(m["classes"], int)] = m["model"].predict_proba(X)[0]
+        ride = float(p[1:].sum())
+        status = "red" if ride < m["red_below"] else "green" if ride >= m["green_from"] else "orange"
+        pz = p[1:] / max(p[1:].sum(), 1e-9)
+        top = int(pz.argmax()) + 1
+        nb = 2 if top in (1, 3) else (1 if pz[0] > pz[2] else 3)
+        out[w] = {"status": status, "rideable_pct": round(ride * 100), "probs": {ZN[i]: round(float(p[i]) * 100) for i in range(4)},
+                  "zone_pair": [ZN[i] for i in sorted({top, nb})]}
+    missing = sum(1 for k in c["columns"] if row.get(k) is None or (isinstance(row.get(k), float) and np.isnan(row.get(k))))
+    return {"windows": out, "inputs_missing": missing, "inputs_total": len(c["columns"])}
+
+
+def run_calls(now_pt, state, morning=None):
+    """Shadow window outlook for every call that has passed today, each computed once as of its call time.
+    morning: today's run() result (its 9am features feed the morning call)."""
+    d = now_pt.date()
+    cache = (state or {}).get("summer_calls")
+    if not cache or cache.get("date") != str(d):
+        cache = {"date": str(d), "calls": {}}
+    due = [c for c, (hh, mm) in CALL_TIMES.items()
+           if c not in cache["calls"] and now_pt >= now_pt.replace(hour=hh, minute=mm, second=0, microsecond=0) + timedelta(minutes=15)]
+    if not due:
+        return cache
+    from . import nowcast as NCm
+    now_in = None
+    for call in due:
+        try:
+            if call == "morning":
+                feats = (morning or {}).get("features")
+                if not feats:
+                    continue
+                res = _predict_call(call, feats, None)
+            else:
+                if "feats12" not in cache:
+                    inp = fetch_inputs(d, now_pt.astimezone(timezone.utc))
+                    cache["feats12"] = {k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in features(inp, d, 12).items()}
+                    cache["hrrr_run12"] = inp.get("hrrr_run")
+                if now_in is None:
+                    now_in = _now_inputs()
+                hh, mm = CALL_TIMES[call]
+                f_now, used = NCm.features(now_in, now_pt.replace(hour=hh, minute=mm, second=0, microsecond=0))
+                res = _predict_call(call, cache["feats12"], {"now_" + k: v for k, v in f_now.items() if k != "doy"})
+                if res:
+                    res["now_sources"] = used
+            if res:
+                res["as_of"] = f"{CALL_TIMES[call][0]}:{CALL_TIMES[call][1]:02d}"
+                cache["calls"][call] = res
+        except Exception as e:
+            print(f"Window call {call} (shadow) failed: {type(e).__name__}: {e}")
+    if state is not None:
+        state["summer_calls"] = cache
+    return cache

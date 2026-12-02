@@ -26,3 +26,20 @@ def test_features_station_values():
            "buoys": {"46012": [(t9, 20.0, 315.0)]}}
     f = SM.features(inp, date(2025, 7, 1))
     assert round(f["grad"], 2) == 3.0 and f["sac_sfo_dt"] == 20.0 and round(f["46012_nw"], 1) == 20.0
+
+
+def test_window_calls_answer_for_every_call():
+    for call, wins in (("morning", 3), ("midday", 3), ("afternoon", 2), ("evening", 1)):
+        r = SM._predict_call(call, {"doy": 182}, {"now_h": 15.0})
+        assert len(r["windows"]) == wins
+        for v in r["windows"].values():
+            assert v["status"] in ("red", "orange", "green") and len(v["zone_pair"]) in (1, 2) and sum(v["probs"].values()) in range(98, 103)
+
+
+def test_run_calls_waits_for_call_time():
+    from datetime import datetime
+    st = {}
+    r = SM.run_calls(datetime(2026, 7, 1, 9, 5, tzinfo=SM.PT), st, {"features": {"doy": 182}})
+    assert r["calls"] == {}
+    r = SM.run_calls(datetime(2026, 7, 1, 9, 20, tzinfo=SM.PT), st, {"features": {"doy": 182}})
+    assert list(r["calls"]) == ["morning"] and st["summer_calls"]["calls"]["morning"]["as_of"] == "9:00"

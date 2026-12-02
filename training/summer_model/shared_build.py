@@ -88,7 +88,7 @@ def balloon(y):
     return out
 
 
-def build(years, truth, hrrr_tag=""):
+def build(years, truth, hrrr_tag="", hour=9):
     rows = []
     for y in years:
         A = {st: SM.Series(asos(y, st)) for st in SM.ASOS}
@@ -107,7 +107,7 @@ def build(years, truth, hrrr_tag=""):
                     hh = {key: v for key, v in hh.items() if key[0] == "eve"}
                     hh.update(HL.get(k, {}))
                 inp = {"asos": A, "buoys": B, "coops": C, "fog": F.get(k, {}), "hrrr": hh, "balloon": BL.get(k, {})}
-                f = SM.features(inp, d)
+                f = SM.features(inp, d, hour)
                 f.update({"date": k, "year": y, "good": int(truth[k])})
                 rows.append(f)
             d += timedelta(1)
@@ -119,10 +119,11 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--hrrr-tag", default="")
     ap.add_argument("--years", default="2021-2026")
+    ap.add_argument("--hour", type=int, default=9)
     a = ap.parse_args()
     y0, y1 = map(int, a.years.split("-"))
     ref = pd.read_pickle("/tmp/ml/f9b.pkl")            # truth labels as used so far
     truth = dict(zip(ref.date, ref.good))
-    df = build(range(y0, y1 + 1), truth, a.hrrr_tag)
+    df = build(range(y0, y1 + 1), truth, a.hrrr_tag, a.hour)
     df.to_pickle(a.out)
     print(len(df), "days", df.shape[1], "columns")
