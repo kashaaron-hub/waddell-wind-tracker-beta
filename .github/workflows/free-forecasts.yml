@@ -1,0 +1,31 @@
+name: Free Forecasts Archive (Open-Meteo)
+
+# Actions → Free Forecasts Archive → Run workflow. Saves export/free_forecasts.csv to the `data` branch.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        default: '2024-04-01'
+      end:
+        default: '2026-09-30'
+
+permissions:
+  contents: write
+
+jobs:
+  free:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Pull archived free forecasts
+        working-directory: backend
+        run: python free_forecasts.py --start ${{ inputs.start }} --end ${{ inputs.end }}
+      - name: Save to the data branch (keeps existing files, retries on conflict)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/save_to_branch.sh data backend/export "free forecasts ${{ inputs.start }}..${{ inputs.end }}"
