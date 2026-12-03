@@ -4,7 +4,7 @@
 
 Open-Meteo Previous Runs API (free): the forecast as it stood 1 day before (…_previous_day1, i.e. what a free app
 showed the evening before) and the latest run (…_previous_day0, about what it showed that morning), hourly, 10 m wind,
-mph. Models: GFS (what windy.app's free mode shows), ECMWF IFS, ICON, HRRR, and Open-Meteo's best match.
+mph. Models: GFS global (pure GFS, what windy.app free shows; gfs_seamless swaps in HRRR in the US), ECMWF IFS, ICON, HRRR, and Open-Meteo's best match.
 Archive starts January 2024 for most models.
 
 Writes export/free_forecasts.csv: model, time_pt, lead (day0/day1), wind_mph, gust_mph, dir_deg
@@ -15,7 +15,7 @@ import requests
 
 URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 LAT, LON = 37.095, -122.280            # Waddell Beach (same point as the HRRR 'waddell' point)
-MODELS = ["gfs_seamless", "ecmwf_ifs025", "icon_seamless", "ncep_hrrr_conus", "best_match"]
+MODELS = ["gfs_global", "gfs025", "gfs_seamless", "ecmwf_ifs025", "icon_seamless", "ncep_hrrr_conus", "best_match"]
 VARS = ["wind_speed_10m", "wind_gusts_10m", "wind_direction_10m"]
 
 
