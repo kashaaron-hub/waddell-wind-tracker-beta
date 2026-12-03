@@ -121,6 +121,22 @@ def simulated_season_alerts():
     return [m for _, m in filter(None, out)]
 
 
+def winter_dir_check(s):
+    """Background comparison (not used in calls): winter direction verdict by the current rule (46012 alone, 285–335°)
+    and by the north-edge hybrid (46012 unless it reads 325–335°; then the circular mean of 46012 + Monterey Bay buoy
+    + Half Moon Bay airport must also be 285–335°). See model-scoreboard.md."""
+    import math
+    b = (s.get("buoy") or {}).get("direction_deg")
+    if b is None:
+        return None
+    st = {x.get("id"): x.get("direction_deg") for x in ((s.get("eddy") or {}).get("stations") or [])}
+    dirs = [d for d in (b, st.get("46042"), st.get("KHAF")) if d is not None]
+    avg = math.degrees(math.atan2(sum(math.sin(math.radians(d)) for d in dirs), sum(math.cos(math.radians(d)) for d in dirs))) % 360
+    cur = 285 <= b <= 335
+    hyb = (285 <= b < 325) or (325 <= b <= 335 and 285 <= avg <= 335)
+    return {"buoy_dir": b, "avg3": round(avg), "current_ok": cur, "hybrid_ok": hyb}
+
+
 def history_record(s, now_pt):
     """One compact line per run, for scoring calls against the Bluff day by day (eddy signals, models, nowcast)."""
     def mdl(ms):
@@ -139,6 +155,7 @@ def history_record(s, now_pt):
             "summer_ml": ({"date": sm.get("date"), "hrrr_run": sm.get("hrrr_run"), "present": sm.get("features_present"),
                            "models": {k: [v.get("chance"), v.get("status")] for k, v in (sm.get("models") or {}).items()}}
                           if (sm := s.get("summer_ml")) else None),
+            "winter_dir": winter_dir_check(s),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair")] for w, v in r["windows"].items()}
                               for c, r in (sc.get("calls") or {}).items()} if (sc := s.get("summer_calls")) else None)}
 
