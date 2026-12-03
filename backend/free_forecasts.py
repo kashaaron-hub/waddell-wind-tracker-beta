@@ -49,7 +49,8 @@ def main():
                 continue
             h = fetch(model, s, e)
             print(f"{model} {y} keys: {sorted(h)[:8]}", flush=True)
-            col = lambda v, k: next((h[c] for c in h if c.startswith(f"{v}_previous_day{k}")), None) or []
+            col = lambda v, k: (next((h[c] for c in h if c.startswith(f"{v}_previous_day{k}")), None)
+                                or (h.get(v) if k == 0 else None) or [])   # day0 comes back without the suffix
             series = {(v, k): col(v, k) for v in VARS for k in (0, 1)}
             at = lambda v, k, i: series[(v, k)][i] if i < len(series[(v, k)]) else None
             for i, t in enumerate(h.get("time", [])):
