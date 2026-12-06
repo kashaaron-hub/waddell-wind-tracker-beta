@@ -356,7 +356,7 @@ def run(now_pt, raw=None, sounding=None, state=None):
 
 # ---------------------------------------------------------------- window outlook for every named call (shadow)
 WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
-CALLS_VERSION = 5              # bump to drop a day's cached calls after a fix
+CALLS_VERSION = 6              # bump to drop a day's cached calls after a fix
 CALL_TIMES = {"morning": (9, 0), "midday": (12, 30), "afternoon": (15, 0), "evening": (17, 0)}
 ZN = ("none", "light", "normal", "nuking")
 _W = None
