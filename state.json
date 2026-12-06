@@ -1,0 +1,446 @@
+{
+  "date": "2026-12-05",
+  "stage1_fired": false,
+  "stage2_fired": false,
+  "stage2b_fired": false,
+  "wfm2_green_runs": 0,
+  "today_good": null,
+  "yesterday_good": false,
+  "prev_ndf": {
+    "date": "2026-12-05",
+    "chance": null,
+    "headline": "Tomorrow: probably not"
+  },
+  "last_review": {
+    "text": "This morning's call was 'Clearing wind is on: get out there' (wrong). The wind didn't pick up as expected because the SFO\u2212SAC gradient stayed weak (-0.34 mb at 3pm vs ~3 mb on typical good days), so the sea-breeze engine never kicked in.",
+    "why": "The wind didn't pick up as expected because the SFO\u2212SAC gradient stayed weak (-0.34 mb at 3pm vs ~3 mb on typical good days), so the sea-breeze engine never kicked in.",
+    "ndf_chance": null,
+    "morning_status": "green",
+    "today_good": false
+  },
+  "log": [
+    {
+      "t": "01:27",
+      "est": null,
+      "buoy": 15.6,
+      "bdir": 320,
+      "hmb": 0.0,
+      "hdir": 0,
+      "eddy": false,
+      "grad": 0.34,
+      "s": "orange",
+      "coast": null,
+      "offshore": null,
+      "mbay": null,
+      "hills": null
+    },
+    {
+      "t": "10:18",
+      "est": null,
+      "buoy": 3.9,
+      "bdir": 220,
+      "hmb": 0.0,
+      "hdir": 0,
+      "eddy": false,
+      "grad": 0.34,
+      "s": "red",
+      "coast": 0.0,
+      "offshore": 0.0,
+      "mbay": 0.0,
+      "hills": 0.0
+    },
+    {
+      "t": "16:23",
+      "est": null,
+      "buoy": 9.7,
+      "bdir": 310,
+      "hmb": 7.0,
+      "hdir": 320,
+      "eddy": false,
+      "grad": -0.34,
+      "s": "red",
+      "coast": 1.0,
+      "offshore": 1.0,
+      "mbay": 1.0,
+      "hills": 1.0
+    }
+  ],
+  "morning_status": "red",
+  "morning_headline": "Not enough wind",
+  "summer_ml": {
+    "date": "2026-12-05",
+    "as_of": "09:00",
+    "hrrr_run": "2026-12-05 15Z",
+    "features_present": 95,
+    "features_total": 97,
+    "models": {
+      "base": {
+        "chance": 6,
+        "status": "red",
+        "missing": []
+      },
+      "band": {
+        "chance": 3,
+        "status": "red",
+        "missing": []
+      }
+    },
+    "features": {
+      "doy": 339.0,
+      "KHAF_spd": 0.0,
+      "KHAF_nw": 0.0,
+      "KHAF_south": 0.0,
+      "KMRY_spd": 5.0,
+      "KMRY_nw": -2.868,
+      "KMRY_south": 0.0,
+      "KWVI_spd": 0.0,
+      "KWVI_nw": 0.0,
+      "KWVI_south": 0.0,
+      "KSFO_spd": 0.0,
+      "KSFO_nw": 0.0,
+      "KSFO_south": 0.0,
+      "KOAK_spd": 3.0,
+      "KOAK_nw": -2.989,
+      "KOAK_south": 0.0,
+      "KSQL_spd": 0.0,
+      "KSQL_nw": 0.0,
+      "KSQL_south": 0.0,
+      "46012_spd": 3.9,
+      "46012_nw": -0.34,
+      "46042_spd": 13.6,
+      "46042_nw": 7.801,
+      "46026_spd": 1.9,
+      "46026_nw": 1.893,
+      "grad": 0.0,
+      "grad_trend": -0.5,
+      "grad_mry": 1.3,
+      "sac_t": 39.2,
+      "sac_sfo_dt": -11.9,
+      "sac_tmax_yday": 55.4,
+      "fog_coast_08": 0.0,
+      "fog_offshore_08": 0.0,
+      "fog_mbay_08": 0.02,
+      "fog_hills_08": 0.0,
+      "grad_acv_mry": 2.4,
+      "grad_rbl_sfo": 0.6,
+      "grad_sfo_sjc": -0.2,
+      "grad_sfo_mod": 0.3,
+      "grad_mry_sns": 0.2,
+      "KLVK_t": 41.0,
+      "KSJC_t": 44.6,
+      "KMOD_t": 41.0,
+      "KSNS_t": 44.6,
+      "lvk_haf_dt": -10.8,
+      "h_b46012_nw": 7.345,
+      "h_b46012_spd": 7.4,
+      "h_b46042_nw": 0.471,
+      "h_b46042_spd": 9.0,
+      "h_b46026_nw": 2.181,
+      "h_b46026_spd": 2.6,
+      "h_waddell_off_nw": 4.697,
+      "h_waddell_off_spd": 8.4,
+      "h_anonuevo_off_nw": 4.977,
+      "h_anonuevo_off_spd": 8.9,
+      "h_waddell_nw": 2.121,
+      "h_waddell_spd": 3.3,
+      "h_hmb_nw": 2.832,
+      "h_hmb_spd": 4.6,
+      "h_grad_off_sjc": 0.6,
+      "h_grad_off_sal": 0.2,
+      "h_grad_46012_mod": 0.2,
+      "h_grad_sfo_sac": 0.5,
+      "h_ridge_minus_beach": -8.3,
+      "h_fc_nw_mean": 10.936,
+      "h_fc_nw_max": 11.782,
+      "h_eve_nw_mean": 7.602,
+      "band_ratio": 0.627,
+      "band_diff": -4.6,
+      "g9_tot": 0.003,
+      "g9_lon": -122.49,
+      "g9_lat": 37.19,
+      "g9_near": 0.0,
+      "g9_far": 0.003,
+      "g7_tot": 0.147,
+      "g7_lon": -122.388,
+      "g7_lat": 37.26,
+      "g7_near": 0.368,
+      "g7_far": 0.102,
+      "fog_move_east": -0.102,
+      "fog_move_north": -0.07,
+      "fog_tot_change": -0.144,
+      "fog_near_change": -0.368,
+      "fog_coast_09": 0.0,
+      "fog_coast_07": 0.61,
+      "fog_offshore_09": 0.0,
+      "fog_offshore_07": 0.0,
+      "fog_mbay_09": 0.0,
+      "fog_mbay_07": 0.24,
+      "fog_hills_09": 0.0,
+      "fog_hills_07": 0.07,
+      "fog_clearing": 0.61,
+      "wt_mry": 64.9,
+      "wt_sf": null,
+      "wt_sc": null,
+      "fp_nw": -3.547,
+      "marine_layer_ft": 10.0
+    }
+  },
+  "summer_calls": {
+    "date": "2026-12-05",
+    "v": 5,
+    "calls": {
+      "morning": {
+        "windows": {
+          "midday": {
+            "status": "red",
+            "rideable_pct": 0,
+            "probs": {
+              "none": 100,
+              "light": 0,
+              "normal": 0,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          },
+          "afternoon": {
+            "status": "orange",
+            "rideable_pct": 3,
+            "probs": {
+              "none": 97,
+              "light": 1,
+              "normal": 2,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          },
+          "evening": {
+            "status": "orange",
+            "rideable_pct": 2,
+            "probs": {
+              "none": 98,
+              "light": 1,
+              "normal": 1,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          }
+        },
+        "inputs_missing": 0,
+        "inputs_total": 89,
+        "as_of": "9:00"
+      },
+      "midday": {
+        "windows": {
+          "midday": {
+            "status": "red",
+            "rideable_pct": 0,
+            "probs": {
+              "none": 100,
+              "light": 0,
+              "normal": 0,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          },
+          "afternoon": {
+            "status": "red",
+            "rideable_pct": 1,
+            "probs": {
+              "none": 99,
+              "light": 1,
+              "normal": 0,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          },
+          "evening": {
+            "status": "red",
+            "rideable_pct": 1,
+            "probs": {
+              "none": 99,
+              "light": 0,
+              "normal": 1,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          }
+        },
+        "inputs_missing": 3,
+        "inputs_total": 127,
+        "now_sources": [
+          "46042",
+          "46026",
+          "KHAF",
+          "KSFO",
+          "KMRY",
+          "KSQL",
+          "KPAO",
+          "KOAK"
+        ],
+        "as_of": "12:30"
+      },
+      "afternoon": {
+        "windows": {
+          "afternoon": {
+            "status": "red",
+            "rideable_pct": 0,
+            "probs": {
+              "none": 100,
+              "light": 0,
+              "normal": 0,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          },
+          "evening": {
+            "status": "red",
+            "rideable_pct": 0,
+            "probs": {
+              "none": 100,
+              "light": 0,
+              "normal": 0,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          }
+        },
+        "inputs_missing": 10,
+        "inputs_total": 127,
+        "now_sources": [
+          "46042",
+          "46026",
+          "KHAF",
+          "KSFO",
+          "KMRY",
+          "KSQL",
+          "KOAK"
+        ],
+        "as_of": "15:00"
+      }
+    },
+    "feats12": {
+      "doy": 339,
+      "KHAF_spd": 7.0,
+      "KHAF_nw": 6.761480784023478,
+      "KHAF_south": 0.0,
+      "KMRY_spd": 3.0,
+      "KMRY_nw": 2.988584094275237,
+      "KMRY_south": 0.0,
+      "KWVI_spd": 3.0,
+      "KWVI_nw": -2.71892336110995,
+      "KWVI_south": 0.0,
+      "KSFO_spd": 2.9,
+      "KSFO_nw": -2.375540928438076,
+      "KSFO_south": 0.0,
+      "KOAK_spd": 5.0,
+      "KOAK_nw": -1.2940952255126041,
+      "KOAK_south": 1.0,
+      "KSQL_spd": 5.1,
+      "KSQL_nw": null,
+      "KSQL_south": 0.0,
+      "46012_spd": 5.8,
+      "46012_nw": 5.256585164812569,
+      "46042_spd": 9.7,
+      "46042_nw": 7.94577482960322,
+      "46026_spd": 5.8,
+      "46026_nw": 5.777929248932124,
+      "grad": -0.7000000000000455,
+      "grad_trend": -0.7000000000000455,
+      "grad_mry": 0.7999999999999545,
+      "sac_t": 46.4,
+      "sac_sfo_dt": -8.600000000000001,
+      "sac_tmax_yday": null,
+      "fog_coast_08": 0.0,
+      "fog_offshore_08": 0.0,
+      "fog_mbay_08": 0.02,
+      "fog_hills_08": 0.0,
+      "grad_acv_mry": 1.400000000000091,
+      "grad_rbl_sfo": -0.39999999999997726,
+      "grad_sfo_sjc": 0.09999999999990905,
+      "grad_sfo_mod": -0.40000000000009095,
+      "grad_mry_sns": 0.599999999999909,
+      "KLVK_t": 55.4,
+      "KSJC_t": 57.2,
+      "KMOD_t": 51.8,
+      "KSNS_t": 57.2,
+      "lvk_haf_dt": -5.399999999999999,
+      "h_b46012_nw": 4.654259923085381,
+      "h_b46012_spd": 4.7,
+      "h_b46042_nw": 6.386472128884671,
+      "h_b46042_spd": 12.4,
+      "h_b46026_nw": 0.8029746973073292,
+      "h_b46026_spd": 1.9,
+      "h_waddell_off_nw": 7.993879431177631,
+      "h_waddell_off_spd": 13.6,
+      "h_anonuevo_off_nw": 7.153910067148264,
+      "h_anonuevo_off_spd": 13.5,
+      "h_waddell_nw": 4.94505812651264,
+      "h_waddell_spd": 10.2,
+      "h_hmb_nw": 1.8422765569360815,
+      "h_hmb_spd": 3.8,
+      "h_grad_off_sjc": 0.1999999999999318,
+      "h_grad_off_sal": 0.09999999999990905,
+      "h_grad_46012_mod": -0.5,
+      "h_grad_sfo_sac": 0.10000000000002274,
+      "h_ridge_minus_beach": -7.800000000000004,
+      "h_fc_nw_mean": 9.328404420159407,
+      "h_fc_nw_max": 10.15389731787766,
+      "h_eve_nw_mean": 7.602031761523508,
+      "band_ratio": 0.8241469816272965,
+      "band_diff": -1.6750000000000007,
+      "g9_tot": 0.56025,
+      "g9_lon": -122.54564926372156,
+      "g9_lat": 37.29000446229361,
+      "g9_near": 0.4116666666666668,
+      "g9_far": 0.8345833333333333,
+      "g7_tot": 0.005875,
+      "g7_lon": -122.7904255319149,
+      "g7_lat": 37.09042553191489,
+      "g7_near": 0.0,
+      "g7_far": 0.017916666666666668,
+      "fog_move_east": 0.2447762681933483,
+      "fog_move_north": 0.19957893037872054,
+      "fog_tot_change": 0.5543750000000001,
+      "fog_near_change": 0.4116666666666668,
+      "fog_coast_09": 0.13,
+      "fog_coast_07": 0.0,
+      "fog_offshore_09": 0.97,
+      "fog_offshore_07": 0.0,
+      "fog_mbay_09": 0.0,
+      "fog_mbay_07": 0.0,
+      "fog_hills_09": 0.2,
+      "fog_hills_07": 0.0,
+      "fog_clearing": -0.13,
+      "wt_mry": 65.3,
+      "wt_sf": null,
+      "wt_sc": null,
+      "fp_nw": 2.2939946669475106,
+      "marine_layer_ft": 10.0
+    },
+    "hrrr_run12": "2026-12-05 17Z"
+  }
+}
