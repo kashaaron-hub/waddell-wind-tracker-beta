@@ -317,8 +317,21 @@ def _model():
     return _M
 
 
+def is_eddy(feats):
+    """Eddy morning: southerly at Half Moon Bay airport or at the Monterey Bay buoy at 9am."""
+    k, b = feats.get("KHAF_south"), feats.get("46042_nw")
+    return bool((k is not None and k == k and k > 0.5) or (b is not None and b == b and b < 0))
+
+
+def _status(p, red, green, eddy, red_eddy):
+    """Eddy days: separate (lower) red line and never green, so the rare eddy days that turn on aren't called red."""
+    if eddy and red_eddy is not None:
+        return "red" if p < red_eddy else "orange"
+    return "red" if p < red else "green" if p >= green else "orange"
+
+
 def predict(feats):
-    """Every model variant in the bundle → {name: {chance, status, missing}}."""
+    """Every model variant in the bundle → {name: {chance, status, status_old, missing}}."""
     M = _model()
     if not M:
         return None
@@ -328,8 +341,10 @@ def predict(feats):
         cols = v["columns"]
         X = pd.DataFrame([{c: feats.get(c, NAN) for c in cols}])
         p = float(v["model"].predict_proba(X)[0, 1])
-        status = "red" if p < v["red_below"] else "green" if p >= v["green_from"] else "orange"
-        out[name] = {"chance": round(p * 100), "status": status,
+        eddy = is_eddy(feats)
+        status = _status(p, v["red_below"], v["green_from"], eddy, v.get("red_below_eddy"))
+        status_old = _status(p, v["red_below"], v["green_from"], False, None)
+        out[name] = {"chance": round(p * 100), "status": status, "status_old": status_old, "eddy": eddy,
                      "missing": [c for c in cols if not isinstance(feats.get(c), (int, float)) or np.isnan(feats.get(c, NAN))]}
     return out
 
@@ -356,7 +371,7 @@ def run(now_pt, raw=None, sounding=None, state=None):
 
 # ---------------------------------------------------------------- window outlook for every named call (shadow)
 WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
-CALLS_VERSION = 6              # bump to drop a day's cached calls after a fix
+CALLS_VERSION = 7              # bump to drop a day's cached calls after a fix
 CALL_TIMES = {"morning": (9, 0), "midday": (12, 30), "afternoon": (15, 0), "evening": (17, 0)}
 ZN = ("none", "light", "normal", "nuking")
 _W = None
@@ -378,7 +393,7 @@ def _now_inputs():
             "asos": {s: S.nws_series(s, limit=72) for s in NCm.ASOS}}
 
 
-def _predict_call(call, feats, now_feats):
+def _predict_call(call, feats, now_feats, eddy=None):
     """{windows: {window: {status, rideable_pct, probs, zone_pair}}} for one call from its feature dicts."""
     import pandas as pd
     W = _windows_model()
@@ -388,19 +403,21 @@ def _predict_call(call, feats, now_feats):
     row = dict(feats or {})
     row.update(now_feats or {})
     X = pd.DataFrame([{k: (NAN if row.get(k) is None else row.get(k)) for k in c["columns"]}], dtype=float)
+    eddy = is_eddy(row) if eddy is None else eddy      # eddy flag is the 9am one, as in training
     out = {}
     for w, m in c["windows"].items():
         p = np.zeros(4)
         p[np.array(m["classes"], int)] = m["model"].predict_proba(X)[0]
         ride = float(p[1:].sum())
-        status = "red" if ride < m["red_below"] else "green" if ride >= m["green_from"] else "orange"
+        status = _status(ride, m["red_below"], m["green_from"], eddy, m.get("red_below_eddy"))
+        status_old = _status(ride, m["red_below"], m["green_from"], False, None)
         pz = p[1:] / max(p[1:].sum(), 1e-9)
         top = int(pz.argmax()) + 1
         nb = 2 if top in (1, 3) else (1 if pz[0] > pz[2] else 3)
-        out[w] = {"status": status, "rideable_pct": round(ride * 100), "probs": {ZN[i]: round(float(p[i]) * 100) for i in range(4)},
+        out[w] = {"status": status, "status_old": status_old, "rideable_pct": round(ride * 100), "probs": {ZN[i]: round(float(p[i]) * 100) for i in range(4)},
                   "zone_pair": [ZN[i] for i in sorted({top, nb})]}
     missing = sum(1 for k in c["columns"] if row.get(k) is None or (isinstance(row.get(k), float) and np.isnan(row.get(k))))
-    return {"windows": out, "inputs_missing": missing, "inputs_total": len(c["columns"])}
+    return {"windows": out, "eddy": eddy, "inputs_missing": missing, "inputs_total": len(c["columns"])}
 
 
 def run_calls(now_pt, state, morning=None):
@@ -434,7 +451,8 @@ def run_calls(now_pt, state, morning=None):
                     now_in = _now_inputs()
                 hh, mm = CALL_TIMES[call]
                 f_now, used = NCm.features(now_in, now_pt.replace(hour=hh, minute=mm, second=0, microsecond=0))
-                res = _predict_call(call, cache["feats12"], {"now_" + k: v for k, v in f_now.items() if k != "doy"})
+                res = _predict_call(call, cache["feats12"], {"now_" + k: v for k, v in f_now.items() if k != "doy"},
+                                    eddy=is_eddy((morning or {}).get("features") or {}))
                 if res:
                     res["now_sources"] = used
             if res:

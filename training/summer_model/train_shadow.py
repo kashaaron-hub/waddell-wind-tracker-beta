@@ -35,13 +35,20 @@ def main():
     for name, cols in (("base", base), ("band", base + BAND)):
         pr = loyo(df, cols)
         red, grn = thresholds(pr, g)
+        # eddy days (southerly at Half Moon Bay airport or Monterey Bay buoy at 9am): the main red line misses ~30% of
+        # their good days. Separate red line that misses ≤10% of good eddy days; no green on eddy days (2026-12-07).
+        ed = ((df.KHAF_south > 0.5) | (df["46042_nw"] < 0)).values
+        pe, ge = pr[ed], g[ed]
+        ok = [c for c in np.unique(pe) if (pe[ge == 1] < c).mean() <= 0.10]
+        red_eddy = float(max(ok)) if ok else 0.0
         m = HistGradientBoostingClassifier(**PARAMS).fit(df[cols], df.good)
         test = {"right": float(((pr >= 0.5) == g).mean()),
                 "red_miss": float(((pr < red) & (g == 1)).sum() / g.sum()),
                 "green_right": float(g[pr >= grn].mean()),
                 "decided": float(((pr < red) | (pr >= grn)).mean())}
-        bundle["variants"][name] = {"model": m, "columns": cols, "red_below": float(red), "green_from": float(grn), "test": test}
-        print(name, len(cols), "inputs", {k: round(v, 3) for k, v in test.items()}, "red<", round(red, 3), "green>=", round(grn, 3))
+        bundle["variants"][name] = {"model": m, "columns": cols, "red_below": float(red), "green_from": float(grn),
+                                    "red_below_eddy": red_eddy, "test": test}
+        print(name, len(cols), "inputs", {k: round(v, 3) for k, v in test.items()}, "red<", round(red, 3), "green>=", round(grn, 3), "eddy red<", round(red_eddy, 3))
     joblib.dump(bundle, OUT, compress=3)
     print("saved", os.path.abspath(OUT), os.path.getsize(OUT) // 1024, "KB")
 

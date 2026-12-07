@@ -119,11 +119,17 @@ def main():
                 tr, te = (e.year != y).values, (e.year == y).values
                 m = C(**KW).fit(e.loc[tr, X], z[tr]); P[np.ix_(te, m.classes_.astype(int))] = m.predict_proba(e.loc[te, X])
             s = score(P, z); b = score(baseline(call, e, w, h), z)
+            # eddy days: separate red line (≤10% of rideable eddy windows missed); no green on eddy days (2026-12-07)
+            f9 = pd.read_pickle("/tmp/ml/f9_lag2.pkl"); eddy = set(f9[(f9.KHAF_south > 0.5) | (f9["46042_nw"] < 0)].date)
+            ed = e.date.isin(eddy).values; rp = 1 - P[:, 0]; rr = z >= 1
+            okc = [c for c in np.unique(rp[ed]) if (rp[ed & rr] < c).mean() <= 0.10] if (ed & rr).sum() >= 10 else []   # too few rideable eddy windows → main line
+            red_eddy = float(max(okc)) if okc else float(s["red_below"])
             print(f"{call:10} {w:9}  | {s['red_share']:.0%} / {s['red_right']:.0%}, {s['green_share']:.0%}, {s['zone_pair']:.0%}"
                   f"   | {b['red_share']:.0%} / {b['red_right']:.0%}, {b['green_share']:.0%}, {b['zone_pair']:.0%}")
             m = C(**KW).fit(e[X], z)
             bundle["calls"][call]["windows"][w] = {"model": m, "classes": m.classes_.tolist(), "red_below": float(s["red_below"]),
-                                                   "green_from": float(s["green_from"]), "test": {k: float(v) for k, v in s.items()},
+                                                   "green_from": float(s["green_from"]), "red_below_eddy": red_eddy,
+                                                   "test": {k: float(v) for k, v in s.items()},
                                                    "lookup_table_test": {k: float(v) for k, v in b.items()}}
     if a.save:
         out = os.path.join(HERE, "..", "..", "backend", "waddell", "summer_windows.joblib")

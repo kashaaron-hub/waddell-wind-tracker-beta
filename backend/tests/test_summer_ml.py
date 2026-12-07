@@ -43,3 +43,11 @@ def test_run_calls_waits_for_call_time():
     assert r["calls"] == {}
     r = SM.run_calls(datetime(2026, 7, 1, 9, 20, tzinfo=SM.PT), st, {"features": {"doy": 182}})
     assert list(r["calls"]) == ["morning"] and st["summer_calls"]["calls"]["morning"]["as_of"] == "9:00"
+
+
+def test_eddy_days_never_green_and_lower_red_line():
+    assert SM._status(0.95, 0.16, 0.79, True, 0.012) == "orange"
+    assert SM._status(0.05, 0.16, 0.79, True, 0.012) == "orange"     # would be red on a normal day
+    assert SM._status(0.005, 0.16, 0.79, True, 0.012) == "red"
+    assert SM._status(0.95, 0.16, 0.79, False, 0.012) == "green"
+    assert SM.is_eddy({"KHAF_south": 1.0}) and SM.is_eddy({"46042_nw": -3.0}) and not SM.is_eddy({"KHAF_south": 0.0, "46042_nw": 5.0})
