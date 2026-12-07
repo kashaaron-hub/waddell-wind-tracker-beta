@@ -126,9 +126,12 @@ def main():
             red_eddy = float(max(okc)) if okc else float(s["red_below"])
             print(f"{call:10} {w:9}  | {s['red_share']:.0%} / {s['red_right']:.0%}, {s['green_share']:.0%}, {s['zone_pair']:.0%}"
                   f"   | {b['red_share']:.0%} / {b['red_right']:.0%}, {b['green_share']:.0%}, {b['zone_pair']:.0%}")
+            from sklearn.isotonic import IsotonicRegression
+            iso = IsotonicRegression(out_of_bounds="clip", y_min=0.005, y_max=0.995).fit(1 - P[:, 0], (z >= 1).astype(int))
             m = C(**KW).fit(e[X], z)
             bundle["calls"][call]["windows"][w] = {"model": m, "classes": m.classes_.tolist(), "red_below": float(s["red_below"]),
                                                    "green_from": float(s["green_from"]), "red_below_eddy": red_eddy,
+                                                   "calib": [iso.X_thresholds_.tolist(), iso.y_thresholds_.tolist()],
                                                    "test": {k: float(v) for k, v in s.items()},
                                                    "lookup_table_test": {k: float(v) for k, v in b.items()}}
     if a.save:

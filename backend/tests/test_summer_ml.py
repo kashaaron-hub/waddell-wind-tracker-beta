@@ -51,3 +51,12 @@ def test_eddy_days_never_green_and_lower_red_line():
     assert SM._status(0.005, 0.16, 0.79, True, 0.012) == "red"
     assert SM._status(0.95, 0.16, 0.79, False, 0.012) == "green"
     assert SM.is_eddy({"KHAF_south": 1.0}) and SM.is_eddy({"46042_nw": -3.0}) and not SM.is_eddy({"KHAF_south": 0.0, "46042_nw": 5.0})
+
+
+def test_displayed_chance_is_calibrated():
+    import numpy as np
+    assert SM.calibrated(0.16, None) == 0.16
+    assert abs(SM.calibrated(0.5, [[0.0, 1.0], [0.1, 0.9]]) - 0.5) < 1e-9
+    p = SM.predict({"doy": 182})
+    for v in p.values():
+        assert 0 <= v["chance"] <= 100 and "raw_chance" in v

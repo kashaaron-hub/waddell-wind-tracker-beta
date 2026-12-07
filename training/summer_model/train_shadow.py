@@ -46,8 +46,13 @@ def main():
                 "red_miss": float(((pr < red) & (g == 1)).sum() / g.sum()),
                 "green_right": float(g[pr >= grn].mean()),
                 "decided": float(((pr < red) | (pr >= grn)).mean())}
+        # honest displayed chance: raw model chances are too extreme (says 16% → 39% good, 84% → 70%); map them to
+        # how often such days really turned good (isotonic on the leave-one-year-out chances). Calls use the raw chance.
+        from sklearn.isotonic import IsotonicRegression
+        iso = IsotonicRegression(out_of_bounds="clip", y_min=0.005, y_max=0.995).fit(pr, g)
         bundle["variants"][name] = {"model": m, "columns": cols, "red_below": float(red), "green_from": float(grn),
-                                    "red_below_eddy": red_eddy, "test": test}
+                                    "red_below_eddy": red_eddy, "test": test,
+                                    "calib": [iso.X_thresholds_.tolist(), iso.y_thresholds_.tolist()]}
         print(name, len(cols), "inputs", {k: round(v, 3) for k, v in test.items()}, "red<", round(red, 3), "green>=", round(grn, 3), "eddy red<", round(red_eddy, 3))
     joblib.dump(bundle, OUT, compress=3)
     print("saved", os.path.abspath(OUT), os.path.getsize(OUT) // 1024, "KB")

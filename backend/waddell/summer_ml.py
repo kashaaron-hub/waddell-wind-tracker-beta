@@ -317,6 +317,13 @@ def _model():
     return _M
 
 
+def calibrated(p, calib):
+    """Displayed chance: raw model chance mapped to how often such days really turned good (honest percentages)."""
+    if not calib:
+        return p
+    return float(np.interp(p, calib[0], calib[1]))
+
+
 def is_eddy(feats):
     """Eddy morning: southerly at Half Moon Bay airport or at the Monterey Bay buoy at 9am."""
     k, b = feats.get("KHAF_south"), feats.get("46042_nw")
@@ -344,7 +351,8 @@ def predict(feats):
         eddy = is_eddy(feats)
         status = _status(p, v["red_below"], v["green_from"], eddy, v.get("red_below_eddy"))
         status_old = _status(p, v["red_below"], v["green_from"], False, None)
-        out[name] = {"chance": round(p * 100), "status": status, "status_old": status_old, "eddy": eddy,
+        out[name] = {"chance": round(calibrated(p, v.get("calib")) * 100), "raw_chance": round(p * 100, 1),
+                     "status": status, "status_old": status_old, "eddy": eddy,
                      "missing": [c for c in cols if not isinstance(feats.get(c), (int, float)) or np.isnan(feats.get(c, NAN))]}
     return out
 
@@ -371,7 +379,7 @@ def run(now_pt, raw=None, sounding=None, state=None):
 
 # ---------------------------------------------------------------- window outlook for every named call (shadow)
 WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
-CALLS_VERSION = 7              # bump to drop a day's cached calls after a fix
+CALLS_VERSION = 8              # bump to drop a day's cached calls after a fix
 CALL_TIMES = {"morning": (9, 0), "midday": (12, 30), "afternoon": (15, 0), "evening": (17, 0)}
 ZN = ("none", "light", "normal", "nuking")
 _W = None
@@ -414,7 +422,8 @@ def _predict_call(call, feats, now_feats, eddy=None):
         pz = p[1:] / max(p[1:].sum(), 1e-9)
         top = int(pz.argmax()) + 1
         nb = 2 if top in (1, 3) else (1 if pz[0] > pz[2] else 3)
-        out[w] = {"status": status, "status_old": status_old, "rideable_pct": round(ride * 100), "probs": {ZN[i]: round(float(p[i]) * 100) for i in range(4)},
+        out[w] = {"status": status, "status_old": status_old, "rideable_pct": round(calibrated(ride, m.get("calib")) * 100),
+                  "raw_rideable_pct": round(ride * 100, 1), "probs": {ZN[i]: round(float(p[i]) * 100) for i in range(4)},
                   "zone_pair": [ZN[i] for i in sorted({top, nb})]}
     missing = sum(1 for k in c["columns"] if row.get(k) is None or (isinstance(row.get(k), float) and np.isnan(row.get(k))))
     return {"windows": out, "eddy": eddy, "inputs_missing": missing, "inputs_total": len(c["columns"])}
