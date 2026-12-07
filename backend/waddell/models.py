@@ -138,6 +138,8 @@ WIN_DIR = (285, 335)          # WNW–NW sweet spot; past ~335° is gusty/side-o
 WIN_GO_KT, WIN_BUILD_KT = 17, 12
 WIN_GUST_SPREAD = 9           # gust − average, kt
 WIN_REBOUND_MB = 1.5          # pressure rise over 3 h after the front
+REBOUND_DIR = (270, 345)      # rising pressure only counts with buoy wind from W–NNW: 5 winters, 9am "Maybe" with
+                              # buoy N–E (offshore) 1 of 42 good, S–W 0 of 39, W–NNW 36 of 98 (2026-12-07)
 SW_DIR = (200, 240)           # SSW–SW: frontal wind, side-onshore at Waddell — rideable for experts only
 SW_GO_KT = 17
 EXPERTS_ONLY = ("Experts only: frontal SSW/SW wind. Expect rain squalls, big lulls and violent gusts, fast direction "
@@ -202,9 +204,12 @@ def wfm2_winter(raw, now_pt):
     elif nw and spd >= WIN_GO_KT:
         status, headline = "orange", "Strong but very gusty" if gust_ok is False else "Strong NW, eddy in the bay"
         reason = "Turns green if the gusts settle (spread under 9 kt)." if gust_ok is False else "Turns green if Monterey Bay swings back NW."
-    elif (nw and spd >= WIN_BUILD_KT) or (rebound is not None and rebound >= WIN_REBOUND_MB):
+    elif (nw and spd >= WIN_BUILD_KT) or (rebound is not None and rebound >= WIN_REBOUND_MB and in_sector(d, *REBOUND_DIR)):
         status, headline = "orange", "Maybe: clearing wind filling in"
         reason = f"Turns green if buoy {bid} reaches {WIN_GO_KT} kt from {WIN_DIR[0]}–{WIN_DIR[1]}°. Check back in an hour."
+    elif rebound is not None and rebound >= WIN_REBOUND_MB:
+        status, headline = "red", "Pressure rising, but wind from the wrong direction"
+        reason = f"Clearing wind comes from the W–NNW. Buoy {bid} reads {d}°; check back if it swings to {REBOUND_DIR[0]}–{REBOUND_DIR[1]}°."
     else:
         status, headline = "red", "Not enough wind"
     return {

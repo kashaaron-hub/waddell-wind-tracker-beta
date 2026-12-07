@@ -311,6 +311,8 @@ def test_winter_wfm2_states():
     assert wfm2(_winter_raw(15, 170, 20), {}, noon, winter=True)["status"] == "red"             # front not through
     assert wfm2(_winter_raw(6, 290, 8, dp=2.0), {}, noon, winter=True)["status"] == "orange"    # pressure rebound
     assert wfm2(_winter_raw(6, 290, 8), {}, noon, winter=True)["if_condition"] is None
+    ne = wfm2(_winter_raw(13, 40, 16, dp=2.0), {}, noon, winter=True)                         # rising pressure, NE wind
+    assert ne["status"] == "red" and "wrong direction" in ne["headline"]
 
 
 def test_pressure_change_3h():
