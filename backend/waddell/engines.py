@@ -1,0 +1,56 @@
+"""Engine switch: which engine drives the day call riders see. Riders never pick a model; we flip one setting.
+
+Engines (all run on every update and are logged, so they can be compared on real days):
+    rules      the live WFM-2 station rules (default)
+    ml_base    trained summer model, 9am call
+    ml_band    trained summer model + band closeness
+    ml_analog  trained summer model, past years weighted by how much they resemble this season so far
+
+To switch: set ACTIVE_ENGINE below (or the WADDELL_ENGINE environment variable in the workflow). Nothing changes on
+riders' phones except the call itself.
+
+Scope today: a trained engine drives the morning call (9:15 until the 12:30 midday call) in season; the rest of the
+day stays on the rules until the window engines are wired the same way. Winter mode always uses the rules (the trained
+engines are summer models).
+"""
+import os
+
+ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "rules")
+ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog"}
+HEADLINE = {"green": "Likely on today", "orange": "Could go either way", "red": "Unlikely today"}
+
+
+def summary(s):
+    """Every engine's day call, for the log and status.json (not shown to riders)."""
+    w2 = (s.get("models") or {}).get("WWF-WFM-2") or {}
+    out = {"rules": {"status": w2.get("status"), "chance": w2.get("chance_pct")}}
+    for eng, variant in ML_ENGINES.items():
+        r = ((s.get("summer_ml") or {}).get("models") or {}).get(variant)
+        if r:
+            out[eng] = {"status": r.get("status"), "chance": r.get("chance"), "eddy": r.get("eddy")}
+    return out
+
+
+def apply(s, now_pt, engine=None):
+    """If a trained engine is active and has today's call, it drives the WFM-2 day call in the morning window.
+    Returns the engine actually used."""
+    engine = engine or ACTIVE_ENGINE
+    s["engines"] = summary(s)
+    s["active_engine"] = "rules"
+    if engine not in ML_ENGINES:
+        return "rules"
+    w2 = (s.get("models") or {}).get("WWF-WFM-2")
+    r = ((s.get("summer_ml") or {}).get("models") or {}).get(ML_ENGINES[engine])
+    if not w2 or not r or w2.get("mode") == "winter":
+        return "rules"
+    mins = now_pt.hour * 60 + now_pt.minute
+    if not (9 * 60 + 15 <= mins < 12 * 60 + 30):
+        return "rules"
+    status = r["status"]
+    head = HEADLINE[status] + (": eddy morning" if r.get("eddy") and status == "orange" else "")
+    w2.update(status=status, chance_pct=r["chance"], headline=f"{head} · {r['chance']}% chance",
+              chance_basis="trained model (6 summers), chance checked against real outcomes", engine=engine)
+    if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
+        s["status"], s["headline"] = w2["status"], w2["headline"]
+    s["active_engine"] = engine
+    return engine

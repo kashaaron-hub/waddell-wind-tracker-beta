@@ -121,6 +121,9 @@ def simulated_season_alerts():
     return [m for _, m in filter(None, out)]
 
 
+SIM_KEYS = ["wt_mry", "h_fc_nw_mean", "grad", "fog_coast_09", "sac_t", "h_grad_off_sal", "marine_layer_ft"]   # season profile
+
+
 def winter_dir_check(s):
     """Background comparison (not used in calls): winter direction verdict by the current rule (46012 alone, 285–335°)
     and by the north-edge hybrid (46012 unless it reads 325–335°; then the circular mean of 46012 + Monterey Bay buoy
@@ -153,9 +156,11 @@ def history_record(s, now_pt):
             "fog": (s.get("fog_now") or {}).get("coast"), "grad": (s.get("gradient") or {}).get("delta_mb"),
             "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")],
             "summer_ml": ({"date": sm.get("date"), "hrrr_run": sm.get("hrrr_run"), "present": sm.get("features_present"),
+                           "sim": {k: (sm.get("features") or {}).get(k) for k in SIM_KEYS},
                            "models": {k: [v.get("chance"), v.get("status")] for k, v in (sm.get("models") or {}).items()}}
                           if (sm := s.get("summer_ml")) else None),
             "winter_dir": winter_dir_check(s),
+            "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair")] for w, v in r["windows"].items()}
                               for c, r in (sc.get("calls") or {}).items()} if (sc := s.get("summer_calls")) else None)}
 
@@ -183,10 +188,16 @@ def main():
     s = build_status(now, prior_good=prior)
     try:                     # trained summer model, background only (not shown): today's 9am call, once per day
         from waddell import summer_ml as SML
-        s["summer_ml"] = SML.run(now_pt, sounding={"marine_layer_ft": (s.get("inversion") or {}).get("marine_layer_ft")}, state=state)
+        s["summer_ml"] = SML.run(now_pt, sounding={"marine_layer_ft": (s.get("inversion") or {}).get("marine_layer_ft")}, state=state,
+                                 history_dir=os.path.join(OUT_DIR, "history"))
         s["summer_calls"] = SML.run_calls(now_pt, state, s.get("summer_ml"))
     except Exception as e:
         print(f"Summer model (shadow) failed: {type(e).__name__}: {e}")
+    try:                     # engine switch: which engine drives the day call (default: the live rules)
+        from waddell import engines as ENG
+        ENG.apply(s, now_pt)
+    except Exception as e:
+        print(f"Engine switch failed (rules stay in charge): {type(e).__name__}: {e}")
     with open(STATUS_FILE, "w") as f:
         json.dump(s, f, indent=2)
     append_history(s, now_pt)

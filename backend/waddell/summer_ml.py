@@ -357,7 +357,72 @@ def predict(feats):
     return out
 
 
-def run(now_pt, raw=None, sounding=None, state=None):
+# ---------------------------------------------------------------- similar-years engine (shadow)
+ANALOG_FILE = os.path.join(os.path.dirname(__file__), "summer_analog.joblib")
+_A = None
+
+
+def _analog_bundle():
+    global _A
+    if _A is None and os.path.exists(ANALOG_FILE):
+        import joblib
+        _A = joblib.load(ANALOG_FILE)
+    return _A
+
+
+def season_profile(history_dir, d, keys, min_days=10):
+    """This season's profile: mean of `keys` over the logged 9am inputs from April 1 to the end of last month.
+    None before May or with too few logged days (then all training years count equally)."""
+    import glob, json
+    if d.month < 5 or not history_dir:
+        return None
+    vals = {}
+    for f in sorted(glob.glob(os.path.join(history_dir, f"{d.year}-*.jsonl"))):
+        mo = int(os.path.basename(f)[5:7])
+        if not 4 <= mo < d.month:
+            continue
+        for line in open(f):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            sim = (r.get("summer_ml") or {}).get("sim")
+            day = (r.get("summer_ml") or {}).get("date")
+            if sim and day and day not in vals:
+                vals[day] = sim
+    if len(vals) < min_days:
+        return None
+    return [float(np.nanmean([np.nan if v.get(k) is None else v.get(k) for v in vals.values()])) for k in keys]
+
+
+def predict_analog(feats, d, history_dir):
+    """Similar-years engine: refit with training years weighted by how much they resemble this season so far."""
+    A = _analog_bundle()
+    if not A:
+        return None
+    import pandas as pd
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    T = A["table"]; cols = A["columns"]; years = sorted(int(y) for y in T.year.unique())
+    cur = season_profile(history_dir, d, A["sim"])
+    m = d.month if 5 <= d.month <= 9 else 0
+    if cur is None or not m:
+        w = {y: 1.0 for y in years}
+    else:
+        V = np.array([A["profiles"][y][m] for y in years] + [cur], float)
+        Z = np.nan_to_num((V - np.nanmean(V, 0)) / (np.nanstd(V, 0) + 1e-9))
+        dist = np.sqrt(((Z[:-1] - Z[-1]) ** 2).mean(1))
+        w = {y: float(np.exp(-dd ** 2 / (2 * A["sigma"] ** 2))) for y, dd in zip(years, dist)}
+    mdl = HistGradientBoostingClassifier(**A["params"]).fit(T[cols], T["good"].astype(int), sample_weight=T["year"].map(w).values)
+    X = pd.DataFrame([{c: (NAN if feats.get(c) is None else feats.get(c)) for c in cols}], dtype=float)
+    p = float(mdl.predict_proba(X)[0, 1])
+    eddy = is_eddy(feats)
+    return {"chance": round(calibrated(p, A.get("calib")) * 100), "raw_chance": round(p * 100, 1),
+            "status": _status(p, A["red_below"], A["green_from"], eddy, A.get("red_below_eddy")),
+            "status_old": _status(p, A["red_below"], A["green_from"], False, None), "eddy": eddy,
+            "year_weights": {str(y): round(v, 2) for y, v in w.items()}, "profile_used": cur is not None}
+
+
+def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
     """Shadow call for today as of 9am. Computed once per day (cached in state) by the first run after 9:15."""
     d = now_pt.date()
     if now_pt.hour < 9 or (now_pt.hour == 9 and now_pt.minute < 15):
@@ -368,6 +433,12 @@ def run(now_pt, raw=None, sounding=None, state=None):
     inp = fetch_inputs(d, now_pt.astimezone(timezone.utc), balloon=sounding or (raw or {}).get("sounding"))
     feats = features(inp, d)
     pred = predict(feats)
+    try:
+        a = predict_analog(feats, d, history_dir)
+        if a and pred is not None:
+            pred["analog"] = a
+    except Exception as e:
+        print(f"Similar-years engine failed: {type(e).__name__}: {e}")
     have = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
     res = {"date": str(d), "as_of": "09:00", "hrrr_run": inp.get("hrrr_run"), "features_present": have,
            "features_total": len(feats), "models": pred,
@@ -379,7 +450,7 @@ def run(now_pt, raw=None, sounding=None, state=None):
 
 # ---------------------------------------------------------------- window outlook for every named call (shadow)
 WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
-CALLS_VERSION = 8              # bump to drop a day's cached calls after a fix
+CALLS_VERSION = 9              # bump to drop a day's cached calls after a fix
 CALL_TIMES = {"morning": (9, 0), "midday": (12, 30), "afternoon": (15, 0), "evening": (17, 0)}
 ZN = ("none", "light", "normal", "nuking")
 _W = None
