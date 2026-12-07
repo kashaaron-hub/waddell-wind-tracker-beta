@@ -60,3 +60,9 @@ def test_displayed_chance_is_calibrated():
     p = SM.predict({"doy": 182})
     for v in p.values():
         assert 0 <= v["chance"] <= 100 and "raw_chance" in v
+
+
+def test_analog_engine_runs_without_season_log():
+    from datetime import date
+    r = SM.predict_analog({"doy": 190}, date(2027, 7, 10), None)
+    assert r["status"] in ("red", "orange", "green") and r["profile_used"] is False and len(r["year_weights"]) == 6
