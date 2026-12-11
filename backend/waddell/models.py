@@ -306,6 +306,11 @@ def wfm2(raw, base, now_pt, winter=False):
             status, headline = "orange", "Maybe: stay posted" + (" (waiting on the fog)" if foggy else "")
         else:
             status, headline = "red", "Probably not today" + (": coast fogged in" if foggy else "")
+    # Before the 9:15 call there is no trained forecast yet, and the station rules alone said "Probably not
+    # today" on 57% of the days the model later called green. Hold the hard red until then; the Monterey
+    # southerly eddy red stays (1 of 67 such days was good, 2021-26).
+    if hour < 9.25 and status == "red" and not b42_south and not after_sunset:
+        status, headline = "orange", "Not called yet: first call at 9:00"
     # zones, named calls and window outlook
     zn = Z.zone(est["mph"]) if est else None
     call, next_call = Z.current_call(now_pt)
