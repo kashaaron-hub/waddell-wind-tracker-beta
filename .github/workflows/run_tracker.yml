@@ -45,7 +45,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TEST_ALERT: ${{ inputs.test_alert }}
-          WADDELL_ENGINE: ${{ vars.WADDELL_ENGINE || 'rules' }}   # engine switch (repo variable; default the live rules)
+          WADDELL_ENGINE: ${{ vars.WADDELL_ENGINE || 'ml_base' }}   # engine switch (repo variable). ml_base = WFM-3 trained; rules = WFM-2 fallback
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
           ALERT_CHANNEL_URL: ${{ vars.ALERT_CHANNEL_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # optional: Claude-written forecaster's notes

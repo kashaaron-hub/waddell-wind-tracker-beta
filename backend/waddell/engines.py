@@ -15,7 +15,8 @@ engines are summer models).
 """
 import os
 
-ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "rules")
+ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: WFM-3 (trained) drives the morning call; "rules" = WFM-2 fallback
+VERSION = {"rules": "WWF-WFM-2", "ml_base": "WWF-WFM-3", "ml_band": "WWF-WFM-3b", "ml_analog": "WWF-WFM-3a"}
 ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog"}
 HEADLINE = {"green": "Likely on today", "orange": "Could go either way", "red": "Unlikely today"}
 
@@ -50,6 +51,7 @@ def apply(s, now_pt, engine=None):
     head = HEADLINE[status] + (": eddy morning" if r.get("eddy") and status == "orange" else "")
     w2.update(status=status, chance_pct=r["chance"], headline=f"{head} · {r['chance']}% chance",
               chance_basis="trained model (6 summers), chance checked against real outcomes", engine=engine)
+    w2.update(name=f"{VERSION[engine]} Beta", version=VERSION[engine], kind="Trained model (6 summers of Bluff data)")
     if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
         s["status"], s["headline"] = w2["status"], w2["headline"]
     s["active_engine"] = engine
