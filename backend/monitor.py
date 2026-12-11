@@ -95,7 +95,7 @@ def alerts_wfm2(s, state, now_pt):
         return "stage1_fired", ("🪙 *Waddell: load the car* (WWF-WFM-2)\n"
                                 f"Buoy set up NW, no southerly at Half Moon Bay. Bluff estimate now ≈ {mph(est.get('kt'))}.\n"
                                 f"{m.get('chance_pct')}% chance: {m.get('chance_basis', '')}. Watch for the go alert.")
-    if m["status"] == "green" and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
+    if m["status"] == "green" and M.NIGHT_END_HOUR <= h and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
         return "stage2_fired", ("👍 *Waddell: wind is good, get out there* (WWF-WFM-2)\n"
                                 f"Bluff estimated ≈ {mph(est.get('kt'))} (± ~3) for 30+ min.\n"
                                 f"Buoy {mph(s['buoy']['speed_kt'])} @ {s['buoy']['direction_deg']}°. Head out!")
@@ -206,7 +206,7 @@ def main():
         print(f"  {'✓' if c['passes'] else '✗'} {c['stage']:<7} {c['label']}: {c['detail']}")
 
     # track today's outcome for tomorrow's forecast: 2+ consecutive green runs of WWF-WFM-2 ≈ 30 min of go wind
-    green = s["models"]["WWF-WFM-2"]["status"] == "green"
+    green = s["models"]["WWF-WFM-2"]["status"] == "green" and now_pt.hour >= M.NIGHT_END_HOUR   # night wind doesn't count
     state["wfm2_green_runs"] = state.get("wfm2_green_runs", 0) + 1 if green else 0
     if state["wfm2_green_runs"] >= 4:                       # ~1 h+ estimated go wind
         state["today_good"] = True

@@ -422,3 +422,17 @@ def test_surf_warning_levels():
     d = surf_warning(est(11, 16), "green", True)
     assert d["level"] == "danger" and "11–16 ft" in d["text"] and "storm front" in d["text"] and "wind looks good" in d["text"]
     assert surf_warning(None, "green", True) is None
+
+
+def test_winter_no_green_before_sunrise():
+    """2026-12-11: a strong NW buoy at 12:30am went green and sent a go alert."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from waddell import models as M
+    raw = {"nws": {"KHAF": {"speed_kt": 10, "direction_deg": 320}, "KSFO": {}},
+           "buoy": [{"speed_kt": 21.4, "direction_deg": 320, "gust_kt": 25.0}], "buoy_46042": [{"speed_kt": 15, "direction_deg": 320}]}
+    pt = ZoneInfo("America/Los_Angeles")
+    night = M.wfm2(raw, {}, datetime(2026, 12, 11, 0, 30, tzinfo=pt), winter=True)
+    day = M.wfm2(raw, {}, datetime(2026, 12, 11, 11, 0, tzinfo=pt), winter=True)
+    assert night["status"] == "red" and "Before sunrise" in night["headline"]
+    assert day["status"] == "green"

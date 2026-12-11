@@ -66,7 +66,7 @@ def main():
     g = df.good.values.astype(int)
     u = np.unique(pr)
     red = max([c for c in u if (pr[g == 1] < c).mean() <= 0.05] or [0.0])
-    grn = next((c for c in np.sort(u) if c >= 0.3 and g[pr >= c].mean() >= 0.9), 0.995)
+    grn = next((c for c in np.sort(u) if c >= 0.3 and g[pr >= c].mean() >= 0.95), 0.995)   # stricter green, 2026-12-11
     ed = ((df.KHAF_south > 0.5) | (df["46042_nw"] < 0)).values
     red_eddy = max([c for c in np.unique(pr[ed]) if (pr[ed & (g == 1)] < c).mean() <= 0.10] or [0.0])
     iso = IsotonicRegression(out_of_bounds="clip", y_min=0.005, y_max=0.995).fit(pr, g)
