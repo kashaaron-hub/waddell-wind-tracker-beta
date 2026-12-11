@@ -437,3 +437,25 @@ def test_night_green_is_called_but_not_alerted():
     for hour in (0, 3, 6, 11):
         assert M.wfm2(raw, {}, datetime(2026, 12, 11, hour, 30, tzinfo=pt), winter=True)["status"] == "green"
     assert M.ALERT_QUIET_UNTIL == 6
+
+
+def test_winter_green_needs_a_second_station():
+    """Dec 1 2026: buoy 330 deg (in sector) but Half Moon Bay 340 and Monterey 350 -- false green."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from waddell import models as M
+    pt = ZoneInfo("America/Los_Angeles")
+    t = datetime(2026, 12, 1, 12, 0, tzinfo=pt)
+
+    def raw(buoy, haf, mry):
+        return {"nws": {"KHAF": {"speed_kt": 12, "direction_deg": haf}, "KSFO": {}},
+                "buoy": [{"speed_kt": 21, "direction_deg": buoy, "gust_kt": 26}],
+                "buoy_46042": [{"speed_kt": 14, "direction_deg": mry}]}
+
+    assert M.wfm2(raw(330, 340, 350), {}, t, winter=True)["status"] == "orange"   # only the buoy agrees
+    assert M.wfm2(raw(310, 305, 300), {}, t, winter=True)["status"] == "green"    # all three agree
+    assert M.wfm2(raw(310, 300, 350), {}, t, winter=True)["status"] == "green"    # two of three is enough
+    # never a red, and unchanged when only the buoy is reporting
+    only = {"nws": {"KHAF": {}, "KSFO": {}}, "buoy": [{"speed_kt": 21, "direction_deg": 310, "gust_kt": 26}],
+            "buoy_46042": []}
+    assert M.wfm2(only, {}, t, winter=True)["status"] == "green"

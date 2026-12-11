@@ -173,6 +173,12 @@ def wfm2_winter(raw, now_pt):
     south = (in_sector(d, 130, 220) and (spd or 0) >= 8) or (in_sector(hmb.get("direction_deg"), 130, 220) and (hmb.get("speed_kt") or 0) >= 8)
     eddy = in_sector(b42.get("direction_deg"), 130, 220) and (b42.get("speed_kt") or 0) >= 4 and not south
     rebound = sfo.get("pressure_change_3h")
+    # One buoy can read inside the NW sector while the wind is already too north at the beach:
+    # Dec 1 2026 was buoy 330 deg, Half Moon Bay 340, Monterey 350 -- a false green. Require a second
+    # station to agree before going green. This only ever downgrades green to yellow, never to red.
+    seen = [x for x in (d, hmb.get("direction_deg"), b42.get("direction_deg")) if x is not None]
+    nw_votes = sum(in_sector(x, *WIN_DIR) for x in seen)
+    consensus = len(seen) < 2 or nw_votes >= 2
     gust_ok = None if spread is None else spread <= WIN_GUST_SPREAD
     checks = [
         chk("w_front", "Front has cleared (no southerly)", None if d is None else not south,
@@ -183,6 +189,9 @@ def wfm2_winter(raw, now_pt):
         chk("w_gust", f"Gusts ≤ {WIN_GUST_SPREAD} kt over average", gust_ok, "—" if spread is None else f"gust {f1(gust)} kt, spread {spread} kt"),
         chk("w_rebound", f"Pressure rising ≥ {WIN_REBOUND_MB} mb / 3 h (SFO)", None if rebound is None else rebound >= WIN_REBOUND_MB,
             "—" if rebound is None else f"{rebound:+.1f} mb in 3 h"),
+        chk("w_cons", "A second station agrees it's NW", None if len(seen) < 2 else consensus,
+            " · ".join(f"{n} {x if x is not None else '—'}°" for n, x in
+                       (("buoy", d), ("Half Moon Bay", hmb.get("direction_deg")), ("Monterey", b42.get("direction_deg"))))),
         chk("w_eddy", "Monterey Bay not southerly", None if b42.get("direction_deg") is None else not eddy,
             f"46042 {f1(b42.get('speed_kt'))} kt @ {b42.get('direction_deg', '—')}°"),
     ]
@@ -203,8 +212,13 @@ def wfm2_winter(raw, now_pt):
     elif too_north and spd >= WIN_BUILD_KT:
         status, headline = "red", "Too north for Waddell: try Gazos"
         reason = f"Turns green if it backs to {WIN_DIR[1]}° or less while holding {WIN_GO_KT}+ kt."
-    elif nw and spd >= WIN_GO_KT and gust_ok is not False and not eddy:
+    elif nw and spd >= WIN_GO_KT and gust_ok is not False and not eddy and consensus:
         status, headline = "green", "Clearing wind is on: get out there"
+    elif nw and spd >= WIN_GO_KT and gust_ok is not False and not eddy:
+        status, headline = "orange", "Only the buoy says NW: the other stations read further north"
+        reason = ("Turns green when Half Moon Bay or Monterey also back into "
+                  f"{WIN_DIR[0]}-{WIN_DIR[1]}°. One buoy inside the sector has called false greens "
+                  "on days the beach was too north and gusty.")
     elif nw and spd >= WIN_GO_KT:
         status, headline = "orange", "Strong but very gusty" if gust_ok is False else "Strong NW, eddy in the bay"
         reason = "Turns green if the gusts settle (spread under 9 kt)." if gust_ok is False else "Turns green if Monterey Bay swings back NW."
