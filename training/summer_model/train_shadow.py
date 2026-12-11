@@ -20,7 +20,7 @@ BAND = ["band_ratio", "band_diff"]
 # inputs that are not reliably available live (2026-12-02): inversion came from a private station in history;
 # Watsonville wind, San Carlos direction and SF / Santa Cruz water temps drop out of the live feeds.
 # Dropping them passed the scoreboard (same or slightly better).
-GREEN_RIGHT = 0.95   # 2026-12-11: stricter morning green (weakest greens were right only 75%); unsure days stay yellow
+GREEN_RIGHT = 0.92   # 2026-12-11: balance: 81% of good days get a 9am green, about 1 wrong green a month (0.90: 84% / 1.3; 0.95: 72% / 0.6)
 NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"]
 
 
