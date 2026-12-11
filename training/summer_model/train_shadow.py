@@ -20,7 +20,8 @@ BAND = ["band_ratio", "band_diff"]
 # inputs that are not reliably available live (2026-12-02): inversion came from a private station in history;
 # Watsonville wind, San Carlos direction and SF / Santa Cruz water temps drop out of the live feeds.
 # Dropping them passed the scoreboard (same or slightly better).
-GREEN_RIGHT = 0.92   # 2026-12-11: balance: 81% of good days get a 9am green, about 1 wrong green a month (0.90: 84% / 1.3; 0.95: 72% / 0.6)
+MISS = 0.06          # 2026-12-11: both error rates set to 6%, the knee of the curve (below 4% yellow explodes).
+GREEN_RIGHT = 0.94   # May-Aug: 5.2% of good days called red, 5.0% of greens wrong, 78% of good days green at 9am.
 NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"]
 
 
@@ -35,7 +36,7 @@ def main():
     bundle = {"trained_on": f"{df.date.min()}..{df.date.max()} ({len(df)} days, Apr–Sep)", "variants": {}}
     for name, cols in (("base", base), ("band", base + BAND)):
         pr = loyo(df, cols)
-        red, grn = thresholds(pr, g, green=GREEN_RIGHT)
+        red, grn = thresholds(pr, g, miss=MISS, green=GREEN_RIGHT)
         # eddy days (southerly at Half Moon Bay airport or Monterey Bay buoy at 9am): the main red line misses ~30% of
         # their good days. Separate red line that misses ≤10% of good eddy days; no green on eddy days (2026-12-07).
         ed = ((df.KHAF_south > 0.5) | (df["46042_nw"] < 0)).values

@@ -156,7 +156,8 @@ def _buoy(raw):
     return None, {}
 
 
-NIGHT_END_HOUR = 7          # no live winter call (or go alert) before this hour
+ALERT_QUIET_UNTIL = 6       # alerts only: no notification before this hour. The CALL itself has no clock --
+# early wind is the strongest signal there is (rideable at the Bluff 7-9am -> good day on all 73 such days, 2021-26).
 
 
 def wfm2_winter(raw, now_pt):
@@ -188,8 +189,6 @@ def wfm2_winter(raw, now_pt):
     reason = None
     if now_pt >= sunset:
         status, headline = "red", "After sunset: see WWF-NDF-1 for tomorrow"
-    elif now_pt.hour < NIGHT_END_HOUR:        # 2026-12-11: a 12:30am green sent a "get out there" alert
-        status, headline = "red", f"Before sunrise: first call at {NIGHT_END_HOUR}:00"
     elif spd is None:
         status, headline = "orange", "No buoy reading: can't call it"
     elif in_sector(d, *SW_DIR) and spd >= SW_GO_KT:

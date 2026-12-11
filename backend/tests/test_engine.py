@@ -424,15 +424,16 @@ def test_surf_warning_levels():
     assert surf_warning(None, "green", True) is None
 
 
-def test_winter_no_green_before_sunrise():
-    """2026-12-11: a strong NW buoy at 12:30am went green and sent a go alert."""
+def test_night_green_is_called_but_not_alerted():
+    """2026-12-11: the call has no clock (early wind is a real signal); only alerts wait for 6am,
+    and only 10:00-19:00 green counts toward "today was a good day"."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
     from waddell import models as M
     raw = {"nws": {"KHAF": {"speed_kt": 10, "direction_deg": 320}, "KSFO": {}},
-           "buoy": [{"speed_kt": 21.4, "direction_deg": 320, "gust_kt": 25.0}], "buoy_46042": [{"speed_kt": 15, "direction_deg": 320}]}
+           "buoy": [{"speed_kt": 21.4, "direction_deg": 320, "gust_kt": 25.0}],
+           "buoy_46042": [{"speed_kt": 15, "direction_deg": 320}]}
     pt = ZoneInfo("America/Los_Angeles")
-    night = M.wfm2(raw, {}, datetime(2026, 12, 11, 0, 30, tzinfo=pt), winter=True)
-    day = M.wfm2(raw, {}, datetime(2026, 12, 11, 11, 0, tzinfo=pt), winter=True)
-    assert night["status"] == "red" and "Before sunrise" in night["headline"]
-    assert day["status"] == "green"
+    for hour in (0, 3, 6, 11):
+        assert M.wfm2(raw, {}, datetime(2026, 12, 11, hour, 30, tzinfo=pt), winter=True)["status"] == "green"
+    assert M.ALERT_QUIET_UNTIL == 6
