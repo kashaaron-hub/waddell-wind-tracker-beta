@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Waddell">
+<meta name="theme-color" content="#0b3442">
+<title>Waddell Wind Beta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a glance on the beach — big, blunt, readable in sun.
+   IDEA: the lifeguard-tower flag board: one coloured flag says go / maybe / no.
+   PICTURE: full-width status flag band + a large wind compass with the good sector.
+   COLOUR and TYPE: deep Pacific teal ground, sand cards, status colour as the only loud hue; Barlow Condensed + Barlow.
+   LAYOUT: single column on phone; flag full width, then 2-column cards above 760px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9f1f2,#08222b);--ink:light-dark(#0b2530,#e8f2f3);--sub:light-dark(#4a6470,#9db6bd);
+  --card:light-dark(#fffdf8,#0f3240);--line:light-dark(#d5e2e4,#1c4a5a);
+  --go:#1fa463;--mid:#f08a12;--no:#e0413a;--sea:#0b3442}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;
+  padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,.num{font-family:"Barlow Condensed",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,14px)}
+header{background:var(--sea);color:#e8f2f3;padding:calc(env(safe-area-inset-top) + 14px) 0 14px}
+header .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
+header h1{margin:0;font-size:26px;line-height:1;font-weight:800}
+header small{color:#9db6bd}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #2c6273;
+  background:#134656;color:#e8f2f3;cursor:pointer}
+button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
+.flag{--c:var(--no);background:var(--c);color:#fff;padding:22px 0 20px;position:relative;overflow:hidden}
+.flag.green{--c:var(--go)}.flag.orange{--c:var(--mid)}
+.flag .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
+.flag h2{margin:0;font-size:clamp(40px,11vw,72px);line-height:1;font-weight:800;text-wrap:balance}
+.flag ul{margin:10px 0 0;padding:0;list-style:none;font-size:16px}
+.flag li{padding:2px 0}
+.surfwarn{background:#fff;color:#1d2a30;border-left:8px solid #f2a900;border-radius:6px;padding:10px 14px;margin:0 0 14px;font-weight:700;font-size:17px;line-height:1.35}
+.surfwarn.danger{border-left-color:#d0021b;color:#8a0012}
+.surfwarn::before{content:"⚠ ";font-size:20px}
+.flag .meta{margin-top:10px;font-size:14px;opacity:.9}
+.pill{display:inline-block;background:rgba(0,0,0,.25);border-radius:99px;padding:2px 10px;margin-left:6px;font-weight:600}
+.compass{width:clamp(120px,32vw,190px);aspect-ratio:1}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);padding:18px 0 28px}
+@media(min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{margin:0 0 8px;font-size:15px;font-weight:600;color:var(--sub);display:flex;justify-content:space-between;gap:8px}
+.ok{font-weight:700}.ok.y{color:var(--go)}.ok.n{color:var(--sub)}.ok.bad{color:var(--no)}
+.num{font-size:clamp(44px,12vw,58px);font-weight:800;line-height:1;white-space:nowrap}
+.num span{font-size:22px;font-weight:600;color:var(--sub);margin-left:4px}
+.bar{height:10px;border-radius:99px;background:var(--line);margin:12px 0 8px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--mid)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.note{font-size:14px;color:var(--sub)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row:first-of-type{border-top:0}
+.wide{grid-column:1/-1}
+.chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:150px;position:relative;margin:10px 0 4px}
+.chart .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.chart .b{width:100%;border-radius:5px 5px 2px 2px;background:var(--line)}
+.chart .b.r{background:var(--go)}
+.chart .v{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--sub)}
+.chart .thr{position:absolute;left:0;right:0;border-top:2px dashed var(--mid);pointer-events:none}
+.hrs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;font-size:12px;color:var(--sub);text-align:center}
+.chk{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px}
+@media(min-width:760px){.chk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chk h4{margin:10px 0 4px;font-size:14px;color:var(--sub);font-weight:600}
+.ci{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.ci b{font-weight:600}.ci .d{display:block;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.ci i{font-style:normal;font-weight:800;text-align:center}
+.ci.y i{color:var(--go)}.ci.n i{color:var(--no)}.ci.u i{color:var(--sub)}
+.models{background:var(--sea);padding:0 0 12px}
+.models .wrap{display:flex;gap:8px;flex-wrap:wrap}
+.models button{min-height:40px;padding:0 14px;border-radius:99px;font-size:14px;background:#134656;border-color:#2c6273}
+.models button[aria-pressed=true]{background:#e8f2f3;color:#0b3442;border-color:#e8f2f3}
+.models small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.modebar{margin-top:8px;align-items:center;font-size:12px;color:#cfe3e7}
+.models .modebar button{min-height:30px;padding:0 10px;font-size:12px}
+li.untested{color:#8a5a00;font-size:13px}
+li.ifcond{font-weight:600}
+.outlook{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.outlook .w{border-radius:10px;padding:4px 9px;font-size:13px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.08)}
+.outlook .w b{font-weight:700}.outlook .w.none{opacity:.6}.outlook .w.light{background:#e6f4d9}.outlook .w.normal{background:#c9ebb0}.outlook .w.nuking{background:#ffd9b3}
+li.callnote{font-style:italic}
+.st2{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 4px}.stat .lbl{font-size:12px;letter-spacing:.08em;opacity:.65;font-weight:700}.stat .big2{font-size:36px;font-weight:800;line-height:1.05}.stat .big2 small{font-size:16px;margin-left:2px;font-weight:700}.stat .sub{font-size:14px;opacity:.8}
+.nowcard .nowrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.nowcard .big{font-size:26px;line-height:1.15}.nowcard.green{border-left:6px solid var(--go)}.nowcard.mid{border-left:6px solid var(--mid)}.nowcard.red{border-left:6px solid #c0392b}
+.nowcard #nowRange{font-size:15px;color:#444}.nowcard .kite{font-size:20px;font-weight:700;margin-top:4px}
+.phase{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.02em;background:rgba(0,0,0,.22);border-radius:99px;padding:3px 10px;margin-bottom:8px}
+.tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
+.notify{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sea);color:#e8f2f3;font-weight:600;text-decoration:none;margin-top:6px}
+.notes h4{margin:12px 0 4px;font-size:14px;color:var(--sub)}
+.notes p{margin:6px 0}.notes ul{margin:4px 0;padding-left:18px}.notes li{margin:4px 0}
+.notes details{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.notes summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.notes .rev{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px}
+.warn{background:#fff3cd;color:#5a4300;border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:14px}
+.warn:empty{display:none}
+@media(prefers-reduced-motion:no-preference){.flag{transition:background-color .6s}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div><h1>Waddell Wind <small style="font-size:14px;color:#ffb44d">BETA</small></h1><small id="sub">Waddell Creek · Davenport</small></div>
+<button id="refresh" type="button">Refresh</button></div></header>
+
+<nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div>
+  <div class="wrap modebar" id="modebar" aria-label="Season mode (testing)"></div></nav>
+<section class="flag" id="flag"><div class="wrap">
+  <div><div class="surfwarn" id="surfWarn" role="alert" hidden></div><span class="phase" id="phase"></span><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="outlook" id="outlook"></div><div class="meta" id="meta"></div></div>
+  <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
+</div></section>
+
+<main class="wrap">
+  <div class="warn" id="warn"></div>
+  <div class="grid">
+    <article class="card wide nowcard" id="nowCard" hidden><h3>Now at the Bluff <span id="nowZone" class="ok"></span></h3>
+      <div class="nowrow"><div class="num big" id="nowVal"></div><div><div id="nowRange"></div><div id="nowKite" class="kite"></div></div></div>
+      <div class="note" id="nowNote"></div></article>
+    <article class="card wide notes" id="notesCard" hidden><h3>Forecaster's notes <span id="notesBy" class="ok n"></span></h3>
+      <p><b id="notesHead"></b></p><p id="notesSum"></p><p class="note" id="notesCond"></p>
+      <details id="notesHowBox"><summary>How this forecast works</summary><ul id="notesHow"></ul></details>
+      <h4>What to watch</h4><ul id="notesWatch"></ul>
+      <div class="rev" id="notesRevBox" hidden><h4 style="margin-top:0">Review: last forecast vs what happened</h4><p id="notesRev"></p></div>
+    </article>
+    <article class="card wide tm" id="tmCard" hidden><h3><span id="tmTitle">Tomorrow</span> <span id="tmOk" class="ok"></span></h3>
+      <div class="num" id="tmVal"></div><div class="note" id="tmNote"></div>
+      <p><a id="tmNotify" class="notify" href="#" target="_blank" rel="noopener">🔔 Notify me in the morning if it's a go</a></p>
+      <div class="note" id="tmNotifyNote"></div></article>
+    <article class="card" id="surfCard" hidden><h3>Surf &amp; tide <span id="tideOk" class="ok"></span></h3>
+      <div class="st2">
+        <div class="stat"><div class="lbl">SURF</div><div class="big2" id="surfVal">—</div><div class="sub" id="surfSize"></div></div>
+        <div class="stat"><div class="lbl">TIDE</div><div class="big2" id="tideVal">—</div><div class="sub" id="tideLvl"></div></div>
+      </div>
+      <div class="note" id="tideNote"></div><div class="note" id="surfNote"></div>
+      <div id="swellRows" class="note"></div><div class="note" id="surfCall"></div></article>
+    <article class="card" id="fogCard" hidden><h3>Marine layer · satellite <span id="fogOk" class="ok"></span></h3>
+      <div id="fogRows"></div><div class="note" id="fogNote"></div></article>
+    <article class="card" id="estCard"><h3>Estimated Bluff wind <span id="estOk" class="ok"></span></h3>
+      <div class="num" id="estVal"></div><div class="bar"><i id="estBar"></i><b id="estMark"></b></div>
+      <div class="note" id="estNote"></div></article>
+    <article class="card wide" id="fcCard"><h3><span id="fTitle">Today's model forecast</span> <span id="fOk" class="ok"></span></h3>
+      <div class="num" id="fVal"></div>
+      <div class="chart" id="fChart"></div><div class="hrs" id="fHrs"></div>
+      <div class="note" id="fNote"></div></article>
+    <article class="card wide"><h3>Checklist <span id="cMode" class="ok n"></span></h3>
+      <div class="chk" id="chk"></div></article>
+    <article class="card"><h3>SFO − SAC gradient <span id="gOk" class="ok"></span></h3>
+      <div class="num" id="gVal"></div><div class="bar"><i id="gBar"></i><b id="gMark"></b></div>
+      <div class="note" id="gNote"></div></article>
+    <article class="card"><h3>Buoy 46012 · Pigeon Pt <span id="bOk" class="ok"></span></h3>
+      <div class="num" id="bVal"></div><div class="note" id="bNote"></div><div class="note" id="bTgt"></div></article>
+    <article class="card"><h3>Inversion / marine layer <span id="iOk" class="ok"></span></h3>
+      <div class="num" id="iVal"></div><div class="note" id="iNote"></div></article>
+    <article class="card"><h3>Santa Cruz eddy <span id="eOk" class="ok"></span></h3>
+      <div id="eRows"></div></article>
+  </div>
+</main>
+
+<script>
+{
+const SAMPLE = {"generated_at": "2026-06-20T16:15:00Z", "status": "orange", "headline": "Load the car: wind likely later", "season": "summer", "phase": "standby", "standby_met": true, "go_met": false, "checks": [{"id": "preload", "stage": "standby", "label": "Pressure preload", "ok": true, "passes": true, "detail": "SFO−SAC 2.0 (≥1.5) or ACV−MRY 2.0 (≥2.5) mb"}, {"id": "heating", "stage": "standby", "label": "Inland heating", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥68°F)"}, {"id": "buoy_aligned", "stage": "standby", "label": "Buoy clocked NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (≥10 kt, 280–335°)"}, {"id": "storm", "stage": "standby", "label": "No storm gusts", "ok": true, "passes": true, "detail": "gust spread 3.8 kt (≤9)"}, {"id": "inversion", "stage": "standby", "label": "Inversion present", "ok": true, "passes": true, "detail": "BNDC1 72.0° − 458PG 58.0° = 14.0°F"}, {"id": "fog", "stage": "standby", "label": "No fog lock", "ok": true, "passes": true, "detail": "temp−dew spread 6.0°F, inversion 14.0°F"}, {"id": "eddy", "stage": "standby", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}, {"id": "gradient", "stage": "go", "label": "SFO−SAC gradient", "ok": false, "passes": false, "detail": "2.0 mb (≥2.8)"}, {"id": "wind", "stage": "go", "label": "Beach wind", "ok": true, "passes": true, "detail": "15.6 kt (≥14.5)"}, {"id": "direction", "stage": "go", "label": "Wind direction", "ok": true, "passes": true, "detail": "300° (280–330°)"}, {"id": "inland_heat", "stage": "go", "label": "Inland heat engine", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)"}, {"id": "eddy", "stage": "go", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}], "reasons": ["✗ SFO−SAC gradient: 2.0 mb (≥2.8)", "✓ Beach wind: 15.6 kt (≥14.5)", "✓ Wind direction: 300° (280–330°)", "✓ Inland heat engine: SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)", "✓ No eddy: SCXC1: 9.0 kt @ 300°"], "gradient": {"sfo_mb": 1015.0, "sac_mb": 1013.0, "delta_mb": 2.0, "threshold_mb": 2.8, "met": false, "acv_mry_mb": 2.0, "observed_at": "2026-06-20T20:56:00Z"}, "buoy": {"speed_kt": 15.6, "gust_kt": 19.4, "direction_deg": 300, "trend_kt": 4.9, "threshold_kt": 14.5, "dir_range": [280, 330], "met": true, "observed_at": "2026-06-20T20:50:00Z"}, "inversion": {"coast_station": "458PG", "coast_temp_f": 58.0, "coast_dewpoint_f": 52.0, "mountain_station": "BNDC1", "mountain_temp_f": 72.0, "delta_f": 14.0, "present": true, "fog_spread_f": 6.0, "marine_layer_ft": null, "balloon_inversion_f": null, "balloon_valid": null}, "eddy": {"detected": false, "source": "SCXC1", "stations": [{"id": "SCXC1", "direction_deg": 300, "speed_kt": 9.0, "southerly": false}, {"id": "KWVI", "direction_deg": 300, "speed_kt": 4.0, "southerly": false}, {"id": "F2595", "direction_deg": null, "speed_kt": null, "southerly": false}]}, "models": {"WWF-WFM-1": {"id": "WWF-WFM-1", "name": "WWF-WFM-1 Beta", "kind": "Original 3-stage rules", "status": "orange", "headline": "Standby: likely on later", "summary": "Pressure gradient, inversion, inland heat and eddy rules from the original tracker.", "checks": [{"id": "preload", "stage": "standby", "label": "Pressure preload", "ok": true, "passes": true, "detail": "SFO−SAC 2.0 (≥1.5) or ACV−MRY 2.0 (≥2.5) mb"}, {"id": "heating", "stage": "standby", "label": "Inland heating", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥68°F)"}, {"id": "buoy_aligned", "stage": "standby", "label": "Buoy clocked NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (≥10 kt, 280–335°)"}, {"id": "storm", "stage": "standby", "label": "No storm gusts", "ok": true, "passes": true, "detail": "gust spread 3.8 kt (≤9)"}, {"id": "inversion", "stage": "standby", "label": "Inversion present", "ok": true, "passes": true, "detail": "BNDC1 72.0° − 458PG 58.0° = 14.0°F"}, {"id": "fog", "stage": "standby", "label": "No fog lock", "ok": true, "passes": true, "detail": "temp−dew spread 6.0°F, inversion 14.0°F"}, {"id": "eddy", "stage": "standby", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}, {"id": "gradient", "stage": "go", "label": "SFO−SAC gradient", "ok": false, "passes": false, "detail": "2.0 mb (≥2.8)"}, {"id": "wind", "stage": "go", "label": "Beach wind", "ok": true, "passes": true, "detail": "15.6 kt (≥14.5)"}, {"id": "direction", "stage": "go", "label": "Wind direction", "ok": true, "passes": true, "detail": "300° (280–330°)"}, {"id": "inland_heat", "stage": "go", "label": "Inland heat engine", "ok": true, "passes": true, "detail": "SAC 86.0°F (≥78), SAC−coast 28.0°F (≥18)"}, {"id": "eddy", "stage": "go", "label": "No eddy", "ok": true, "passes": true, "detail": "SCXC1: 9.0 kt @ 300°"}], "go_met": false, "standby_met": true, "valid_until": "2026-06-20T20:31:36.942653-07:00", "backtest_2026_may_aug": "9am call right 60% · go alerts 18/18 right · caught 31% of good days", "chance_pct": 75, "chance_basis": "12 of 16 similar 2026 mornings turned into a session"}, "WWF-WFM-2": {"chance_pct": 93, "chance_basis": "13 of 14 similar 2026 mornings turned into a session", "id": "WWF-WFM-2", "name": "WWF-WFM-2 Beta", "kind": "Station model (buoys + Half Moon Bay)", "status": "orange", "headline": "Load the car: wind likely later", "summary": "Morning: buoy 46012 ≥ 8 kt NW with no southerly at Half Moon Bay → likely on. Day: estimated Bluff wind from buoys + Half Moon Bay ≥ 14.5 kt → go.", "checks": [{"id": "hmb_south", "stage": "model", "label": "Half Moon Bay not southerly", "ok": true, "passes": true, "detail": "KHAF 7.0 kt @ 305° (southerly = eddy: 0 of 41 such days were good)"}, {"id": "b42_south", "stage": "model", "label": "Monterey Bay buoy not southerly", "ok": true, "passes": true, "detail": "46042 15.6 kt @ 300°"}, {"id": "buoy_nw", "stage": "model", "label": "Buoy 46012 ≥ 8 kt NW", "ok": true, "passes": true, "detail": "15.6 kt @ 300° (9am rule: right 83% of 2026 days)"}, {"id": "estimate", "stage": "model", "label": "Estimated Bluff ≥ 14.5 kt", "ok": false, "passes": false, "detail": "≈ 14.2 kt (16.4 mph) ± ~3 kt"}], "go_met": false, "bluff_estimate": {"mph": 16.4, "kt": 14.2, "sources": 2, "typical_error_mph": 3.5, "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"}, "eddy": false, "go_window_end": "2026-06-20T20:31:36.942653-07:00", "backtest_2026_may_aug": "9am rule right 83% · caught 83% of good days (tuned on 2026; confirm next season)"}, "WWF-NDF-1": {"id": "WWF-NDF-1", "name": "WWF-NDF-1 Beta", "kind": "Next-day forecast (evening)", "status": "green", "headline": "Tomorrow: 80% chance", "forecast_date": "2026-06-20", "chance_pct": 80, "expected_peak_kt": 19, "expected_start": "12:00", "fog_clear_estimate": "11:00–12:00", "summary": "80% chance of ≥ 14.5 kt at the Bluff tomorrow, peaking near 19 kt, wind likely from about 12:00. Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate.", "checks": [{"id": "persistence", "stage": "model", "label": "Today's session", "ok": true, "passes": true, "detail": "good today → 75% next day; bad today → 23% (2026)"}, {"id": "season", "stage": "model", "label": "Season base rate", "ok": false, "passes": false, "detail": "43% of June days were good in 2026"}, {"id": "forecast", "stage": "model", "label": "Forecast wind", "ok": true, "passes": true, "detail": "forecast NW peak 15 kt"}], "check_back": "9:00 AM", "calibration": "Heuristic: persistence + season are calibrated on 2026; forecast weighting not yet backtested."}}, "default_model": "WWF-WFM-2", "sunset": "2026-06-20T20:31:36.942653-07:00", "day_phase": "morning", "surf": {"height_ft": 5.9, "period_s": 11.0, "direction_deg": 300, "observed_at": "2026-06-20T20:50:00Z", "source": "Buoy 46012"}, "hmb": {"speed_kt": 7.0, "direction_deg": 305, "observed_at": "2026-06-20T16:00:00Z"}, "tides": [{"time": "2026-06-20 11:40", "height_ft": -0.4, "type": "low"}, {"time": "2026-06-20 18:05", "height_ft": 5.1, "type": "high"}], "alert_channel_url": "", "show_tomorrow": true, "bluff_estimate": {"mph": 16.4, "kt": 14.2, "sources": 2, "typical_error_mph": 3.5, "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"}, "rules_status": "orange", "rules_headline": "Standby: likely on later", "forecast": {"date": "2026-06-20", "model": "NWS hourly forecast", "hours": [{"hour": 10, "wind_kt": 7.0, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 12, "wind_kt": 11.3, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}, {"hour": 14, "wind_kt": 14.8, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": true}, {"hour": 16, "wind_kt": 14.8, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": true}, {"hour": 18, "wind_kt": 10.4, "gust_kt": null, "direction_deg": 315, "gradient_mb": null, "rideable": false}], "window": {"start_hour": 14, "end_hour": 17}, "peak_wind_kt": 14.8, "peak_gradient_mb": null}, "missing_sources": [], "notes": {"phase": "morning", "headline": "Load the car: wind likely later", "summary": "93% chance of a session today (13 of 14 similar 2026 mornings turned into a session). Good chance the wind fills in today: the morning signals line up. The fog and eddy still have to clear, so stay posted for the go update during the day.", "conditions": "Bluff ≈ 14 kt (est.) · buoy 16 kt @ 300° · surf 5.9 ft @ 11 s · next low tide -0.4 ft at 11:40", "how": ["Half Moon Bay not southerly: KHAF 7.0 kt @ 305° (southerly = eddy: 0 of 41 such days were good). A southerly at Half Moon Bay means the coastal eddy, the counter-clockwise swirl out of Monterey Bay, has pushed north past Waddell and is fighting the NW flow. In 2026, 0 of 41 days with a 9am southerly at Half Moon Bay turned into a session.", "Monterey Bay buoy not southerly: 46042 15.6 kt @ 300°. The Monterey Bay buoy (46042) shows the eddy from the south side. Southerly there is the same warning sign: 0 of 13 such days were good in 2026.", "Buoy 46012 ≥ 8 kt NW: 15.6 kt @ 300° (9am rule: right 83% of 2026 days). Buoy 46012 sits offshore of Pigeon Point. If it already reads 8+ kt from the NW by 9am, the big-scale NW flow is in place before the afternoon sea breeze adds to it. In 2026 that test alone called 79% of days right.", "Estimated Bluff ≥ 14.5 kt: ≈ 14.2 kt (16.4 mph) ± ~3 kt. There's no free sensor on the beach, so the app estimates Bluff wind from the buoys, Half Moon Bay and time of day. It was fitted to iKitesurf's Waddell Bluff readings and is usually within about 3 kt.", "SFO−SAC gradient 2.0 mb. SFO minus Sacramento pressure measures the push from the cool ocean toward the hot Central Valley, the engine of the sea breeze. On 2026 good days it was ~1.9 mb at 9am and ~3 mb by 3pm, so a low morning number isn't a deal-breaker on its own.", "Balloon inversion 14.0°F. The Oakland weather balloon shows how warm the air is above the marine layer. A strong, shallow inversion caps the fog and can keep the coast socked in; 2026 good days had a weak one (+2°F) and bad days a strong one (+10°F)."], "watch": ["Half Moon Bay picking up from the NW: in 2026 it led the Bluff by about an hour (median).", "Buoy 46012 trend: rising NW wind through the late morning is the build you want."], "review": "Last night's forecast gave 70% for 2026-06-19; the day turned out not good (wrong). This morning's call was 'Load the car' (wrong). The wind didn't pick up as expected because the eddy never really cleared: Half Moon Bay or the Monterey Bay buoy stayed southerly for most of the day (12 of 20 checks), so the NW flow couldn't reach Waddell; the wind built but topped out at about 14 kt around 19:00, short of 14.5 kt; the offshore NW flow faded: buoy 46012 dropped below 8 kt NW for most of the afternoon; the SFO−SAC gradient stayed weak (1.6 mb at 3pm vs ~3 mb on typical good days), so the sea-breeze engine never kicked in.", "author": "template"}, "review": {"text": "Last night's forecast gave 70% for 2026-06-19; the day turned out not good (wrong). This morning's call was 'Load the car' (wrong). The wind didn't pick up as expected because the eddy never really cleared: Half Moon Bay or the Monterey Bay buoy stayed southerly for most of the day (12 of 20 checks), so the NW flow couldn't reach Waddell; the wind built but topped out at about 14 kt around 19:00, short of 14.5 kt; the offshore NW flow faded: buoy 46012 dropped below 8 kt NW for most of the afternoon; the SFO−SAC gradient stayed weak (1.6 mb at 3pm vs ~3 mb on typical good days), so the sea-breeze engine never kicked in.", "why": "The wind didn't pick up as expected because the eddy never really cleared: Half Moon Bay or the Monterey Bay buoy stayed southerly for most of the day (12 of 20 checks), so the NW flow couldn't reach Waddell; the wind built but topped out at about 14 kt around 19:00, short of 14.5 kt; the offshore NW flow faded: buoy 46012 dropped below 8 kt NW for most of the afternoon; the SFO−SAC gradient stayed weak (1.6 mb at 3pm vs ~3 mb on typical good days), so the sea-breeze engine never kicked in.", "ndf_chance": 70, "morning_status": "orange", "today_good": false}};
+const STATUS_URL = "status.json";          // same folder on GitHub Pages
+const $ = id => document.getElementById(id);
+const f = (v, d = 1) => v == null ? "—" : Number(v).toFixed(d);
+const PTS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const pt = d => d == null ? "—" : PTS[Math.round(d / 22.5) % 16];
+// Display in mph (backend stays in knots). Converts numbers on the page and any "N kt" in backend text.
+const KT2MPH = 1.15078;
+const mph = kt => kt == null ? null : kt * KT2MPH;
+const m0 = v => Math.round(Number(v) * KT2MPH);
+function toMph(t) {
+  if (!t || !/\d\+?\s*(kts?|knots)\b/.test(t)) return t;
+  return t
+    .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((\d+(?:\.\d+)?)\s*mph\)/g, (_, a, b) => `${Math.round(b)} mph`)
+    .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((≥|≤|>=|<=)\s*(\d+(?:\.\d+)?)\)/g, (_, a, op, b) => `${m0(a)} mph (${op}${m0(b)})`)
+    .replace(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kts?\b/g, (_, a, b) => `${m0(a)}–${m0(b)} mph`)
+    .replace(/(\d+(?:\.\d+)?)(\+?)\s*(?:kts?|knots)\b/g, (_, a, plus) => `${m0(a)}${plus} mph`);
+}
+function mphify(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const t = toMph(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+  root.querySelectorAll("[title]").forEach(el => { el.title = toMph(el.title); });
+}
+const setNum = (el, val, unit) => { el.textContent = val; const s = document.createElement("span"); s.textContent = unit; el.append(s); };
+const ok = (el, good, text, bad) => { el.textContent = text; el.className = "ok " + (good ? "y" : bad ? "bad" : "n"); };
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago";
+}
+
+function compass(dir, range) {
+  const c = 100, r = 88, rad = a => (a - 90) * Math.PI / 180;
+  const P = (a, rr) => [c + rr * Math.cos(rad(a)), c + rr * Math.sin(rad(a))];
+  const [x1, y1] = P(range[0], r), [x2, y2] = P(range[1], r);
+  const labels = ["N","E","S","W"].map((t, i) => { const [x, y] = P(i * 90, r - 16);
+    return `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" opacity=".85">${t}</text>`; }).join("");
+  const arrow = dir == null ? "" :
+    `<g transform="rotate(${dir} 100 100)"><path d="M100 172 L84 120 L96 124 L96 34 L104 34 L104 124 L116 120 Z" fill="#fff"/></g>`;
+  $("compass").innerHTML =
+    `<circle cx="100" cy="100" r="${r}" fill="rgba(0,0,0,.18)" stroke="rgba(255,255,255,.6)" stroke-width="3"/>
+     <path d="M100 100 L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2} Z" fill="rgba(255,255,255,.28)"/>
+     ${labels}${arrow}<circle cx="100" cy="100" r="6" fill="#fff"/>`;
+}
+
+let LAST = null, LAST_SRC = null, PICK = null, MODE = "auto";
+try { PICK = localStorage.getItem("waddell:model"); MODE = localStorage.getItem("waddell:mode") || "auto"; } catch (_) {}
+// Testing only: force winter (off-season) or in-season mode. Auto follows the date like WFM-1 (winter = Nov 1 – Feb 21).
+function modeModels(s) {
+  if (MODE === "auto" || !s.models_alt || MODE === s.mode) return s.models || {};
+  return s.models_alt;
+}
+const PHASE = { tomorrow: "Evening forecast · tomorrow", morning: "Morning prediction", today: "Live · today's wind" };
+
+function render(s, source) {
+  LAST = s; LAST_SRC = source;
+  const models = modeModels(s);
+  const ids = Object.keys(models);
+  const autoName = s.mode === "winter" ? "winter" : "in-season";
+  $("modebar").replaceChildren(document.createTextNode("Mode (testing): "), ...[["auto", `Auto (${autoName})`], ["winter", "Winter"], ["season", "In-season"]].map(([k, t]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b.setAttribute("aria-pressed", String(MODE === k));
+    b.addEventListener("click", () => { MODE = k; try { localStorage.setItem("waddell:mode", k); } catch (_) {} render(LAST, LAST_SRC); });
+    return b;
+  }));
+  const sel = (PICK && models[PICK]) ? PICK : (s.default_model || ids[0]);
+  const m = models[sel] || { status: s.status, headline: s.headline, summary: "", checks: s.checks, id: "WWF-WFM-1" };
+  $("models").replaceChildren(...ids.map(id => {
+    const b = document.createElement("button"); b.type = "button";
+    b.setAttribute("aria-pressed", String(id === sel));
+    b.textContent = id + (id === s.default_model ? " ·" : "");
+    const k = document.createElement("small"); k.textContent = models[id].kind; b.append(k);
+    b.addEventListener("click", () => { PICK = id; try { localStorage.setItem("waddell:model", id); } catch (_) {} render(LAST, LAST_SRC); });
+    return b;
+  }));
+  $("flag").className = "flag " + m.status;
+  $("phase").textContent = m.id === "WWF-NDF-1" ? PHASE.tomorrow : (PHASE[s.day_phase] || "");
+  $("headline").textContent = m.headline;
+  const surfW = s.surf_warning;
+  $("surfWarn").hidden = !surfW;
+  if (surfW) { $("surfWarn").className = "surfwarn " + surfW.level; $("surfWarn").textContent = surfW.text; }
+  const chanceLine = (m.chance_pct != null && m.id !== "WWF-NDF-1") ? `${m.chance_pct}% chance of a session today · ${m.chance_basis}` : "";
+  const winter = m.mode === "winter";
+  const items = [chanceLine, m.if_condition ? ["ifcond", m.if_condition] : "",
+    (m.id === "WWF-NDF-1" || winter) ? m.summary : (s.notes && s.notes.summary && !chanceLine ? s.notes.summary : ""),
+    m.call_note ? ["callnote", m.call_note] : "",
+    m.untested ? ["untested", "⚠ " + m.untested] : ""].filter(Boolean);
+  $("reasons").replaceChildren(...items.map(t => { const li = document.createElement("li");
+    if (Array.isArray(t)) { li.className = t[0]; li.textContent = t[1]; } else li.textContent = t; return li; }));
+
+  // Now at the Bluff (live sensors, shown in every model view)
+  const nw = s.now;
+  // hidden until its accuracy is confirmed; test view: add ?now=1 to the page address
+  const nowTest = new URLSearchParams(location.search).has("now");
+  $("nowCard").hidden = !(nw && nowTest);
+  if (nw) {
+    $("nowCard").className = "card wide nowcard " + (nw.status === "orange" ? "mid" : nw.status);
+    $("nowVal").textContent = nw.headline;
+    ok($("nowZone"), nw.status === "green", nw.status === "unknown" ? "offline" : `${nw.rideable_pct}% rideable`, nw.status === "red");
+    $("nowRange").textContent = nw.zone_probs ? `Light ${nw.zone_probs.light}% · Normal ${nw.zone_probs.normal}% · Nuking ${nw.zone_probs.nuking}%` : "";
+    $("nowKite").textContent = nw.kite_text || "";
+    $("nowNote").textContent = [nw.basis, nw.accuracy, "Kite guide assumes an 80 kg rider on a surfboard.", nw.caveat].filter(Boolean).join(" ");
+  }
+
+  // Rest-of-day outlook (live models) or tomorrow's windows (NDF-1)
+  const chip = (cls, html, title) => { const d = document.createElement("span"); d.className = "w " + cls; d.innerHTML = html; if (title) d.title = title; return d; };
+  const zl = { none: "No wind", light: "Light", normal: "Normal", nuking: "Nuking" };
+  let chips = [];
+  if (m.outlook && m.outlook.length) {
+    const kz = { light: "12m", normal: "9–10m", nuking: "5–8m" };     // default rider (80 kg, surfboard)
+    chips = m.outlook.map(w => chip(w.likely, `<b>${w.label}</b> ${zl[w.likely]} ${w[w.likely]}%${kz[w.likely] ? " · " + kz[w.likely] : ""}`,
+      `Light ${w.light}% · Normal ${w.normal}% · Nuking ${w.nuking}% · not enough ${w.none}% (how ${w.label} went on past days that looked like now)`));
+    chips.unshift(chip("none", "Rest of today:"));
+  } else if (m.windows && m.windows.length) {
+    chips = m.windows.map(w => chip(w.zone, `<b>${w.label}</b> ${w.zone_label}${w.zone !== "none" ? ` ~${w.avg_mph} mph${w.kite ? " · " + w.kite.text : ""}` : ""}`));
+    chips.unshift(chip("none", "Tomorrow:"));
+  }
+  $("outlook").replaceChildren(...chips); $("outlook").hidden = !chips.length;
+
+  // Forecaster's notes
+  const n = (MODE !== "auto" && MODE !== s.mode) ? null : s.notes;   // notes are written for the auto mode
+  $("notesCard").hidden = !n;
+  if (n) {
+    $("notesBy").textContent = n.author === "template" ? "auto-written" : "written by " + n.author;
+    $("notesHead").textContent = n.headline || "";
+    $("notesSum").textContent = n.summary || "";
+    $("notesCond").textContent = n.conditions || "";
+    const li = t => { const e = document.createElement("li"); e.textContent = t; return e; };
+    $("notesHow").replaceChildren(...(n.how || []).map(li));
+    $("notesHowBox").hidden = !(n.how || []).length;
+    $("notesWatch").replaceChildren(...(n.watch || []).map(li));
+    const rv = n.review || (s.review && s.review.text);
+    $("notesRevBox").hidden = !rv; $("notesRev").textContent = rv || "";
+  }
+
+  // Tomorrow preview once today is decided
+  const nd = models["WWF-NDF-1"];
+  $("tmCard").hidden = !(nd && (s.show_tomorrow || sel === "WWF-NDF-1"));
+  if (nd) {
+    $("tmCard").className = "card wide tm " + nd.status;
+    const fd = nd.forecast_date ? new Date(nd.forecast_date + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "";
+    $("tmTitle").textContent = "Tomorrow · " + fd;
+    $("tmVal").textContent = nd.chance_pct != null ? nd.chance_pct + "% chance" : nd.headline.replace(/^Tomorrow: /, "");
+    ok($("tmOk"), nd.status === "green", nd.name);
+    $("tmNote").textContent = (nd.windows && nd.windows.length ? "By window: " + nd.windows.map(w => `${w.label} ${w.zone_label}${w.zone !== "none" ? " ~" + w.avg_mph + " mph" + (w.kite ? " · " + w.kite.text : "") : ""}`).join(" · ") + ". " : "") + nd.summary + (nd.if_condition ? " " + nd.if_condition : "") + (nd.untested ? " (" + nd.untested + ")" : "");
+    const ch = s.alert_channel_url;
+    $("tmNotify").hidden = !ch; if (ch) $("tmNotify").href = ch;
+    $("tmNotifyNote").textContent = ch ? "Opens the Waddell alerts channel in Telegram. Join it to get the morning green light."
+      : "Morning alerts: coming soon in the beta.";
+  }
+  // Surf & tide (same in every mode)
+  const tn = s.tide_now, sw = s.swell || [], se = s.surf_est;
+  $("surfVal").innerHTML = se ? `${se.low_ft}–${se.high_ft}<small>ft</small>` : "—";
+  $("surfSize").textContent = se ? se.size : "";
+  $("surfNote").textContent = se ? se.note : "";
+  $("surfCard").hidden = !(tn || sw.length);
+  if (tn) {
+    $("tideVal").innerHTML = `${tn.height_ft}<small>ft</small> ${tn.rising ? "▲" : "▼"}`;
+    $("tideLvl").textContent = `${tn.level}, ${tn.rising ? "rising" : "falling"}`;
+    ok($("tideOk"), tn.favorable, tn.favorable ? "good tide" : "poor tide");
+    $("tideNote").textContent = `${tn.note} Next ${tn.next.type} ${tn.next.height_ft} ft at ${tn.next.time}.`;
+  } else { $("tideVal").textContent = "—"; $("tideLvl").textContent = ""; $("tideNote").textContent = ""; }
+  $("swellRows").replaceChildren(...sw.map(b => { const d = document.createElement("div");
+    const tr = b.trend_3h_ft == null ? "" : (b.trend_3h_ft > 0.5 ? ` ↑ ${b.trend_3h_ft} ft/3h` : b.trend_3h_ft < -0.5 ? ` ↓ ${-b.trend_3h_ft} ft/3h` : " steady");
+    const lead = b.id !== "46012" && b.lead_h != null ? ` · reaches Waddell in ~${b.lead_h} h` : "";
+    d.textContent = `${b.name} (${b.id}): ${b.height_ft} ft @ ${b.period_s ?? "—"} s from ${b.direction_deg ?? "—"}°${tr}${lead}`; return d; }));
+  $("surfCall").textContent = s.surf_call || "";
+
+  // Satellite fog
+  const fg = s.fog;
+  $("fogCard").hidden = !(fg && fg.state && fg.state !== "unknown");
+  if (fg && fg.state) {
+    const good = fg.state === "clearing";
+    ok($("fogOk"), good, { clearing: "Clearing", clear: "Clear", eddy_fog: "Eddy fog", fogged_in: "Fogged in" }[fg.state] || fg.state,
+       fg.state === "eddy_fog");
+    const rows = [["Año Nuevo → Waddell coast", fg.coast], ["Offshore fog bank", fg.offshore], ["N. Monterey Bay", fg.mbay]];
+    $("fogRows").replaceChildren(...rows.map(([label, v]) => {
+      const d = document.createElement("div"); d.className = "row";
+      const a = document.createElement("span"); a.textContent = label;
+      const b = document.createElement("span"); b.textContent = v == null ? "—" : Math.round(v * 100) + "% cloud";
+      d.append(a, b); return d;
+    }));
+    $("fogNote").textContent = fg.text + (fg.cleared_at ? ` Cleared at ${fg.cleared_at}.` : "") + ` (GOES-West, ${fg.as_of})`;
+  }
+
+  // Live Bluff estimate
+  const est = s.bluff_estimate;
+  $("estCard").hidden = !est;
+  if (est) {
+    const goKt = 14.5, top = 30;
+    setNum($("estVal"), "≈ " + f(est.mph ?? mph(est.kt), 0), "mph");
+    ok($("estOk"), est.kt >= goKt, est.kt >= goKt ? "Go" : "Below");
+    $("estBar").style.width = Math.min(100, est.kt / top * 100) + "%";
+    $("estBar").style.background = est.kt >= goKt ? "var(--go)" : "var(--mid)";
+    $("estMark").style.left = (goKt / top * 100) + "%";
+    $("estNote").textContent = `± ~3 mph · from buoys + Half Moon Bay (calibrated on 2026 iKitesurf Bluff data)`;
+  }
+  const stale = Date.now() - new Date(s.generated_at) > 45 * 60000;
+  $("meta").textContent = source === "sample" ? "Sample morning · Jun 20, 9:15am" : "Updated " + ago(s.generated_at);
+  if (stale && source !== "sample") { const p = document.createElement("span"); p.className = "pill"; p.textContent = "stale"; $("meta").append(p); }
+  compass(s.buoy.direction_deg, s.buoy.dir_range);
+
+  const g = s.gradient, max = g.threshold_mb * 1.5;
+  setNum($("gVal"), f(g.delta_mb, 2), "mb");
+  ok($("gOk"), g.met, g.met ? "Met" : "Below");
+  $("gBar").style.width = Math.min(100, Math.max(0, (g.delta_mb || 0) / max * 100)) + "%";
+  $("gBar").style.background = g.met ? "var(--go)" : "var(--mid)";
+  $("gMark").style.left = (g.threshold_mb / max * 100) + "%";
+  $("gNote").textContent = `Go ≥ ${f(g.threshold_mb)} mb · SFO ${f(g.sfo_mb)} · SAC ${f(g.sac_mb)} · ACV−MRY ${f(g.acv_mry_mb)} mb`;
+
+  const b = s.buoy;
+  setNum($("bVal"), f(mph(b.speed_kt), 0), "mph " + pt(b.direction_deg));
+  ok($("bOk"), b.met, b.met ? "On" : "Off");
+  const tr = b.trend_kt == null ? "" : ` · ${b.trend_kt >= 0 ? "▲ +" : "▼ "}${f(b.trend_kt)} kt/hr`;
+  $("bNote").textContent = `Gust ${f(b.gust_kt)} kt · ${b.direction_deg ?? "—"}°${tr}`;
+  $("bTgt").textContent = `Target ≥ ${f(b.threshold_kt)} kt from ${b.dir_range[0]}–${b.dir_range[1]}°`;
+
+  const i = s.inversion;
+  setNum($("iVal"), i.delta_f == null ? "—" : (i.delta_f > 0 ? "+" : "") + f(i.delta_f), "°F");
+  ok($("iOk"), i.present, i.present ? "Present" : "None");
+  $("iNote").textContent = `${i.mountain_station} ${f(i.mountain_temp_f)}° vs ${i.coast_station || "coast"} ${f(i.coast_temp_f)}° · temp−dew spread ${f(i.fog_spread_f)}°F`
+    + (i.marine_layer_ft != null ? ` · marine layer ~${i.marine_layer_ft.toLocaleString()} ft` : "")
+    + (i.balloon_valid ? ` (Oakland balloon ${new Date(i.balloon_valid).toLocaleTimeString([], { hour: "numeric", timeZone: "America/Los_Angeles" })})` : "");
+
+  const e = s.eddy;
+  ok($("eOk"), !e.detected, e.detected ? "Eddy!" : "Clear", e.detected);
+  $("eRows").replaceChildren(...e.stations.map(st => {
+    const d = document.createElement("div"); d.className = "row";
+    const a = document.createElement("span"); a.textContent = st.label || st.id;
+    const v = document.createElement("span"); v.textContent = `${st.speed_kt == null ? "—" : m0(st.speed_kt) + " mph"} ${pt(st.direction_deg)} ${st.southerly ? "⚠" : "✓"}`;
+    if (st.southerly) v.style.color = "var(--no)";
+    d.append(a, v); return d;
+  }));
+
+  const fc = s.forecast;
+  $("fcCard").hidden = !fc;
+  if (fc) {
+    const w = fc.window, h12 = h => (h % 12 || 12) + (h < 12 ? "a" : "p");
+    const todayPT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    $("fTitle").textContent = (!fc.date || fc.date === todayPT || source === "sample") ? "Today's model forecast"
+      : "Tomorrow's model forecast";
+    $("fVal").textContent = w ? `${h12(w.start_hour)}–${h12(w.end_hour)}` : "No window";
+    ok($("fOk"), !!w, w ? "Rideable hours" : "Below " + f(s.buoy.threshold_kt) + " kt");
+    const top = Math.max(25, ...fc.hours.map(h => h.wind_kt || 0)) * 1.15;
+    $("fChart").replaceChildren(...fc.hours.map(h => {
+      const c = document.createElement("div"); c.className = "col";
+      const v = document.createElement("span"); v.className = "v"; v.textContent = h.wind_kt == null ? "" : m0(h.wind_kt);
+      const b = document.createElement("div"); b.className = "b" + (h.rideable ? " r" : "");
+      b.style.height = ((h.wind_kt || 0) / top * 82) + "%";
+      b.title = `${h12(h.hour)}: ${f(h.wind_kt)} kt (gust ${f(h.gust_kt)}) ${pt(h.direction_deg)}, gradient ${f(h.gradient_mb)} mb`;
+      c.append(v, b); return c;
+    }));
+    const t = document.createElement("div"); t.className = "thr";
+    t.style.bottom = (s.buoy.threshold_kt / top * 82) + "%"; $("fChart").append(t);
+    $("fHrs").replaceChildren(...fc.hours.map(h => { const d = document.createElement("span"); d.textContent = h12(h.hour); return d; }));
+    $("fNote").textContent = `Beach wind (mph), green = rideable direction and speed. Peak gradient ${f(fc.peak_gradient_mb)} mb · model ${fc.model}. Models often under-read coastal wind; the backtest will calibrate this.`;
+  }
+
+  $("cMode").textContent = m.name || (s.season === "winter" ? "Winter mode" : s.season);
+  const checks = m.checks || s.checks;
+  const groups = [["standby", "Stage 1 · Standby (8–11am)"], ["go", "Stage 2 · Go time (11am–sunset)"], ["model", m.kind || "Checks"]];
+  $("chk").replaceChildren(...groups.filter(([g]) => checks.some(c => c.stage === g)).map(([g, title]) => {
+    const col = document.createElement("div");
+    const h = document.createElement("h4"); h.textContent = title; col.append(h);
+    for (const c of checks.filter(c => c.stage === g)) {
+      const row = document.createElement("div");
+      row.className = "ci " + (c.ok === null ? "u" : c.passes ? "y" : "n");
+      const ic = document.createElement("i"); ic.textContent = c.ok === null ? "–" : c.passes ? "✓" : "✗";
+      const tx = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = c.label;
+      const d = document.createElement("span"); d.className = "d"; d.textContent = c.detail + (c.ok === null ? " · no data, skipped" : "");
+      tx.append(b, d); row.append(ic, tx); col.append(row);
+    }
+    return col;
+  }));
+  if (m.backtest_2026_may_aug || m.calibration) {
+    const n = document.createElement("div"); n.className = "note";
+    n.textContent = "2026 test (May–Aug): " + (m.backtest_2026_may_aug || m.calibration);
+    $("chk").append(n);
+  }
+  if (m.id === "WWF-WFM-1" && s.season !== "spring" && s.season !== "summer") {
+    const n = document.createElement("div"); n.className = "note";
+    n.textContent = "No standby stage in " + s.season + "; only go-time rules apply.";
+    $("chk").append(n);
+  }
+
+  const warns = [];
+  if (source === "sample") warns.push("Sample data. The live feed isn't reachable from this preview.");
+  if (source === "cache") warns.push("Offline: showing the last reading.");
+  if (s.missing_sources.length) warns.push("No data from: " + s.missing_sources.join(", "));
+  $("warn").textContent = warns.join(" ");
+}
+
+const renderKt = render;
+render = (s, source) => { renderKt(s, source); mphify(document.body); };
+
+async function load() {
+  $("refresh").disabled = true;
+  try {
+    const r = await fetch(STATUS_URL + "?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw 0;
+    const s = await r.json();
+    try { localStorage.setItem("waddell:last", JSON.stringify(s)); } catch (_) {}
+    render(s, "live");
+  } catch (_) {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem("waddell:last")); } catch (_) {}
+    cached ? render(cached, "cache") : render(SAMPLE, "sample");
+  } finally { $("refresh").disabled = false; }
+}
+
+$("refresh").addEventListener("click", load);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setInterval(load, 5 * 60000);
+load();
+}
+</script>
+</body>
+</html>
