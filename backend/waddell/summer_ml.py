@@ -25,6 +25,10 @@ WIND_ST = ("KHAF", "KMRY", "KWVI", "KSFO", "KOAK", "KSQL")
 BUOYS = ("46012", "46042", "46026")
 HRRR_POINTS = ("b46012", "b46042", "b46026", "waddell_off", "anonuevo_off", "waddell", "hmb")
 COOPS_WT = (("9413450", "wt_mry"), ("9414290", "wt_sf"), ("9413745", "wt_sc"))
+# 9am dewpoint is carried through the ASOS tuple (index 5) but is NOT a model feature: every variant failed the
+# scoreboard on the lag2 table, 2026-12-13 (see claude/model-scoreboard.md). Kept so a future test is a one-liner.
+DWP_VALLEY = ("KSAC", "KMOD", "KLVK", "KSJC", "KSNS")
+DWP_COAST = ("KHAF", "KSFO", "KMRY")
 GLAT = [round(36.80 + 0.1 * i, 2) for i in range(8)]
 GLON = [round(-122.90 + 0.1 * j, 2) for j in range(10)]
 HOUR = 9
@@ -95,7 +99,7 @@ def gridstats(r):
 # ---------------------------------------------------------------- features
 def features(inp, d, hour=HOUR):
     """inp (normalised inputs for day d):
-        asos:   {station: [(t_utc, speed_kt, dir_deg, mslp_mb, temp_f), ...]}
+        asos:   {station: [(t_utc, speed_kt, dir_deg, mslp_mb, temp_f, dewpoint_f), ...]}
         buoys:  {buoy: [(t_utc, speed_kt, dir_deg), ...]}
         fog:    {"07:00"|"08:00"|"09:00"|...: {coast, offshore, mbay, hills, grid}}
         hrrr:   {(kind, "HH:MM", point): {spd_kt, dir_deg, mslp_mb, t_f}}   kinds anl9 / run9 / eve
@@ -152,6 +156,7 @@ def features(inp, d, hour=HOUR):
         f[st + "_t"] = v if v else NAN
     th = Tm("KHAF")
     f["lvk_haf_dt"] = f["KLVK_t"] - th if th and not np.isnan(f["KLVK_t"]) else NAN
+
 
     def h(kind, vt, pt, key):
         v = (Hh.get((kind, vt, pt)) or {}).get(key)
@@ -282,7 +287,8 @@ def fetch_inputs(d, now_utc, balloon=None, hour=HOUR, lag=LAG_H):
             spd, dirn = r.get("speed_kt"), r.get("direction_deg")
             if spd == 0 and dirn is None:          # calm: training data (IEM) record calm as 0 kt from 0°
                 dirn = 0
-            rows.append((_ts(r.get("observed_at")), spd, dirn, r.get("pressure_mb"), r.get("temp_f")))
+            rows.append((_ts(r.get("observed_at")), spd, dirn, r.get("pressure_mb"), r.get("temp_f"),
+                         r.get("dewpoint_f")))
         asos[st] = rows
     bu = {}
     for b in BUOYS:

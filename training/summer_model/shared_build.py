@@ -32,7 +32,7 @@ def asos(y, st):
                 t = datetime.strptime(r["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
             except Exception:
                 continue
-            out.append((t, num(r["sknt"]), num(r["drct"]), num(r["mslp"]), num(r["tmpf"])))
+            out.append((t, num(r["sknt"]), num(r["drct"]), num(r["mslp"]), num(r["tmpf"]), num(r.get("dwpf"))))
     return out
 
 

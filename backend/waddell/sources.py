@@ -71,7 +71,7 @@ def parse_nws_obs(payload):
 
 
 def parse_nws_series(payload):
-    """All recent observations, newest first: observed_at, speed_kt, direction_deg, temp_f."""
+    """All recent observations, newest first: observed_at, speed_kt, direction_deg, temp_f, dewpoint_f."""
     out = []
     for feat in payload.get("features", []):
         p = feat.get("properties", {})
@@ -83,6 +83,7 @@ def parse_nws_series(payload):
         out.append({"observed_at": iso(p.get("timestamp")), "speed_kt": spd,
                     "direction_deg": None if wd.get("value") is None else round(wd["value"]),
                     "temp_f": c_to_f((p.get("temperature") or {}).get("value")),
+                    "dewpoint_f": c_to_f((p.get("dewpoint") or {}).get("value")),
                     "pressure_mb": None if slp is None else round(slp / 100, 2)})
     return out
 
