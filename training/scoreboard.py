@@ -48,9 +48,36 @@ def thresholds(pr, good, miss=0.05, green=0.90):
     return red, grn
 
 
+def loyo_cutoffs(df, cols, miss=0.05, green=0.90):
+    """Per-day red/green cutoffs set WITHOUT seeing the day being graded.
+
+    For each held-out year Y the cutoffs come from a nested leave-one-year-out run inside
+    the five training years, so the lines are drawn on days the grader has not scored yet.
+    Pooling all six years (what thresholds() does) lets the test year set its own pass mark
+    and flatters every absolute number. train_shadow.py still pools on purpose: at deploy
+    time there is no held-out year and all history should inform the shipped cutoffs.
+    """
+    red = np.zeros(len(df)); grn = np.zeros(len(df))
+    years = list(df.year.unique())
+    for y in years:
+        tr = (df.year != y).values
+        inner = np.zeros(int(tr.sum()))
+        sub = df.loc[tr].reset_index(drop=True)
+        for y2 in sub.year.unique():
+            itr, ite = (sub.year != y2).values, (sub.year == y2).values
+            m = HistGradientBoostingClassifier(**PARAMS).fit(sub.loc[itr, cols], sub.loc[itr, "good"])
+            inner[ite] = m.predict_proba(sub.loc[ite, cols])[:, 1]
+        r, g = thresholds(inner, sub.good.values.astype(int), miss=miss, green=green)
+        te = (df.year == y).values
+        red[te], grn[te] = r, g
+    return red, grn
+
+
 def score(pr, good, th, mask):
     p, g = pr[mask], good[mask]
     red, grn = th
+    red = red[mask] if isinstance(red, np.ndarray) else red
+    grn = grn[mask] if isinstance(grn, np.ndarray) else grn
     return {
         "days": int(mask.sum()),
         "red_miss": ((p < red) & (g == 1)).sum() / max(g.sum(), 1),
@@ -68,10 +95,13 @@ def day_types(df):
     return t
 
 
-def compare(df, old_cols, new_cols):
+def compare(df, old_cols, new_cols, honest=True, miss=0.05, green=0.90):
     good = df.good.values.astype(int)
     a, b = loyo(df, old_cols), loyo(df, new_cols)
-    ta, tb = thresholds(a, good), thresholds(b, good)
+    if honest:
+        ta, tb = loyo_cutoffs(df, old_cols, miss, green), loyo_cutoffs(df, new_cols, miss, green)
+    else:
+        ta, tb = thresholds(a, good, miss, green), thresholds(b, good, miss, green)
     rows = []
     groups = {"overall": np.ones(len(df), bool), **day_types(df)}
     groups.update({f"year {y}": (df.year == y).values for y in sorted(df.year.unique())})
