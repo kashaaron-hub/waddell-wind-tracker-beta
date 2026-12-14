@@ -33,3 +33,20 @@ def test_trained_engine_drives_morning_call_only():
 def test_winter_always_rules():
     s = _s("winter")
     assert ENG.apply(s, datetime(2026, 12, 7, 10, 0, tzinfo=PT), "ml_base") == "rules"
+
+
+def test_trained_engine_replaces_the_fallbacks_accuracy_line():
+    """The station-rule path sets backtest_2026_may_aug on the same dict. It used to survive
+    the handover, so the trained model's call carried the fallback's 2026 figure."""
+    s = _s()
+    s["models"]["WWF-WFM-2"]["backtest_2026_may_aug"] = "9am rule right 83% · caught 83%"
+    ENG.apply(s, datetime(2026, 7, 1, 10, 0, tzinfo=PT), "ml_base")
+    w2 = s["models"]["WWF-WFM-2"]
+    assert "backtest_2026_may_aug" not in w2
+    assert "83%" in w2["accuracy"] and "greens" in w2["accuracy"]   # summer thermal, its own figure
+
+
+def test_eddy_morning_track_record_follows_the_engines_own_eddy_flag():
+    s = _s()
+    ENG.apply(s, datetime(2026, 7, 1, 10, 0, tzinfo=PT), "ml_analog")
+    assert "Never called green" in s["models"]["WWF-WFM-2"]["accuracy"]

@@ -15,6 +15,8 @@ engines are summer models).
 """
 import os
 
+from . import accuracy
+
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
 ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog"}
 HEADLINE = {"green": "Likely on today", "orange": "Could go either way", "red": "Unlikely today"}
@@ -50,6 +52,11 @@ def apply(s, now_pt, engine=None):
     head = HEADLINE[status] + (": eddy morning" if r.get("eddy") and status == "orange" else "")
     w2.update(status=status, chance_pct=r["chance"], headline=f"{head} · {r['chance']}% chance",
               chance_basis="trained model (6 summers), chance checked against real outcomes", engine=engine)
+    # The station-rule path set `backtest_2026_may_aug` on this same dict. Leaving it there
+    # showed the fallback's 2026 figure under the trained model's call, attributed to the
+    # wrong engine. Replace it with this engine's own generated figure.
+    w2.pop("backtest_2026_may_aug", None)
+    w2["accuracy"] = accuracy.line("trained_model", now_pt, eddy=bool(r.get("eddy")))
     w2.update(kind="Trained model (6 summers of Bluff data)")   # name stays WWF-WFM-2: riders see one model,
     # whichever engine is behind it. Which engine ran is in `active_engine` in the log, not in the rider-facing name.
     if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":

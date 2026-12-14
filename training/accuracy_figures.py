@@ -1,0 +1,85 @@
+"""Generate the accuracy figures shown on the model card.
+
+Writes `backend/waddell/accuracy.json`. Run after any retrain or cutoff change; the
+figures on the page are generated, never hand-written, so they cannot go stale silently
+the way the old `backtest_2026_may_aug` strings did.
+
+Measured the way the scoreboard measures: each season predicted by a model trained only
+on the other five, red/green cutoffs drawn from the other five only (`loyo_cutoffs`), on
+the lag2 table -- the data actually on hand at the 9am call.
+
+Figures are broken out by day type because the average flatters summer: spring clearing
+greens are 97% right, summer thermal greens 83%. A rider on an August morning should see
+the August number.
+
+Usage: python training/accuracy_figures.py --table /path/to/f9_lag2.pkl --out backend/waddell/accuracy.json
+"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scoreboard as S  # noqa: E402
+
+MIN_GREENS = 20          # below this a greens-right figure is noise; show nothing
+RED_TARGET, GREEN_TARGET = 0.06, 0.94
+
+
+def figures(df, pr, red, grn, good):
+    out = {}
+    for name, m in {"overall": np.ones(len(df), bool), **S.day_types(df)}.items():
+        g = (pr >= grn) & m
+        r = (pr < red) & m
+        isgood = (good == 1) & m
+        out[name] = {
+            "days": int(m.sum()),
+            "green_days": int(g.sum()),
+            "greens_right": round(float(good[g].mean() * 100), 1) if g.sum() >= MIN_GREENS else None,
+            "red_miss": round(float(r[isgood].mean() * 100), 1),
+            "green_coverage": round(float(g[isgood].mean() * 100), 1),
+            "good_rate": round(float(good[m].mean() * 100), 1),
+        }
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--table", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    df = pd.read_pickle(a.table)
+    df = df[pd.to_datetime(df.date).dt.month.between(4, 9)].reset_index(drop=True)
+    good = df.good.values.astype(int)
+    cols = S.base_features(df)
+    pr = S.loyo(df, cols)
+    red, grn = S.loyo_cutoffs(df, cols, RED_TARGET, GREEN_TARGET)
+    doc = {
+        "measured_on": pd.Timestamp.today().strftime("%Y-%m-%d"),
+        "seasons": sorted(int(y) for y in df.year.unique()),
+        "days": int(len(df)),
+        "note": "Each season predicted by a model trained only on the other five; cutoffs from "
+                "the other five only. Figures regenerate with the model -- do not hand-edit.",
+        "trained_model": figures(df, pr, red, grn, good),
+        # The station rules have no probability cutoffs, so the 2026-12-13 cutoff-setting fix
+        # never flattered them. These come from running the engine itself against corrected
+        # truth on 2026-12-11; a reconstruction of the rule from table columns did NOT
+        # reproduce them (19.4% of greens wrong against the recorded 2.8%), so it is not used.
+        # No day-type split exists for them yet, and WFM-1 has no corrected-truth figures at
+        # all -- backtest.py needs weather-site access the training workspace does not have.
+        "station_rules": {
+            "overall": {"greens_right": 97.2, "red_miss": 55.8, "green_coverage": 15.0,
+                        "source": "engine run against corrected truth, 2026-12-11"},
+        },
+    }
+    with open(a.out, "w") as f:
+        json.dump(doc, f, indent=1, sort_keys=True)
+        f.write("\n")
+    print(json.dumps(doc["trained_model"], indent=1))
+
+
+if __name__ == "__main__":
+    main()

@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import config as C
+from . import accuracy
 
 PT = ZoneInfo("America/Los_Angeles")
 MPH = 1.15078
@@ -353,7 +354,7 @@ def wfm2(raw, base, now_pt, winter=False):
                     "Day: estimated Bluff wind from buoys + Half Moon Bay ≥ 14.5 kt → go."),
         "checks": checks, "go_met": status == "green" and not after_sunset,
         "bluff_estimate": est, "eddy": eddy, "go_window_end": sunset.isoformat(),
-        "backtest_2026_may_aug": "9am rule right 83% · caught 83% of good days (tuned on 2026; confirm next season)",
+        "accuracy": accuracy.line("station_rules", now_pt, eddy=bool(eddy)),
     }
 
 
