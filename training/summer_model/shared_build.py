@@ -5,7 +5,8 @@ Reads the data-branch CSVs (copied to /tmp/dat) into the live input structure, o
 --hrrr-tag lag2 uses <year>lag2_hrrr.csv (the run published by the 9am call) for anl9/run9; the evening run always
 comes from <year>_hrrr.csv.
 """
-import argparse, csv, json, os, sys
+import argparse
+import csv, json, os, sys
 from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
@@ -114,16 +115,54 @@ def build(years, truth, hrrr_tag="", hour=9):
     return pd.DataFrame(rows)
 
 
+GOOD_MPH, GOOD_MINUTES, GOOD_FROM, GOOD_TO = 16.7, 120, 10, 19
+
+
+def labels_from_truth(dirpath):
+    """good = at least GOOD_MINUTES above GOOD_MPH between 10:00 and 19:00.
+
+    Read straight from the Bluff traces, same rule as feat.good. Copying labels from
+    another table is what let 55 stale ones sit under every measurement in Dec 2026.
+    """
+    import glob as _glob
+    A = {}
+    for f in sorted(_glob.glob(os.path.join(dirpath, "ikitesurf_bluff_*.json"))):
+        if "bigcharts" in f:
+            continue
+        A.update(json.load(open(f)))
+    out = {}
+    for d, v in A.items():
+        m = v.get("mph")
+        if not m:
+            continue
+        w, sp = len(m), v.get("span_h", 24.0)
+        mins = sum(1 for x in range(w)
+                   if GOOD_FROM <= x / w * sp < GOOD_TO and m[x] is not None and m[x] >= GOOD_MPH)
+        out[d] = (mins * (sp * 60 / w)) >= GOOD_MINUTES
+    print(f"labels: {len(out)} days computed from {dirpath}")
+    return out
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--hrrr-tag", default="")
     ap.add_argument("--years", default="2021-2026")
     ap.add_argument("--hour", type=int, default=9)
+    ap.add_argument("--truth", default="",
+                    help="directory holding ikitesurf_bluff_*.json (the truth branch checkout). "
+                         "Labels are computed from these, not copied from another table.")
     a = ap.parse_args()
     y0, y1 = map(int, a.years.split("-"))
-    ref = pd.read_pickle("/tmp/ml/f9b.pkl")            # truth labels as used so far
-    truth = dict(zip(ref.date, ref.good))
+    truth = labels_from_truth(a.truth) if a.truth else None
+    if truth is None:
+        # 2026-12-15: copying labels from f9b.pkl is what let 55 stale labels sit under every
+        # measurement for three days -- f9b had never been rebuilt after a truth fix, and nothing
+        # compared the two. Compute from the truth files; fall back only with a loud warning.
+        print("WARNING: no --truth given, copying labels from f9b.pkl. These may be stale; "
+              "pass --truth <dir of ikitesurf_bluff_*.json> instead.")
+        ref = pd.read_pickle("/tmp/ml/f9b.pkl")
+        truth = dict(zip(ref.date, ref.good))
     df = build(range(y0, y1 + 1), truth, a.hrrr_tag, a.hour)
     df.to_pickle(a.out)
     print(len(df), "days", df.shape[1], "columns")
