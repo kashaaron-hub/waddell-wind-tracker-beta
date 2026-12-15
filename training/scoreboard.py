@@ -23,6 +23,10 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import log_loss
 
 SKIP = {"date", "year", "good", "month", "prev_good"}
+# Kept in step with training/summer_model/train_shadow.py: the shipped model trains without
+# these, so --live-features makes "old" the feature set that is actually deployed.
+NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"]
+BAND = ["band_ratio", "band_diff"]
 PARAMS = dict(max_depth=4, learning_rate=0.05, max_iter=300,
               l2_regularization=1.0, min_samples_leaf=25)
 
@@ -113,10 +117,10 @@ def compare(df, old_cols, new_cols, honest=True, miss=0.05, green=0.90):
     return out, ll
 
 
-def verdict(out):
+def verdict(out, miss=0.05, green=0.90):
     o = out[out.group == "overall"].set_index("model")
-    ok_miss = o.loc["new", "red_miss"] <= max(0.05, o.loc["old", "red_miss"]) + 1e-9
-    ok_green = o.loc["new", "green_right"] >= min(0.90, o.loc["old", "green_right"]) - 1e-9
+    ok_miss = o.loc["new", "red_miss"] <= max(miss, o.loc["old", "red_miss"]) + 1e-9
+    ok_green = o.loc["new", "green_right"] >= min(green, o.loc["old", "green_right"]) - 1e-9
     better = o.loc["new", "decided"] - o.loc["old", "decided"]
     years = out[out.group.str.startswith("year")].pivot(index="group", columns="model", values="right")
     held = (years["new"] >= years["old"] - 1e-9).mean()
@@ -133,19 +137,45 @@ def main():
     ap.add_argument("--add", default="")
     ap.add_argument("--drop", default="")
     ap.add_argument("--months", default="4-9")
+    ap.add_argument("--miss", type=float, default=0.05,
+                    help="target share of good days called red (live model ships at 0.06)")
+    ap.add_argument("--green", type=float, default=0.90,
+                    help="target share of greens that are good (live model ships at 0.94)")
+    ap.add_argument("--exclude", default="",
+                    help="features to keep out of BOTH models, e.g. train_shadow's NOT_LIVE set")
+    ap.add_argument("--live-features", action="store_true",
+                    help="exclude exactly what train_shadow.py excludes, so 'old' is the shipped feature set")
     a = ap.parse_args()
     df = pd.read_pickle(a.table) if a.table.endswith(".pkl") else pd.read_csv(a.table)
     lo, hi = map(int, a.months.split("-"))
     df = df[pd.to_datetime(df.date).dt.month.between(lo, hi)].reset_index(drop=True)
     add = [c for c in a.add.split(",") if c]
     drop = [c for c in a.drop.split(",") if c]
-    old = base_features(df, exclude=add)
+    excl = [c for c in a.exclude.split(",") if c]
+    if a.live_features:
+        excl += NOT_LIVE + BAND
+    old = base_features(df, exclude=add + excl)
     new = [c for c in old if c not in drop] + add
-    out, ll = compare(df, old, new)
+    out, ll = compare(df, old, new, miss=a.miss, green=a.green)
     pd.set_option("display.width", 140)
+    # 2026-12-15: a candidate table that still holds OTHER candidate columns silently puts them
+    # in the baseline, so "old" is not the current model and the comparison is meaningless.
+    # Print both feature counts so that shows up, and name anything in new that old also has.
+    print(f"features: old {len(old)}, new {len(new)} (+{len(set(new) - set(old))})")
+    leaked = sorted(set(add) & set(old))
+    if leaked:
+        print("WARNING: --add columns already in the baseline:", ",".join(leaked))
+    # Same failure one step removed: a sibling of a candidate column left in the table
+    # (fr vs fran/frfc, ed_dkhaf_s vs ed_dkhaf_s_eve) also sits in the baseline, so the
+    # comparison is candidate-vs-candidate. Flag anything sharing an --add column's prefix.
+    pref = {c.split("_")[0] for c in add}
+    sib = sorted(c for c in old if c.split("_")[0] in pref)
+    if sib:
+        print("WARNING: baseline holds siblings of the --add columns:", ",".join(sib),
+              "\n         build one variant per table, or add them too.")
     print(out.round(3).to_string(index=False))
     print(f"log loss old {ll[0]:.3f} new {ll[1]:.3f}")
-    passed, why = verdict(out)
+    passed, why = verdict(out, miss=a.miss, green=a.green)
     print("PASS" if passed else "FAIL", why)
 
 
