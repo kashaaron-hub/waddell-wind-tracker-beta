@@ -43,7 +43,8 @@ def test_trained_engine_replaces_the_fallbacks_accuracy_line():
     ENG.apply(s, datetime(2026, 7, 1, 10, 0, tzinfo=PT), "ml_base")
     w2 = s["models"]["WWF-WFM-2"]
     assert "backtest_2026_may_aug" not in w2
-    assert "83%" in w2["accuracy"] and "greens" in w2["accuracy"]   # summer thermal, its own figure
+    assert "summer thermal" in w2["accuracy"] and "greens" in w2["accuracy"]   # its own figure, not the fallback's
+    assert "9am rule" not in w2["accuracy"]
 
 
 def test_eddy_morning_track_record_follows_the_engines_own_eddy_flag():

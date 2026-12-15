@@ -1,4 +1,10 @@
-"""Read a Waddell Bluff month view from iKitesurf: average, gust and lull per cell.
+"""SUPERSEDED 2026-12-15 -- do not file truth from this. See week_strip/README.md.
+
+Three faults: it treats each box as one day (each row is one continuous week, and boxes drift by
+hours in a narrow window); it assumes gridlines every 10 mph (some rows are every 20, read at
+half); and find_grid drops the top row on some captures, shifting every date a week.
+
+Read a Waddell Bluff month view from iKitesurf: average, gust and lull per cell.
 
 Supersedes read_ik2.py for new captures. Two changes that matter:
   * the grid is found automatically, so a screenshot at any window size or zoom works
