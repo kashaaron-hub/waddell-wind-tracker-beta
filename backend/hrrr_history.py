@@ -28,7 +28,10 @@ import requests
 PT = ZoneInfo("America/Los_Angeles")
 BUCKET = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
 FIELDS = ["UGRD:10 m above ground", "VGRD:10 m above ground", "MSLMA:mean sea level", "TMP:2 m above ground"]
-LEVELS = [925, 850, 700, 500]            # ~1000 ft, ~5000 ft, ~10000 ft, the steering level
+# Heights measured on the 2026-08-01 probe: 975 mb ~ 1000 ft, 950 ~ 1800 ft, 925 ~ 2650 ft,
+# 850 ~ 5100 ft, 700 ~ 10600 ft, 500 the steering level. 925 was assumed to be the 1000 ft the
+# forecaster corrects for and is not; 975 is.
+LEVELS = [975, 950, 925, 850, 700, 500]
 PRS_FIELDS = [f"{v}:{mb} mb" for mb in LEVELS for v in ("UGRD", "VGRD", "HGT", "TMP")]
 POINTS = {                       # name: (lat, lon)
     "waddell":      (37.095, -122.280),

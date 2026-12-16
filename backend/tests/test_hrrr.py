@@ -47,9 +47,10 @@ PRS_IDX = """1:0:d=2024060116:HGT:500 mb:anl:
 
 
 def test_pressure_level_ranges_pick_every_level_and_nothing_else():
-    from hrrr_history import PRS_FIELDS, ranges_for
+    from hrrr_history import LEVELS, PRS_FIELDS, ranges_for
+    present = [mb for mb in LEVELS if f":{mb} mb:" in PRS_IDX]
     r = ranges_for(PRS_IDX, PRS_FIELDS)
-    assert len(r) == 16, "four fields at each of four levels"
+    assert len(r) == 4 * len(present), "four fields at each level the index holds"
     assert all("mb" in x[0] for x in r)
     assert not any(x[0].startswith("RH") for x in r)        # not asked for, not downloaded
     assert r[0][1:] == (0, 99) and r[-1][1:] == (1500, 1599)
@@ -57,22 +58,22 @@ def test_pressure_level_ranges_pick_every_level_and_nothing_else():
 
 def test_pressure_level_rows_keep_the_levels_apart():
     from datetime import datetime, timezone
-    from hrrr_history import POINTS, prs_rows_for
+    from hrrr_history import LEVELS, POINTS, prs_rows_for
     # 10 kt per level, rising with height; keyed (shortName, level) as decode() keys them
     vals = {}
-    for i, mb in enumerate((925, 850, 700, 500)):
+    for i, mb in enumerate(sorted(LEVELS, reverse=True)):
         # a wind FROM the NW blows toward the SE: u east-positive, v north-negative
         vals[("u", mb)] = {p: 5.0 * (i + 1) for p in POINTS}
         vals[("v", mb)] = {p: -5.0 * (i + 1) for p in POINTS}
         vals[("gh", mb)] = {p: 1000.0 * (i + 1) for p in POINTS}
         vals[("t", mb)] = {p: 273.15 for p in POINTS}
     rows = prs_rows_for(vals, "2026-07-01", "anl9", datetime(2026, 7, 1, 16, tzinfo=timezone.utc))
-    assert len(rows) == len(POINTS) * 4
+    assert len(rows) == len(POINTS) * len(LEVELS)
     w = sorted((r for r in rows if r["point"] == "waddell"), key=lambda r: -r["level_mb"])
-    assert [r["level_mb"] for r in w] == [925, 850, 700, 500]
+    assert [r["level_mb"] for r in w] == sorted(LEVELS, reverse=True)
     assert [r["spd_kt"] for r in w] == sorted(r["spd_kt"] for r in w), "speed must rise with height"
     assert all(280 <= r["dir_deg"] <= 320 for r in w), "a NW-ish wind must read NW-ish"
-    assert [r["hgt_m"] for r in w] == [1000, 2000, 3000, 4000]
+    assert [r["hgt_m"] for r in w] == [1000 * (i + 1) for i in range(len(LEVELS))]
     assert w[0]["t_f"] == 32.0
 
 
