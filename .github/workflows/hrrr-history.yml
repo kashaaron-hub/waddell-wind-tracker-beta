@@ -15,6 +15,10 @@ on:
       lag:
         description: Hours before 9am of the run to use (2 = what is published by the 9am call); 0 = the 9am run
         default: '0'
+      levels:
+        description: Read the pressure-level file (925/850/700/500 mb) instead of the surface one
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,7 +35,7 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Pull HRRR values
         working-directory: backend
-        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }}
+        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }} ${{ inputs.levels && '--levels' || '' }}
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}

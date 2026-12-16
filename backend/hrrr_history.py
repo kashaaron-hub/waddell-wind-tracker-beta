@@ -9,6 +9,13 @@ Per day it reads only the needed fields (byte ranges via the .idx files):
 Fields: 10 m wind (u, v), mean sea level pressure, 2 m temperature at the POINTS below.
 
 Writes export/<year>_hrrr.csv: date, kind, valid_pt, point, u_kt, v_kt, spd_kt, dir_deg, mslp_mb, t_f
+
+With --levels it reads the pressure-level file instead (`wrfprsf##.grib2`, same bucket, same naming
+and the same .idx byte ranges) and writes export/<year>_hrrr_prs.csv: date, kind, valid_pt, point,
+level_mb, u_kt, v_kt, spd_kt, dir_deg, hgt_m, t_f. Every surface feature the model has is at ground
+level, so the wind a thousand feet up -- the momentum reservoir available to mix down, which the
+forecaster corrects surface output upward for by hand -- is a whole category the model cannot see
+(queue item 9). Nothing here decides whether it helps; the scoreboard does.
 """
 import argparse, csv, math, os, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +28,8 @@ import requests
 PT = ZoneInfo("America/Los_Angeles")
 BUCKET = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
 FIELDS = ["UGRD:10 m above ground", "VGRD:10 m above ground", "MSLMA:mean sea level", "TMP:2 m above ground"]
+LEVELS = [925, 850, 700, 500]            # ~1000 ft, ~5000 ft, ~10000 ft, the steering level
+PRS_FIELDS = [f"{v}:{mb} mb" for mb in LEVELS for v in ("UGRD", "VGRD", "HGT", "TMP")]
 POINTS = {                       # name: (lat, lon)
     "waddell":      (37.095, -122.280),
     "waddell_off":  (37.050, -122.380),   # ~10 km offshore of the beach
@@ -52,8 +61,9 @@ def ranges_for(idx_text, fields):
     return out
 
 
-def fetch(run_utc, fh):
-    base = f"{BUCKET}/hrrr.{run_utc:%Y%m%d}/conus/hrrr.t{run_utc:%H}z.wrfsfcf{fh:02d}.grib2"
+def fetch(run_utc, fh, levels=False):
+    kind = "wrfprsf" if levels else "wrfsfcf"
+    base = f"{BUCKET}/hrrr.{run_utc:%Y%m%d}/conus/hrrr.t{run_utc:%H}z.{kind}{fh:02d}.grib2"
     for attempt in range(4):
         try:
             idx = requests.get(base + ".idx", timeout=60)
@@ -61,7 +71,7 @@ def fetch(run_utc, fh):
                 return None
             idx.raise_for_status()
             blob = b""
-            for name, a, b in ranges_for(idx.text, FIELDS):
+            for name, a, b in ranges_for(idx.text, PRS_FIELDS if levels else FIELDS):
                 r = requests.get(base, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
                 r.raise_for_status()
                 blob += r.content
@@ -85,9 +95,36 @@ def decode(blob):
                     _IDX["grid"] = {p: np.unravel_index(np.argmin((lats - la) ** 2 + ((lons - lo) * math.cos(math.radians(la))) ** 2), lats.shape)
                                     for p, (la, lo) in POINTS.items()}
                 arr = msg.values
-                vals[msg.shortName] = {p: float(arr[ij]) for p, ij in _IDX["grid"].items()}
+                key = msg.shortName if msg.typeOfLevel != "isobaricInhPa" else (msg.shortName, int(msg.level))
+                vals[key] = {p: float(arr[ij]) for p, ij in _IDX["grid"].items()}
             g.close()
     return vals
+
+
+def to_true(uk, vk, lon):
+    """HRRR winds are grid-relative (Lambert, lov -97.5, tangent 38.5): rotate to true north, in kt."""
+    ang = math.sin(math.radians(38.5)) * math.radians(lon + 97.5)
+    uk, vk = (math.cos(ang) * uk + math.sin(ang) * vk) * 1.94384, (-math.sin(ang) * uk + math.cos(ang) * vk) * 1.94384
+    return round(uk, 1), round(vk, 1), round(math.hypot(uk, vk), 1), round((math.degrees(math.atan2(-uk, -vk)) + 360) % 360)
+
+
+def prs_rows_for(vals, d, kind, valid_utc):
+    """One row per point per pressure level."""
+    out = []
+    for p in POINTS:
+        for mb in LEVELS:
+            uk, vk = vals.get(("u", mb), {}).get(p), vals.get(("v", mb), {}).get(p)
+            spd = dirn = None
+            if uk is not None and vk is not None:
+                uk, vk, spd, dirn = to_true(uk, vk, POINTS[p][1])
+            hgt = vals.get(("gh", mb), {}).get(p)
+            t = vals.get(("t", mb), {}).get(p)
+            out.append({"date": str(d), "kind": kind, "valid_pt": f"{valid_utc.astimezone(PT):%H:%M}",
+                        "point": p, "level_mb": mb,
+                        "u_kt": uk, "v_kt": vk, "spd_kt": spd, "dir_deg": dirn,
+                        "hgt_m": None if hgt is None else round(hgt),
+                        "t_f": None if t is None else round((t - 273.15) * 9 / 5 + 32, 1)})
+    return out
 
 
 def rows_for(vals, d, kind, valid_utc):
@@ -97,11 +134,7 @@ def rows_for(vals, d, kind, valid_utc):
         uk = u.get(p); vk = v.get(p)
         spd = dirn = None
         if uk is not None and vk is not None:
-            # HRRR winds are grid-relative (Lambert, lov -97.5, tangent 38.5): rotate to true north
-            ang = math.sin(math.radians(38.5)) * math.radians(POINTS[p][1] + 97.5)
-            uk, vk = (math.cos(ang) * uk + math.sin(ang) * vk) * 1.94384, (-math.sin(ang) * uk + math.cos(ang) * vk) * 1.94384
-            spd = round(math.hypot(uk, vk), 1)
-            dirn = round((math.degrees(math.atan2(-uk, -vk)) + 360) % 360)   # direction wind comes FROM
+            uk, vk, spd, dirn = to_true(uk, vk, POINTS[p][1])
         msl = vals.get("mslma", vals.get("prmsl", {})).get(p)
         t = vals.get("2t", {}).get(p)
         out.append({"date": str(d), "kind": kind, "valid_pt": f"{valid_utc.astimezone(PT):%H:%M}", "point": p,
@@ -128,12 +161,13 @@ def day_jobs(d, lag=0):
 
 
 def job(j):
-    d, kind, run, fh = j
-    blob = fetch(run, fh)
+    d, kind, run, fh, levels = j
+    blob = fetch(run, fh, levels)
     if not blob:
         return []
     try:
-        return rows_for(decode(blob), d, kind, run + timedelta(hours=fh))
+        shape = prs_rows_for if levels else rows_for
+        return shape(decode(blob), d, kind, run + timedelta(hours=fh))
     except Exception as e:
         print(f"decode {run:%Y%m%d%H} f{fh}: {e}", file=sys.stderr)
         return []
@@ -146,11 +180,12 @@ def main():
     ap.add_argument("--end", default="09-30")
     ap.add_argument("--tag", default="", help="suffix on the year in file names, e.g. w for winter")
     ap.add_argument("--lag", type=int, default=0, help="hours before 9am of the run to use (2 = what is out at the 9am call)")
+    ap.add_argument("--levels", action="store_true", help="read the pressure-level file (wrfprsf) instead of the surface one")
     a = ap.parse_args()
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     jobs, d = [], d0
     while d <= d1:
-        jobs += day_jobs(d, a.lag); d += timedelta(days=1)
+        jobs += [j + (a.levels,) for j in day_jobs(d, a.lag)]; d += timedelta(days=1)
     rows = []
     with ThreadPoolExecutor(max_workers=12) as ex:
         for i, r in enumerate(ex.map(job, jobs)):
@@ -159,9 +194,10 @@ def main():
                 print(f"{i}/{len(jobs)} files, {len(rows)} rows", flush=True)
     os.makedirs("export", exist_ok=True)
     rows.sort(key=lambda r: (r["date"], r["kind"], r["valid_pt"], r["point"]))
-    with open(f"export/{a.year}{a.tag}_hrrr.csv", "w", newline="") as f:
+    name = f"export/{a.year}{a.tag}_hrrr{'_prs' if a.levels else ''}.csv"
+    with open(name, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["date"]); w.writeheader(); w.writerows(rows)
-    print(f"wrote {len(rows)} rows")
+    print(f"wrote {len(rows)} rows to {name}")
 
 
 if __name__ == "__main__":
