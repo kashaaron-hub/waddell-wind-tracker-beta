@@ -22,33 +22,33 @@
   "eddy days": {
    "days": 269,
    "good_rate": 10.0,
-   "green_coverage": 33.3,
-   "green_days": 11,
+   "green_coverage": 0.0,
+   "green_days": 0,
    "greens_right": null,
    "red_miss": 29.6
   },
   "overall": {
    "days": 975,
    "good_rate": 49.6,
-   "green_coverage": 68.4,
-   "green_days": 355,
-   "greens_right": 93.2,
+   "green_coverage": 66.5,
+   "green_days": 344,
+   "greens_right": 93.6,
    "red_miss": 6.0
   },
   "spring clearing": {
    "days": 402,
    "good_rate": 57.0,
-   "green_coverage": 70.7,
-   "green_days": 168,
-   "greens_right": 96.4,
+   "green_coverage": 68.6,
+   "green_days": 163,
+   "greens_right": 96.3,
    "red_miss": 4.4
   },
   "summer thermal": {
    "days": 573,
    "good_rate": 44.5,
-   "green_coverage": 66.3,
-   "green_days": 187,
-   "greens_right": 90.4,
+   "green_coverage": 64.7,
+   "green_days": 181,
+   "greens_right": 91.2,
    "red_miss": 7.5
   }
  }

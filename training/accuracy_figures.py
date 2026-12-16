@@ -30,9 +30,16 @@ RED_TARGET, GREEN_TARGET = 0.06, 0.94
 
 
 def figures(df, pr, red, grn, good):
+    """Figures as the rider experiences them, which means the live rules apply.
+
+    The scoreboard model has no never-green-on-eddy rule -- that lives in
+    summer_ml._status() -- so on corrected labels it greens 11 eddy mornings. The live
+    model greens none. Apply the rule here, or the eddy row describes a model nobody runs.
+    """
+    eddy = S.day_types(df).get("eddy days", np.zeros(len(df), bool))
     out = {}
     for name, m in {"overall": np.ones(len(df), bool), **S.day_types(df)}.items():
-        g = (pr >= grn) & m
+        g = (pr >= grn) & m & ~eddy
         r = (pr < red) & m
         isgood = (good == 1) & m
         out[name] = {
