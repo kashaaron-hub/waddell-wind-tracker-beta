@@ -40,10 +40,13 @@ LABEL = {"red": "red miss", "grn": "greens right", "dec": "decided",
 LOWER_BETTER = {"red", "ll"}
 
 
-def one_run(df, cols, seed, miss, green):
+def one_run(df, cols, seed, miss, green, n_cols=1):
     d = df.copy()
-    d["_noise"] = np.random.RandomState(seed).normal(size=len(d))
-    c = cols + ["_noise"]
+    rs = np.random.RandomState(seed)
+    names = [f"_noise{i}" for i in range(n_cols)]
+    for nm in names:
+        d[nm] = rs.normal(size=len(d))
+    c = cols + names
     good = d.good.values.astype(int)
     pr = S.loyo(d, c)
     th = S.loyo_cutoffs(d, c, miss, green)
@@ -56,6 +59,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", required=True)
     ap.add_argument("--seeds", type=int, default=12)
+    ap.add_argument("--cols", type=int, default=1,
+                    help="noise columns per run; match the candidate's column count")
     ap.add_argument("--months", default="4-9")
     ap.add_argument("--miss", type=float, default=0.05)
     ap.add_argument("--green", type=float, default=0.90)
@@ -77,8 +82,10 @@ def main():
     base = {"red": s["red_miss"], "grn": s["green_right"], "dec": s["decided"],
             "rgt": s["right"], "ll": log_loss(good, pr)}
 
-    runs = [one_run(df, cols, seed, a.miss, a.green) for seed in range(1, a.seeds + 1)]
-    print(f"{len(df)} days, {len(cols)} features, {a.seeds} null seeds")
+    runs = [one_run(df, cols, seed, a.miss, a.green, a.cols)
+            for seed in range(1, a.seeds + 1)]
+    print(f"{len(df)} days, {len(cols)} features, {a.seeds} null seeds, "
+          f"{a.cols} noise column(s) per run")
     print(f"{'':14s} {'baseline':>9s} {'null mean':>10s} {'sd':>8s} {'null range':>16s}")
     null = {}
     for k in KEYS:
