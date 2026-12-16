@@ -11,14 +11,16 @@ import os
 from datetime import datetime
 
 import requests
+from . import figures as FG
 
 AI_MODEL = os.environ.get("AI_MODEL", "claude-haiku-5-5")
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
-# Why each signal matters — the teaching part. Numbers here come from the 2026 season vs Waddell Bluff.
+# Why each signal matters — the teaching part. Every number is generated from the six corrected
+# seasons by training/check_figures.py and pulled in through `figures`; none is typed here.
 LESSONS = {
     "buoy_nw": ("Buoy 46012 sits offshore of Pigeon Point. If it already reads 8+ kt from the NW by 9am, the big-scale "
-                "NW flow is in place before the afternoon sea breeze adds to it. In 2026 that test alone called 79% of days right."),
+                "NW flow is in place before the afternoon sea breeze adds to it." + FG.buoy_rule_sentence()),
     "hmb_south": ("A southerly at Half Moon Bay means the coastal eddy, the counter-clockwise swirl out of Monterey Bay, "
                   "has pushed north past Waddell and is fighting the NW flow. Over Apr–Sep 2021–26, 37 of 258 days "
                   "(14%) with a 9am southerly at Half Moon Bay turned into a session, vs 66% otherwise."),
@@ -27,14 +29,13 @@ LESSONS = {
     "estimate": ("There's no free sensor on the beach, so the app estimates Bluff wind from the buoys, Half Moon Bay and "
                  "time of day. It was fitted to iKitesurf's Waddell Bluff readings and is usually within about 3 kt."),
     "gradient": ("SFO minus Sacramento pressure measures the push from the cool ocean toward the hot Central Valley, the "
-                 "engine of the sea breeze. On 2026 good days it was ~1.9 mb at 9am and ~3 mb by 3pm, so a low morning "
-                 "number isn't a deal-breaker on its own."),
+                 "engine of the sea breeze." + FG.gradient_sentence()),
     "inversion": ("The Oakland weather balloon shows how warm the air is above the marine layer. A strong, shallow "
-                  "inversion caps the fog and can keep the coast socked in; 2026 good days had a weak one (+2°F) and bad "
-                  "days a strong one (+10°F)."),
-    "persistence": ("Summer patterns tend to repeat: in 2026 a good day was followed by another good day 75% of the "
-                    "time, a bad day by a good day only 23% of the time."),
-    "season": "Each month has its own base rate; in 2026, May and July were the windiest months at the Bluff.",
+                  "inversion caps the fog and can keep the coast socked in." + FG.inversion_sentence()),
+    "persistence": ("Summer patterns tend to repeat: " + (FG.persistence_sentence() or "")
+                    + ", measured at the Bluff."),
+    "season": ("Each month has its own base rate at the Bluff; May is the windiest and September the "
+               "weakest over the six seasons on record."),
     "fog": ("The GOES-West satellite's cloud mask shows where the marine layer is every 5 minutes. When the coast "
             "from Año Nuevo to Waddell clears while the fog bank holds offshore, the land heats, the pressure "
             "difference sharpens and the NW flow accelerates around the point. Fog swirling north out of Monterey "
@@ -149,7 +150,7 @@ def template_notes(status, phase, review=None):
             c = checks.get(cid)
             if c:
                 how.append(f"{c['label']}: {c['detail']}. " + LESSONS[cid])
-        watch = ["Half Moon Bay picking up from the NW: in 2026 it led the Bluff by about an hour (median).",
+        watch = [FG.hmb_lead_sentence() or "Half Moon Bay picking up from the NW: it leads the Bluff.",
                  "Buoy 46012 trend: rising NW wind through the late morning is the build you want."]
     else:
         headline = m2["headline"]

@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 from . import config as C
 from . import accuracy
+from . import figures as FG
 
 PT = ZoneInfo("America/Los_Angeles")
 MPH = 1.15078
@@ -79,6 +80,8 @@ def bluff_estimate(b12, b42, hmb, now_pt):
     return {"mph": round(est, 1), "kt": round(est / MPH, 1), "sources": len(ests),
             "typical_error_mph": 3.5, "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"}
 
+
+_BUOY_RULE = FG.buoy_rule()          # generated; was a figure typed from the 2026 season alone
 
 # ---------------------------------------------------------------- calibrated chances (2026 replay vs iKitesurf Bluff, May–Aug)
 # (good days, similar days) for each morning call. Small samples are shown to the user as "x of y days".
@@ -269,7 +272,8 @@ def wfm2(raw, base, now_pt, winter=False):
         chk("b42_south", "Monterey Bay buoy not southerly", None if b42.get("direction_deg") is None else not b42_south,
             f"46042 {f1(b42.get('speed_kt'))} kt @ {b42.get('direction_deg', '—')}°"),
         chk("buoy_nw", "Buoy 46012 ≥ 8 kt NW", None if b12.get("speed_kt") is None else buoy_nw,
-            f"{f1(b12.get('speed_kt'))} kt @ {b12.get('direction_deg', '—')}° (9am rule: right 83% of 2026 days)"),
+            f"{f1(b12.get('speed_kt'))} kt @ {b12.get('direction_deg', '—')}°"
+            + (f" ({_BUOY_RULE})" if _BUOY_RULE else "")),
         chk("estimate", "Estimated Bluff ≥ 14.5 kt", None if est is None else est_go,
             "—" if est is None else f"≈ {est['kt']} kt ({est['mph']} mph) ± ~3 kt"),
     ]
@@ -359,8 +363,14 @@ def wfm2(raw, base, now_pt, winter=False):
 
 
 # ---------------------------------------------------------------- WWF-NDF-1 (next-day forecast)
-MONTH_BASE = {3: 0.35, 4: 0.40, 5: 0.57, 6: 0.43, 7: 0.55, 8: 0.39, 9: 0.35}   # 2026 Bluff good-day rate
-P_AFTER_GOOD, P_AFTER_BAD = 0.75, 0.23                                       # 2026 May–Aug persistence
+# Generated from all six corrected seasons (training/check_figures.py). These were typed from the
+# 2026 season alone and were still driving the chance a season later: 2026 read June at 43% and July
+# at 55%, six seasons read them at 51% and 49%. The fallbacks are the six-season averages, used only
+# if check_figures.json is missing.
+MONTH_BASE = {m: (FG.month_good_rate(m) or d) for m, d in
+              {3: 0.49, 4: 0.55, 5: 0.61, 6: 0.51, 7: 0.49, 8: 0.50, 9: 0.32}.items()}
+_PG, _PB = FG.persistence()
+P_AFTER_GOOD, P_AFTER_BAD = _PG or 0.70, _PB or 0.30
 
 
 def ndf1_winter(raw, now_pt):
@@ -448,13 +458,15 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
                     + ". Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate."),
         "checks": [
             chk("persistence", "Today's session", None if today_good is None else today_good,
-                "good today → 75% next day; bad today → 23% (2026)" if today_good is not None else "today's outcome unknown"),
-            chk("season", "Season base rate", month_p >= 0.45, f"{int(month_p * 100)}% of {tomorrow:%B} days were good in 2026"),
+                (FG.persistence_sentence() or f"good today → {P_AFTER_GOOD * 100:.0f}% next day")
+                if today_good is not None else "today's outcome unknown"),
+            chk("season", "Season base rate", month_p >= 0.45,
+                FG.month_sentence(tomorrow.month) or f"{int(month_p * 100)}% of {tomorrow:%B} days were good"),
             chk("forecast", "Forecast wind", None if not hours else adj > 0, why),
         ],
         "check_back": "9:00 AM",
         "windows": Z.forecast_windows(hours) if hours else [],
-        "calibration": "Heuristic: persistence + season are calibrated on 2026; forecast weighting not yet backtested.",
+        "calibration": "Heuristic: persistence and season are measured over six seasons of Bluff data; forecast weighting not yet backtested.",
     }
 
 

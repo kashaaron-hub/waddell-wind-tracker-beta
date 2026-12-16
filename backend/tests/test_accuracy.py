@@ -1,4 +1,5 @@
 """The track-record line on the model card."""
+import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -46,3 +47,44 @@ def test_missing_engine_is_silent_not_an_error():
 def test_station_rules_show_their_own_recorded_numbers():
     line = accuracy.line("station_rules", AUG)
     assert "56% of good days" in line          # the fallback's real weakness, not hidden
+
+
+# ---------------------------------------------------------------- generated per-check figures
+def test_no_single_season_figures_are_typed_into_the_page():
+    """The per-check numbers must come from check_figures.json, not from a constant.
+
+    Every one of these was typed from the 2026 tuning season and was still on the page a season
+    later, after the truth fixes had overtaken it (queue item 8).
+    """
+    import re
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bad = []
+    for name in ("waddell/models.py", "waddell/summaries.py"):
+        for i, line in enumerate(open(os.path.join(base, name)), 1):
+            if line.lstrip().startswith("#"):
+                continue                               # a comment may cite what it replaced
+            if re.search(r'"[^"]*\b(?:in |of )?2026\b[^"]*%', line) or \
+               re.search(r'%[^"]*\b2026\b[^"]*"', line):
+                bad.append(f"{name}:{i} {line.strip()[:90]}")
+    assert not bad, "single-season figures typed into a rider-facing string:\n" + "\n".join(bad)
+
+
+def test_figures_survive_a_missing_file():
+    from waddell import figures as FG
+    saved = FG.CHECKS
+    try:
+        FG.CHECKS = {}
+        assert FG.buoy_rule() is None and FG.hmb_lead_sentence() is None
+        assert FG.month_sentence(6) is None and FG.persistence_sentence() is None
+        assert FG.persistence() == (None, None) and FG.month_good_rate(6) is None
+        assert FG.gradient_sentence() == "" and FG.inversion_sentence() == ""
+        assert FG.buoy_rule_sentence() == ""
+    finally:
+        FG.CHECKS = saved
+
+
+def test_generated_check_figures_cover_six_seasons():
+    from waddell import figures as FG
+    assert FG.CHECKS.get("seasons") == [2021, 2022, 2023, 2024, 2025, 2026]
+    assert FG.CHECKS["season"]["month"]["7"]["days"] > 100
+    assert 0 < FG.persistence()[1] < FG.persistence()[0] < 1
