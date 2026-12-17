@@ -65,6 +65,11 @@ def main():
     ap.add_argument("--miss", type=float, default=0.05)
     ap.add_argument("--green", type=float, default=0.90)
     ap.add_argument("--live-features", action="store_true")
+    ap.add_argument("--drop", default="",
+                    help="candidate columns to remove before measuring the floor. The null "
+                         "baseline must NOT contain the candidate: if it does, this measures "
+                         "candidate+noise against candidate and the gain vanishes silently "
+                         "(2026-12-17).")
     ap.add_argument("--judge", default="",
                     help="candidate figures to place against the null, e.g. red=0.056,ll=0.319")
     a = ap.parse_args()
@@ -72,8 +77,16 @@ def main():
     df = pd.read_pickle(a.table)
     lo, hi = map(int, a.months.split("-"))
     df = df[pd.to_datetime(df.date).dt.month.between(lo, hi)].reset_index(drop=True)
+    drop = [c for c in a.drop.split(",") if c]
+    missing = [c for c in drop if c not in df.columns]
+    if missing:
+        raise SystemExit(f"--drop names columns the table does not have: {missing}")
+    df = df.drop(columns=drop)
     excl = (S.NOT_LIVE + S.BAND) if a.live_features else []
     cols = S.base_features(df, exclude=excl)
+    if drop:
+        print(f"dropped {len(drop)} candidate column(s) before measuring the floor: "
+              f"{', '.join(drop)}")
 
     good = df.good.values.astype(int)
     pr = S.loyo(df, cols)
