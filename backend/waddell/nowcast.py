@@ -18,6 +18,20 @@ ASOS = ["KHAF", "KSFO", "KMRY", "KSQL", "KPAO", "KOAK"]
 BUOYS = ["46042", "46026"]
 
 
+def _accuracy_line():
+    """Generated from the model's own held-out figures, never typed.
+
+    The typed line said "red missed 3%... zone pair right 85%" from a build on truth that was
+    corrected twice since. Figures live in the artifact (training/nowcast/build_nowcast.py).
+    """
+    t = _model().get("test")
+    if not t:
+        return "Tested on past summers; see the model card."
+    return (f"Tested on past summers (each season predicted by the other five): red missed "
+            f"{t['red_miss']:.0f}% of rideable times; green was right {t['green_right']:.0f}%; "
+            f"the zone pair was right {t['zone_pair_right']:.0f}%.")
+
+
 def _model():
     global _M
     if _M is None:
@@ -117,4 +131,4 @@ def nowcast(inputs, now_pt, sunset_pt):
             "zone_pair": names, "zone_label": label, "zone_probs": {Z.ZONES[i]: round(float(p[i]) * 100) for i in range(4)},
             "kite_text": kite, "sources": used,
             "basis": "Live estimate from buoys 46042 & 46026 and 6 coastal airports, trained on 6 summers of Bluff readings. Not a forecast.",
-            "accuracy": "Tested on past summers: red missed 3% of rideable times; green was right 92%; the zone pair was right 85%."}
+            "accuracy": _accuracy_line()}

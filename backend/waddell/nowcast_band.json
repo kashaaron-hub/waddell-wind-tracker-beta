@@ -1,0 +1,76 @@
+{
+ "built": "training/nowcast/build_nowcast.py",
+ "truth": "corrected 2026-12-15",
+ "held_out": {
+  "half_hours": 21618,
+  "red_miss": 2.4,
+  "red_right": 98.36,
+  "green_right": 92.2,
+  "decided": 75.51,
+  "right": 89.68,
+  "cutoff_red_mean": 0.04,
+  "cutoff_green_mean": 0.749,
+  "auc": 0.9619,
+  "mph_med_err": 2.18,
+  "zone_pair_right": 94.49
+ },
+ "shipped_in_sample": {
+  "half_hours": 21618,
+  "red_miss": 0.5,
+  "red_right": 99.65,
+  "green_right": 96.98,
+  "decided": 75.68,
+  "right": 94.54,
+  "auc": 0.9861
+ },
+ "band": [
+  {
+   "band_mph": 0,
+   "share_in_band": 0.0,
+   "in_band_right": null,
+   "in_band_auc": null,
+   "outside_right": 89.7,
+   "outside_auc": 0.962
+  },
+  {
+   "band_mph": 1,
+   "share_in_band": 6.8,
+   "in_band_right": 61.8,
+   "in_band_auc": 0.643,
+   "outside_right": 91.7,
+   "outside_auc": 0.97
+  },
+  {
+   "band_mph": 2,
+   "share_in_band": 14.1,
+   "in_band_right": 63.8,
+   "in_band_auc": 0.671,
+   "outside_right": 93.9,
+   "outside_auc": 0.978
+  },
+  {
+   "band_mph": 3,
+   "share_in_band": 21.2,
+   "in_band_right": 66.9,
+   "in_band_auc": 0.719,
+   "outside_right": 95.8,
+   "outside_auc": 0.984
+  },
+  {
+   "band_mph": 4,
+   "share_in_band": 28.6,
+   "in_band_right": 70.6,
+   "in_band_auc": 0.768,
+   "outside_right": 97.3,
+   "outside_auc": 0.988
+  },
+  {
+   "band_mph": 5,
+   "share_in_band": 35.8,
+   "in_band_right": 74.1,
+   "in_band_auc": 0.811,
+   "outside_right": 98.4,
+   "outside_auc": 0.992
+  }
+ ]
+}
