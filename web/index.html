@@ -255,16 +255,22 @@ function render(s, source) {
 
   // Now at the Bluff (live sensors, shown in every model view)
   const nw = s.now;
-  // hidden until its accuracy is confirmed; test view: add ?now=1 to the page address
-  const nowTest = new URLSearchParams(location.search).has("now");
-  $("nowCard").hidden = !(nw && nowTest);
+  // Shown from 2026-12-18, with the "too close to tell" band: within 2 mph of the rideable line
+  // the live estimate is near a coin flip, so it is not called either way (band_note says so).
+  $("nowCard").hidden = !nw;
   if (nw) {
     $("nowCard").className = "card wide nowcard " + (nw.status === "orange" ? "mid" : nw.status);
     $("nowVal").textContent = nw.headline;
-    ok($("nowZone"), nw.status === "green", nw.status === "unknown" ? "offline" : `${nw.rideable_pct}% rideable`, nw.status === "red");
-    $("nowRange").textContent = nw.zone_probs ? `Light ${nw.zone_probs.light}% · Normal ${nw.zone_probs.normal}% · Nuking ${nw.zone_probs.nuking}%` : "";
-    $("nowKite").textContent = nw.kite_text || "";
-    $("nowNote").textContent = [nw.basis, nw.accuracy, "Kite guide assumes an 80 kg rider on a surfboard.", nw.caveat].filter(Boolean).join(" ");
+    const tag = nw.too_close ? "too close to tell"
+      : nw.status === "unknown" ? "offline" : `${nw.rideable_pct}% rideable`;
+    ok($("nowZone"), nw.status === "green" && !nw.too_close, tag, nw.status === "red");
+    // whole mph: the estimate's typical error is about 2 mph, so a decimal would be false precision
+    const est = nw.est_mph == null ? "" : `Estimate ~${Math.round(nw.est_mph)} mph`;
+    const zp = nw.zone_probs ? `Light ${nw.zone_probs.light}% · Normal ${nw.zone_probs.normal}% · Nuking ${nw.zone_probs.nuking}%` : "";
+    $("nowRange").textContent = [est, zp].filter(Boolean).join(" · ");
+    $("nowKite").textContent = nw.too_close ? "" : (nw.kite_text || "");
+    $("nowNote").textContent = [nw.band_note, nw.basis, nw.accuracy,
+      nw.too_close ? null : "Kite guide assumes an 80 kg rider on a surfboard.", nw.caveat].filter(Boolean).join(" ");
   }
 
   // Rest-of-day outlook (live models) or tomorrow's windows (NDF-1)
@@ -273,8 +279,16 @@ function render(s, source) {
   let chips = [];
   if (m.outlook && m.outlook.length) {
     const kz = { light: "12m", normal: "9–10m", nuking: "5–8m" };     // default rider (80 kg, surfboard)
-    chips = m.outlook.map(w => chip(w.likely, `<b>${w.label}</b> ${zl[w.likely]} ${w[w.likely]}%${kz[w.likely] ? " · " + kz[w.likely] : ""}`,
-      `Light ${w.light}% · Normal ${w.normal}% · Nuking ${w.nuking}% · not enough ${w.none}% (how ${w.label} went on past days that looked like now)`));
+    // Planning readout beside each window (2026-12-18): expected strength and the chance it nukes.
+    // These do not decide anything -- the zone and percentage above come from the model in charge.
+    const st = (s.window_strength || {}).windows || {};
+    chips = m.outlook.map(w => {
+      const sw = st[w.window];
+      const plan = sw ? ` · ~${Math.round(sw.avg_mph)} mph${sw.nuke_pct >= 10 ? ` · nuking ${sw.nuke_pct}%` : ""}` : "";
+      return chip(w.likely, `<b>${w.label}</b> ${zl[w.likely]} ${w[w.likely]}%${kz[w.likely] ? " · " + kz[w.likely] : ""}${plan}`,
+        `Light ${w.light}% · Normal ${w.normal}% · Nuking ${w.nuking}% · not enough ${w.none}% (how ${w.label} went on past days that looked like now)`
+        + (sw ? ` — expected about ${Math.round(sw.avg_mph)} mph, ${sw.nuke_pct}% chance it nukes (planning only, typical error about 2 mph)` : ""));
+    });
     chips.unshift(chip("none", "Rest of today:"));
   } else if (m.windows && m.windows.length) {
     chips = m.windows.map(w => chip(w.zone, `<b>${w.label}</b> ${w.zone_label}${w.zone !== "none" ? ` ~${w.avg_mph} mph${w.kite ? " · " + w.kite.text : ""}` : ""}`));

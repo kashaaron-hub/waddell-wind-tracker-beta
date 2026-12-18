@@ -54,3 +54,53 @@ def test_the_near_line_band_is_recorded_and_shows_the_blind_spot():
     assert band[2]["in_band_right"] < band[2]["outside_right"] - 10, \
         "band table no longer shows a near-line blind spot -- re-check before trusting it"
     assert band[2]["in_band_auc"] < 0.8
+
+
+# --- what riders see (approved 2026-12-18) ------------------------------------------------
+# The panel was unhidden with a "too close to tell" band. These pin the two things that could
+# quietly go wrong: a reading inside the band being called anyway, and the band's explanation
+# drifting away from the figures that sized it.
+
+def _inputs(b42, b26, haf, now_pt):
+    from datetime import timedelta, timezone
+    t0 = now_pt.astimezone(timezone.utc) - timedelta(minutes=30)
+
+    def ser(spd, d, n, step, gust=None):
+        return [{"observed_at": (t0 - timedelta(minutes=step * i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 "speed_kt": spd, "direction_deg": d, "gust_kt": gust, "temp_f": 60}
+                for i in range(n)]
+    from waddell import nowcast as NC
+    return {"buoys": {"46042": ser(*b42, 60, 10, gust=b42[0] + 4),
+                      "46026": ser(*b26, 60, 10, gust=b26[0] + 4)},
+            "asos": {s: ser(*(haf if s == "KHAF" else (10, 300)), 30, 20) for s in NC.ASOS}}
+
+
+def test_a_reading_inside_the_band_is_not_called_either_way():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from waddell import nowcast as NC
+    pt = ZoneInfo("America/Los_Angeles")
+    now_pt = datetime(2026, 6, 20, 15, tzinfo=pt)
+    sunset = now_pt.replace(hour=20, minute=30)
+    seen = []
+    for spd in range(6, 26):                       # sweep the plausible range for an edge reading
+        r = NC.nowcast(_inputs((spd, 305), (spd + 2, 315), (spd - 4, 310), now_pt), now_pt, sunset)
+        seen.append(r)
+        if r.get("too_close"):
+            assert r["status"] == "orange", "a reading inside the band was still called"
+            assert abs(r["est_mph"] - NC.RIDE_MPH) <= NC.BAND_MPH
+            assert "too close to tell" in r["headline"].lower()
+            assert r["kite_text"] is None or r["kite_text"] == ""
+            assert r["band_note"] and "%" in r["band_note"]
+    assert any(r.get("too_close") for r in seen), "no reading in the sweep landed in the band"
+    assert all(r.get("est_mph") is not None for r in seen), "the panel lost its mph estimate"
+
+
+def test_the_band_note_quotes_the_artifact_not_a_typed_figure():
+    from waddell import nowcast as NC
+    inside, outside, share = NC._band_figures()
+    assert inside is not None, "band table missing the shipped band width"
+    note = NC._band_note()
+    assert f"{inside:.0f}%" in note and f"{outside:.0f}%" in note
+    assert inside < outside - 10

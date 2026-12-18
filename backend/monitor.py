@@ -161,7 +161,8 @@ def history_record(s, now_pt):
                           if (sm := s.get("summer_ml")) else None),
             "winter_dir": winter_dir_check(s),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
-            "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair")] for w, v in r["windows"].items()}
+            "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
+                                      v.get("avg_mph"), v.get("nuke_pct")] for w, v in r["windows"].items()}
                               for c, r in (sc.get("calls") or {}).items()} if (sc := s.get("summer_calls")) else None)}
 
 
@@ -191,6 +192,7 @@ def main():
         s["summer_ml"] = SML.run(now_pt, sounding={"marine_layer_ft": (s.get("inversion") or {}).get("marine_layer_ft")}, state=state,
                                  history_dir=os.path.join(OUT_DIR, "history"))
         s["summer_calls"] = SML.run_calls(now_pt, state, s.get("summer_ml"))
+        s["window_strength"] = SML.strength_readout(s["summer_calls"])
     except Exception as e:
         print(f"Summer model (shadow) failed: {type(e).__name__}: {e}")
     try:                     # engine switch: which engine drives the day call (default: the live rules)

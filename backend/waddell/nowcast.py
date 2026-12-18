@@ -18,6 +18,21 @@ ASOS = ["KHAF", "KSFO", "KMRY", "KSQL", "KPAO", "KOAK"]
 BUOYS = ["46042", "46026"]
 
 
+# "Too close to tell": within this many mph of the rideable line the live estimate is close to a
+# coin flip (measured 2026-12-18, nowcast_band.json). The width is a display choice; the figures
+# quoted beside it are read from the artifact, never typed.
+BAND_MPH = 2.0
+RIDE_MPH = 16.7
+
+
+def _band_figures():
+    """(right inside the band, right outside it, share of half-hours in it) at BAND_MPH."""
+    for r in _model().get("band") or []:
+        if r["band_mph"] == BAND_MPH and r.get("in_band_right") is not None:
+            return r["in_band_right"], r["outside_right"], r["share_in_band"]
+    return None, None, None
+
+
 def _accuracy_line():
     """Generated from the model's own held-out figures, never typed.
 
@@ -96,6 +111,17 @@ def features(inputs, now_pt):
     return f, used
 
 
+def _band_note():
+    """Why a reading near the line is not called, in the numbers that sized the band."""
+    ib, ob, share = _band_figures()
+    if ib is None:
+        return (f"Within {BAND_MPH:g} mph of the rideable line this estimate is close to a coin "
+                f"flip, so it is not called either way.")
+    return (f"Within {BAND_MPH:g} mph of the rideable line this estimate was right "
+            f"{ib:.0f}% of the time on past summers, against {ob:.0f}% outside it — about one "
+            f"reading in {round(100 / share)} lands here, and those are not called either way.")
+
+
 def nowcast(inputs, now_pt, sunset_pt):
     if not inputs:
         return None
@@ -111,6 +137,11 @@ def nowcast(inputs, now_pt, sunset_pt):
     p = M["model"].predict_proba(x)[0]               # none, light, normal, nuking
     p_ride = float(p[1:].sum())
     status = "red" if p_ride < M["red_below"] else "green" if p_ride >= M["green_from"] else "orange"
+    # The estimate, and the band around the rideable line where it is not worth trusting.
+    est = float(M["mph_model"].predict(x)[0]) if M.get("mph_model") is not None else None
+    too_close = est is not None and abs(est - RIDE_MPH) <= BAND_MPH
+    if too_close:
+        status = "orange"
     pz = p[1:] / max(p[1:].sum(), 1e-9)
     top = int(pz.argmax()) + 1
     nb = 2 if top in (1, 3) else (1 if pz[0] > pz[2] else 3)
@@ -121,7 +152,10 @@ def nowcast(inputs, now_pt, sunset_pt):
     k_top = Z.kite(Z.ZONES[top], rep[Z.ZONES[top]], rep[Z.ZONES[top]] + Z.SPREAD_MPH)
     k_alt = Z.kite(Z.ZONES[nb], rep[Z.ZONES[nb]], rep[Z.ZONES[nb]] + Z.SPREAD_MPH)
     kite = f"Rig the {k_top['text']}, have the {k_alt['text']} ready" if k_alt and k_alt["text"] != k_top["text"] else f"Rig the {k_top['text']}"
-    if status == "red":
+    if too_close:
+        # No kite advice on a reading we are not calling: 64% right here against 94% outside.
+        headline, kite = "Too close to tell · right on the edge", None
+    elif status == "red":
         headline, kite = "Not rideable right now", None
     elif status == "orange":
         headline = f"Could go either way · if it's on: {label}"
@@ -129,6 +163,8 @@ def nowcast(inputs, now_pt, sunset_pt):
         headline = f"Rideable · likely {label}"
     return {"status": status, "headline": headline, "rideable_pct": round(p_ride * 100),
             "zone_pair": names, "zone_label": label, "zone_probs": {Z.ZONES[i]: round(float(p[i]) * 100) for i in range(4)},
+            "est_mph": None if est is None else round(est, 1), "too_close": bool(too_close),
+            "band_note": _band_note() if too_close else None,
             "kite_text": kite, "sources": used,
             "basis": "Live estimate from buoys 46042 & 46026 and 6 coastal airports, trained on 6 summers of Bluff readings. Not a forecast.",
             "accuracy": _accuracy_line()}

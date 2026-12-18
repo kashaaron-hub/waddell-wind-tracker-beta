@@ -106,3 +106,41 @@ def test_strength_is_not_presented_as_a_warning():
     for call, w, s in _strength_blocks():
         assert "warning" in s.get("display", ""), f"{call}/{w} strength has no display note"
         assert s["display"].startswith("planning readout")
+
+
+def test_the_live_path_returns_the_strength_readout_and_the_call_ignores_it():
+    """Approved for display 2026-12-18. The readout rides alongside the call; it must not change it."""
+    from waddell import summer_ml as SM
+    if not any(True for _ in _strength_blocks()):
+        pytest.skip("bundle has no strength blocks")
+    feats = SM.features({}, date(2025, 7, 1))
+    r = SM._predict_call("morning", feats, None)
+    assert r and r["windows"]
+    for w, v in r["windows"].items():
+        assert v["avg_mph"] is not None and 0 < v["avg_mph"] < 60, f"{w} has no strength estimate"
+        assert 0 <= v["nuke_pct"] <= 100
+    # the call is a function of the zone model alone: stripping the readout changes nothing
+    bundle = SM._windows_model()
+    saved = {w: m.pop("strength") for w, m in bundle["calls"]["morning"]["windows"].items()}
+    try:
+        bare = SM._predict_call("morning", feats, None)
+    finally:
+        for w, m in bundle["calls"]["morning"]["windows"].items():
+            m["strength"] = saved[w]
+    for w, v in bare["windows"].items():
+        assert v["status"] == r["windows"][w]["status"]
+        assert v["rideable_pct"] == r["windows"][w]["rideable_pct"]
+        assert "avg_mph" not in v
+
+
+def test_strength_readout_picks_the_latest_call():
+    from waddell import summer_ml as SM
+    calls = {"calls": {
+        "morning": {"as_of": "9:00", "windows": {"midday": {"avg_mph": 15.0, "nuke_pct": 3}}},
+        "midday": {"as_of": "12:30", "windows": {"afternoon": {"avg_mph": 22.0, "nuke_pct": 31}}}}}
+    out = SM.strength_readout(calls)
+    assert out["call"] == "midday" and out["as_of"] == "12:30"
+    assert out["windows"] == {"afternoon": {"avg_mph": 22.0, "nuke_pct": 31}}
+    assert SM.strength_readout({"calls": {}}) is None
+    # a call whose windows carry no strength is skipped, not reported empty
+    assert SM.strength_readout({"calls": {"morning": {"windows": {"midday": {"status": "red"}}}}}) is None

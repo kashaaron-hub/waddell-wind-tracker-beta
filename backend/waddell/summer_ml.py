@@ -454,6 +454,8 @@ def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
     return res
 
 
+NUKE_I = 3            # zone index of "nuking" in ZN
+
 # ---------------------------------------------------------------- window outlook for every named call (shadow)
 WIN_FILE = os.path.join(os.path.dirname(__file__), "summer_windows.joblib")
 CALLS_VERSION = 9              # bump to drop a day's cached calls after a fix
@@ -499,11 +501,42 @@ def _predict_call(call, feats, now_feats, eddy=None):
         pz = p[1:] / max(p[1:].sum(), 1e-9)
         top = int(pz.argmax()) + 1
         nb = 2 if top in (1, 3) else (1 if pz[0] > pz[2] else 3)
-        out[w] = {"status": status, "status_old": status_old, "rideable_pct": round(calibrated(ride, m.get("calib")) * 100),
+        st = m.get("strength")
+        if st:
+            # Planning readout only: expected strength and the chance the window nukes. Neither
+            # touches the call -- the status above is unchanged by them.
+            raw_nuke = float(p[NUKE_I])
+            extra = {"avg_mph": round(float(st["mph_model"].predict(X)[0]), 1),
+                     "nuke_pct": round(calibrated(raw_nuke, st.get("nuke_calib")) * 100)}
+        else:
+            extra = {}
+        out[w] = {**extra, "status": status, "status_old": status_old, "rideable_pct": round(calibrated(ride, m.get("calib")) * 100),
                   "raw_rideable_pct": round(ride * 100, 1), "probs": {ZN[i]: round(float(p[i]) * 100) for i in range(4)},
                   "zone_pair": [ZN[i] for i in sorted({top, nb})]}
     missing = sum(1 for k in c["columns"] if row.get(k) is None or (isinstance(row.get(k), float) and np.isnan(row.get(k))))
     return {"windows": out, "eddy": eddy, "inputs_missing": missing, "inputs_total": len(c["columns"])}
+
+
+def strength_readout(calls):
+    """{window: {avg_mph, nuke_pct}} from the most recent call that produced one, plus as_of.
+
+    A planning readout beside the windows -- expected strength and the chance a window nukes.
+    It says nothing about whether the day is on: the call stays with whichever engine is in
+    charge, and these numbers are not consulted by it. Held-out figures are in the bundle
+    (training/windows/build_strength.py); nothing here is read from a typed figure.
+    """
+    cs = (calls or {}).get("calls") or {}
+    for call in reversed(list(CALL_TIMES)):           # evening, afternoon, midday, morning
+        r = cs.get(call)
+        if not r:
+            continue
+        wins = {w: {"avg_mph": v["avg_mph"], "nuke_pct": v["nuke_pct"]}
+                for w, v in (r.get("windows") or {}).items() if v.get("avg_mph") is not None}
+        if wins:
+            return {"call": call, "as_of": r.get("as_of"), "windows": wins,
+                    "note": "Expected strength and the chance it nukes, for planning. "
+                            "Not part of the call."}
+    return None
 
 
 def run_calls(now_pt, state, morning=None):
