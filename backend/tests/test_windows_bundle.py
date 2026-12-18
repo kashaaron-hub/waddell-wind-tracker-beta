@@ -64,3 +64,45 @@ def test_cutoffs_are_ordered_and_eddy_line_is_not_looser():
             assert 0 <= m["red_below"] < m["green_from"] <= 1.01, f"{call}/{w} cutoffs crossed"
             assert m["red_below_eddy"] <= m["red_below"] + 1e-9, \
                 f"{call}/{w} eddy red line is looser than the main one"
+
+
+# --- strength readout (queue item 3), added 2026-12-18 -------------------------------------
+# Built by training/windows/build_strength.py. Same discipline as the rideable call: the stored
+# figures must be held out, and a readout that cannot beat its own climatology must not ship.
+
+def _strength_blocks():
+    for call, c in _bundle()["calls"].items():
+        for w, m in c["windows"].items():
+            if "strength" in m:
+                yield call, w, m["strength"]
+
+
+def test_strength_blocks_carry_held_out_figures():
+    blocks = list(_strength_blocks())
+    if not blocks:
+        pytest.skip("bundle has no strength blocks")
+    for call, w, s in blocks:
+        assert "held out" in s.get("test_kind", ""), f"{call}/{w} strength has no held-out figures"
+        assert "nested" in s["test_kind"], f"{call}/{w} nuking calibrator is not nested"
+        t = s["test"]
+        assert t["days"] > 300
+
+
+def test_strength_beats_climatology_and_calibration_beats_the_base_rate():
+    blocks = list(_strength_blocks())
+    if not blocks:
+        pytest.skip("bundle has no strength blocks")
+    for call, w, s in blocks:
+        t = s["test"]
+        assert t["mph_med_err"] < t["clim_med_err"], \
+            f"{call}/{w} strength is no better than the month median"
+        assert t["ece_cal"] < t["ece_base"], \
+            f"{call}/{w} nuking chance is no better calibrated than the month base rate"
+        assert t["ece_cal"] <= t["ece_raw"], f"{call}/{w} isotonic made calibration worse"
+
+
+def test_strength_is_not_presented_as_a_warning():
+    """The user's words: a planning readout, never 'too strong to ride'."""
+    for call, w, s in _strength_blocks():
+        assert "warning" in s.get("display", ""), f"{call}/{w} strength has no display note"
+        assert s["display"].startswith("planning readout")
