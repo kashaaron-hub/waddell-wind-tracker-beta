@@ -54,7 +54,9 @@ def buoy(bid, year, months):
                 r = requests.get(f"https://www.ndbc.noaa.gov/data/stdmet/{MONTHS[m-1]}/{bid}{m:x}{year}.txt.gz",
                                  headers=UA, timeout=120)
                 r.raise_for_status()
-                rows += S.parse_ndbc(gzip.decompress(r.content).decode(), max_rows=10**7)
+                # Same reader as the yearly archive: the monthly files share the layout, and the
+                # current season is only ever available here, so without this 2026 has no pressure.
+                rows += S.parse_ndbc_stdmet(gzip.decompress(r.content).decode())
             except Exception as e:
                 print(f"NDBC {bid} {year}-{m:02d}: {e}")
     if not rows:
