@@ -44,7 +44,10 @@ def buoy(bid, year, months):
     try:
         r = requests.get(f"https://www.ndbc.noaa.gov/data/historical/stdmet/{bid}h{year}.txt.gz", headers=UA, timeout=120)
         r.raise_for_status()
-        rows = S.parse_ndbc(gzip.decompress(r.content).decode(), max_rows=10**7)
+        # 2026-12-19: read the yearly archive with the stdmet parser, which keeps PRES/ATMP/WTMP.
+        # parse_ndbc() drops them, so every buoy export so far has been wind-only and the
+        # offshore barometers (46059, 46006) were useless to us even though we fetch the file.
+        rows = S.parse_ndbc_stdmet(gzip.decompress(r.content).decode())
     except Exception:
         for m in months:
             try:
@@ -115,7 +118,9 @@ def main():
     for bid in [b for b in os.environ.get("BUOYS", ",".join(BUOYS)).split(",") if b]:
         rows = buoy(bid, a.year, range(d0.month, d1.month + 1))
         with open(os.path.join(OUT, f"{a.year}{a.tag}_{bid}.csv"), "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["observed_at", "direction_deg", "speed_kt", "gust_kt", "wave_ft", "period_s", "wave_dir_deg"], extrasaction="ignore")
+            w = csv.DictWriter(f, fieldnames=["observed_at", "direction_deg", "speed_kt", "gust_kt", "wave_ft",
+                                              "period_s", "wave_dir_deg", "pressure_mb", "air_temp_c", "water_temp_c"],
+                               extrasaction="ignore")
             w.writeheader(); w.writerows(rows)
         print(f"{bid}: {len(rows)} rows")
 

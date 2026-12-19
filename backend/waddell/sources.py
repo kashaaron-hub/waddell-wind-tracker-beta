@@ -143,6 +143,55 @@ def parse_ndbc(text, max_rows=18):
     return rows
 
 
+def parse_ndbc_stdmet(text, max_rows=10**7):
+    """NDBC *historical* stdmet rows (oldest first), including the fields parse_ndbc drops.
+
+    Added 2026-12-19 for queue item 12: the model has nine pressure-gradient columns and no
+    absolute pressure anywhere, so the North Pacific High is invisible to it. Offshore MSLP
+    lives in these files and nothing in the codebase read it -- parse_ndbc() extracts wind and
+    waves only, which is why "free from a source we already use" still meant unavailable.
+
+    Layout from 2007 on (five time columns, so the same as realtime2 for the wind fields):
+      #YY MM DD hh mm WDIR WSPD GST WVHT DPD APD MWD PRES ATMP WTMP DEWP VIS TIDE
+       0   1  2  3  4   5    6   7    8   9  10  11  12   13   14   15  16   17
+    Missing is 99/999/9999 depending on the field. Rows keep their pressure even when the
+    wind is missing, because a buoy adrift of its anemometer still reports a useful barometer.
+    """
+    def num(t, i, cap):
+        if len(t) <= i:
+            return None
+        try:
+            v = float(t[i])
+        except ValueError:
+            return None
+        return None if v >= cap else v
+
+    rows = []
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        t = line.split()
+        if len(t) < 13:
+            continue
+        try:
+            ts = datetime(int(t[0]), int(t[1]), int(t[2]), int(t[3]), int(t[4]), tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        spd = num(t, 6, 99)
+        rows.append({
+            "observed_at": iso(ts),
+            "direction_deg": int(float(t[5])) if num(t, 5, 999) is not None else None,
+            "speed_kt": round(spd * MS_TO_KT, 1) if spd is not None else None,
+            "gust_kt": round(num(t, 7, 99) * MS_TO_KT, 1) if num(t, 7, 99) is not None else None,
+            "pressure_mb": num(t, 12, 9999),
+            "air_temp_c": num(t, 13, 999),
+            "water_temp_c": num(t, 14, 999),
+        })
+        if len(rows) >= max_rows:
+            break
+    return rows
+
+
 def ndbc_history(buoy, max_rows=18):
     url = f"https://www.ndbc.noaa.gov/data/realtime2/{buoy}.txt"
     try:
