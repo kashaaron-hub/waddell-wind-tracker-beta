@@ -68,6 +68,20 @@ def evaluate(raw, now, season_override=None):
     hist = raw.get("buoy") or []
     b = hist[0] if hist else {}
     spd, wdir, gust = b.get("speed_kt"), b.get("direction_deg"), b.get("gust_kt")
+    # NDBC can keep serving its last row for days after a buoy goes down. On 2026-12-15 46012 froze at
+    # 13.6 kt / 330 deg and every winter call for the next four days was made off that dead reading, with
+    # nothing anywhere flagging it. Treat anything older than STALE_BUOY_H as missing: the models already
+    # handle a missing buoy ("No buoy reading: can't call it") and that is the honest answer.
+    buoy_age_h = None
+    if b.get("observed_at"):
+        try:
+            seen = datetime.fromisoformat(str(b["observed_at"]).replace("Z", "+00:00"))
+            buoy_age_h = (now - seen).total_seconds() / 3600.0
+        except ValueError:
+            buoy_age_h = None
+    buoy_stale = buoy_age_h is not None and buoy_age_h > C.STALE_BUOY_H
+    if buoy_stale:
+        spd = wdir = gust = None
     gust_spread = round(gust - spd, 1) if gust is not None and spd is not None else None
 
     wind_obs = lambda sid: syn.get(sid) or nws.get(sid) or {}       # Synoptic if available, else NWS (KWVI)
@@ -153,7 +167,8 @@ def evaluate(raw, now, season_override=None):
         "buoy": {"speed_kt": spd, "gust_kt": gust, "direction_deg": wdir, "trend_kt": buoy_trend(hist),
                  "threshold_kt": C.WIND_MIN_KT, "dir_range": list(rng),
                  "met": bool(spd is not None and spd >= C.WIND_MIN_KT and in_sector(wdir, rng)),
-                 "observed_at": b.get("observed_at")},
+                 "observed_at": b.get("observed_at"),
+                 "age_h": None if buoy_age_h is None else round(buoy_age_h, 1), "stale": buoy_stale},
         "inversion": {"coast_station": coast_id, "coast_temp_f": coast_t, "coast_dewpoint_f": coast_dew,
                       "mountain_station": ridge_id, "mountain_temp_f": ridge_t, "delta_f": inv,
                       "present": bool(inv is not None and inv > 0), "fog_spread_f": spread,

@@ -71,3 +71,7 @@ def wind_dir(season_name):
 
 # Legacy names used by forecast.py
 WIND_DIR_MIN, WIND_DIR_MAX = DEFAULT_WIND_DIR
+
+# A buoy reading older than this is treated as missing rather than current. NDBC serves the last
+# good row indefinitely after a station fails (46012 froze 2026-12-15 and was still being used on 12-19).
+STALE_BUOY_H = 3.0

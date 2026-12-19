@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from waddell import sources as S
@@ -114,8 +114,16 @@ def test_missing_optional_data_passes_required_fails():
 
 
 # ------------------------------------------------------------------ winter / spring
+def _fresh_buoy(r, when):
+    """raw()'s NDBC block is dated 2026-06-20; a December "now" makes it six months stale, which
+    build_status now (correctly) treats as a missing buoy. Re-stamp it to the test's own clock."""
+    for i, row in enumerate(r["buoy"]):
+        row["observed_at"] = (when - timedelta(minutes=10 * i)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return r
+
+
 def test_winter_rules():
-    s = build_status(at(2026, 12, 10, 13), raw())
+    s = build_status(at(2026, 12, 10, 13), _fresh_buoy(raw(), at(2026, 12, 10, 13)))
     assert s["season"] == "winter" and s["buoy"]["dir_range"] == [280, 345]
     assert s["standby_met"] is None and s["gradient"]["threshold_mb"] == 3.0
     assert any(c["id"] == "gusts" for c in s["checks"]) and s["rules_status"] == "green"
@@ -459,3 +467,25 @@ def test_winter_green_needs_a_second_station():
     only = {"nws": {"KHAF": {}, "KSFO": {}}, "buoy": [{"speed_kt": 21, "direction_deg": 310, "gust_kt": 26}],
             "buoy_46042": []}
     assert M.wfm2(only, {}, t, winter=True)["status"] == "green"
+
+
+def test_stale_buoy_is_treated_as_missing():
+    """NDBC keeps serving a dead station's last row. 46012 froze at 13.6 kt / 330 deg on
+    2026-12-15 and every winter call for the next four days used it. A reading older than
+    config.STALE_BUOY_H must read as missing, not as current."""
+    when = at(2026, 12, 10, 13)
+    fresh = build_status(when, _fresh_buoy(raw(), when))
+    assert fresh["buoy"]["speed_kt"] is not None
+    assert fresh["buoy"]["stale"] is False and fresh["rules_status"] == "green"
+
+    r = raw()
+    old = when - timedelta(hours=26)
+    for i, row in enumerate(r["buoy"]):
+        row["observed_at"] = (old - timedelta(minutes=10 * i)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    s = build_status(when, r)
+    assert s["buoy"]["stale"] is True
+    assert s["buoy"]["speed_kt"] is None and s["buoy"]["direction_deg"] is None
+    assert s["buoy"]["met"] is False
+    assert s["buoy"]["age_h"] > 24
+    # a dead buoy must never leave a green standing
+    assert s["rules_status"] != "green"
