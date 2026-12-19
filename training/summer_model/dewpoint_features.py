@@ -11,7 +11,7 @@ import csv, os, sys, math
 from datetime import datetime, timezone, timedelta, date
 from zoneinfo import ZoneInfo
 import numpy as np, pandas as pd
-sys.path.insert(0, "/home/claude/beta/backend")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backend"))
 from waddell.summer_ml import Series
 PT = ZoneInfo("America/Los_Angeles")
 D = "/tmp/dat"

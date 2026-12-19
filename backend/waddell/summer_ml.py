@@ -37,6 +37,16 @@ MODEL_FILE = os.path.join(os.path.dirname(__file__), "summer_ml.joblib")
 NAN = float("nan")
 
 
+def _at(row, i):
+    """row[i], or None when the row is shorter than i+1.
+
+    Feeds do not all carry every field -- a source that supplies no dewpoint yields a shorter
+    tuple -- and before 2026-12-19 asking for a missing field raised IndexError inside feature
+    building, which would have taken out the whole call.
+    """
+    return row[i] if len(row) > i else None
+
+
 # ---------------------------------------------------------------- series helper (same semantics as training)
 class Series:
     """rows: tuples (t_utc, v1, v2, ...). get(t, i, maxage): newest row at or before t, no older than maxage
@@ -50,7 +60,7 @@ class Series:
     def get(self, t, i, maxage=75):
         j = bisect.bisect_right(self.t, t) - 1
         while j >= 0 and (t - self.t[j]).total_seconds() <= maxage * 60:
-            v = self.r[j][i]
+            v = _at(self.r[j], i)          # a short row means that field is missing, not an error
             if v is not None:
                 return v, self.r[j]
             j -= 1
@@ -59,7 +69,7 @@ class Series:
     def maxin(self, t0, t1, i):
         a = bisect.bisect_left(self.t, t0)
         b = bisect.bisect_right(self.t, t1)
-        vals = [self.r[k][i] for k in range(a, b) if self.r[k][i] is not None]
+        vals = [v for k in range(a, b) if (v := _at(self.r[k], i)) is not None]
         return max(vals) if vals else None
 
 
@@ -156,6 +166,13 @@ def features(inp, d, hour=HOUR):
         f[st + "_t"] = v if v else NAN
     th = Tm("KHAF")
     f["lvk_haf_dt"] = f["KLVK_t"] - th if th and not np.isnan(f["KLVK_t"]) else NAN
+    # 9am valley dewpoint: the mean of whichever of the five inland stations reported, exactly as
+    # training/summer_model/dewpoint_features.py builds it (nanmean, so a missing station is dropped
+    # rather than blanking the feature). Shipped 2026-12-19; the gain is better-calibrated chances,
+    # and it needs most of the five, so dwp_n is carried for the dropout monitor.
+    dws = [v for v in (A[st].get(t, 5, 90)[0] for st in DWP_VALLEY) if v is not None]
+    f["dwp_valley"] = float(np.mean(dws)) if dws else NAN
+    f["dwp_n"] = float(len(dws))
 
 
     def h(kind, vt, pt, key):
@@ -428,6 +445,24 @@ def predict_analog(feats, d, history_dir):
             "year_weights": {str(y): round(v, 2) for y, v in w.items()}, "profile_used": cur is not None}
 
 
+def input_warnings(feats):
+    """Inputs whose absence quietly costs accuracy, named so a dropout is visible in the log.
+
+    Queue item 19 stopped being hygiene on 2026-12-19, when `dwp_valley` shipped: its gain is
+    measured on the mean of five inland dewpoints and a leave-one-station-out rebuild gives back
+    most of it (log loss 0.319 with all five, 0.323-0.330 missing one, against a 0.328 baseline).
+    The live mean is taken over whichever stations reported, so a dropout does not blank the
+    feature -- it shifts it, silently. This makes that visible.
+    """
+    out = []
+    n = feats.get("dwp_n")
+    if n is not None and not (isinstance(n, float) and np.isnan(n)) and n < len(DWP_VALLEY):
+        out.append({"input": "dwp_valley", "have": int(n), "want": len(DWP_VALLEY),
+                    "note": ("valley dewpoint is averaging %d of %d inland stations; the chance is "
+                             "still usable but less well calibrated" % (int(n), len(DWP_VALLEY)))})
+    return out
+
+
 def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
     """Shadow call for today as of 9am. Computed once per day (cached in state) by the first run after 9:15."""
     d = now_pt.date()
@@ -447,7 +482,7 @@ def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
         print(f"Similar-years engine failed: {type(e).__name__}: {e}")
     have = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
     res = {"date": str(d), "as_of": "09:00", "hrrr_run": inp.get("hrrr_run"), "features_present": have,
-           "features_total": len(feats), "models": pred,
+           "features_total": len(feats), "models": pred, "input_warnings": input_warnings(feats),
            "features": {k: (None if isinstance(v, float) and np.isnan(v) else round(float(v), 3)) for k, v in feats.items()}}
     if state is not None:
         state["summer_ml"] = res

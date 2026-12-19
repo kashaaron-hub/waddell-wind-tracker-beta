@@ -157,6 +157,8 @@ def history_record(s, now_pt):
             "buoy": [(s.get("buoy") or {}).get("speed_kt"), (s.get("buoy") or {}).get("direction_deg")],
             "summer_ml": ({"date": sm.get("date"), "hrrr_run": sm.get("hrrr_run"), "present": sm.get("features_present"),
                            "sim": {k: (sm.get("features") or {}).get(k) for k in SIM_KEYS},
+                           "dwp": [(sm.get("features") or {}).get("dwp_valley"), (sm.get("features") or {}).get("dwp_n")],
+                           "warn": sm.get("input_warnings") or None,
                            "models": {k: [v.get("chance"), v.get("status")] for k, v in (sm.get("models") or {}).items()}}
                           if (sm := s.get("summer_ml")) else None),
             "winter_dir": winter_dir_check(s),
