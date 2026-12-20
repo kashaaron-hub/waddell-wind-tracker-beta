@@ -38,6 +38,12 @@ LABEL = {"red": "red miss", "grn": "greens right", "dec": "decided",
          "rgt": "right", "ll": "log loss"}
 # Lower is better for these; higher is better for the rest.
 LOWER_BETTER = {"red", "ll"}
+# The scoreboard prints these figures under their long names, so that is what gets typed into
+# --judge. Before 2026-12-20 a long name died with a bare `KeyError: 'green'` AFTER the twelve
+# null runs had finished -- half an hour of compute thrown away on a typo.
+JUDGE_ALIAS = {"green": "grn", "greens": "grn", "green_right": "grn", "greens_right": "grn",
+               "decided": "dec", "right": "rgt", "red_miss": "red", "logloss": "ll",
+               "log_loss": "ll"}
 
 
 def one_run(df, cols, seed, miss, green, n_cols=1):
@@ -53,6 +59,32 @@ def one_run(df, cols, seed, miss, green, n_cols=1):
     s = S.score(pr, good, th, np.ones(len(d), bool))
     return {"red": s["red_miss"], "grn": s["green_right"], "dec": s["decided"],
             "rgt": s["right"], "ll": log_loss(good, pr)}
+
+
+def parse_judge(spec):
+    """Candidate figures for the --judge line, validated BEFORE the null runs start.
+
+    2026-12-20: `--judge green=0.949,decided=0.775,right=0.876` died with a bare `KeyError:
+    'green'` at the very end, after the twelve null runs had already finished -- half an hour of
+    compute thrown away because the scoreboard prints "greens right" and null_check keys it "grn".
+    Long names are now accepted, and anything unrecognised fails immediately.
+    """
+    out = {}
+    for part in (spec or "").split(","):
+        if not part:
+            continue
+        if "=" not in part:
+            raise SystemExit("--judge: expected figure=value, got %r" % part)
+        k, _, v = part.partition("=")
+        k = JUDGE_ALIAS.get(k.strip(), k.strip())
+        if k not in KEYS:
+            raise SystemExit("--judge: unknown figure %r. Use one of %s (aliases: %s)."
+                             % (part.split("=")[0], ", ".join(KEYS), ", ".join(sorted(JUDGE_ALIAS))))
+        try:
+            out[k] = float(v)
+        except ValueError:
+            raise SystemExit("--judge: %r is not a number" % v)
+    return out
 
 
 def main():
@@ -71,8 +103,10 @@ def main():
                          "candidate+noise against candidate and the gain vanishes silently "
                          "(2026-12-17).")
     ap.add_argument("--judge", default="",
-                    help="candidate figures to place against the null, e.g. red=0.056,ll=0.319")
+                    help="candidate figures to place against the null, e.g. red=0.056,ll=0.319. "
+                         "Keys: red, grn, dec, rgt, ll (aliases: green, decided, right, logloss).")
     a = ap.parse_args()
+    cand = parse_judge(a.judge)          # before any compute: a typo must not cost twelve null runs
 
     df = pd.read_pickle(a.table)
     lo, hi = map(int, a.months.split("-"))
@@ -107,8 +141,7 @@ def main():
         print(f"{LABEL[k]:14s} {base[k]:9.4f} {v.mean():10.4f} {v.std(ddof=1):8.4f}"
               f" {v.min():7.3f}-{v.max():.3f}")
 
-    if a.judge:
-        cand = {p.split("=")[0]: float(p.split("=")[1]) for p in a.judge.split(",") if p}
+    if cand:
         print("\ncandidate against the null:")
         for k, x in cand.items():
             v = null[k]
