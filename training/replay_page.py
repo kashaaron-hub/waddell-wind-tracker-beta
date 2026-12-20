@@ -97,8 +97,29 @@ def snapshot_full(series_by_id, t, hours=3):
     return out
 
 
+OOF = "/tmp/ml/oof.csv"
+
+
+def oof_call(d):
+    """The OUT-OF-FOLD call for a stored day: trained on the other five seasons, cutoffs nested.
+
+    The replay-bench rule is "every prediction in a replay must be out-of-fold", and it bites
+    hardest here: the shipped artifact trained on all six seasons, so asking it about 2026-08-17
+    returns 72% where the honest, never-saw-this-year answer is 19%. Replaying the flattering
+    number would make every layout look better than it will be in April.
+    """
+    if not os.path.exists(OOF):
+        return None
+    t = pd.read_csv(OOF)
+    r = t[t.date == str(d)]
+    if r.empty:
+        return None
+    r = r.iloc[0]
+    return {"chance": int(r.chance), "status": str(r.status), "actual_good": int(r.good)}
+
+
 def inject_trained_call(s, d, now_pt):
-    """The 9am trained model, from the stored feature row -- not refetched, but the same numbers."""
+    """The 9am trained model. Out-of-fold where we have it, per the replay-bench rule."""
     try:
         t = pd.read_pickle("/tmp/ml/f9_lag2.pkl")
         row = t[t.date == str(d)]
@@ -108,8 +129,17 @@ def inject_trained_call(s, d, now_pt):
         pred = SML.predict(feats)
         if not pred:
             return "model returned nothing"
+        held = oof_call(d)
+        if held:                     # replace the in-sample chance with the honest one
+            for v in pred.values():
+                v["chance"], v["status"] = held["chance"], held["status"]
+                v["raw_chance"] = held["chance"]
+            s["replay_truth"] = held
+        else:
+            print("WARNING: no out-of-fold call for %s -- this prediction is IN-SAMPLE "
+                  "and must not be used to judge a layout" % d)
         s["summer_ml"] = {"date": str(d), "v": getattr(SML, "RUN_VERSION", None), "as_of": "09:00",
-                          "features": feats, "models": pred,
+                          "features": feats, "models": pred, "out_of_fold": bool(held),
                           "input_warnings": SML.input_warnings(feats)}
         return None
     except Exception as e:
