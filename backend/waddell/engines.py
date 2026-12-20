@@ -15,7 +15,7 @@ engines are summer models).
 """
 import os
 
-from . import accuracy
+from . import accuracy, watch
 
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
 ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog"}
@@ -57,6 +57,12 @@ def apply(s, now_pt, engine=None):
     # wrong engine. Replace it with this engine's own generated figure.
     w2.pop("backtest_2026_may_aug", None)
     w2["accuracy"] = accuracy.line("trained_model", now_pt, eddy=bool(r.get("eddy")))
+    # Undecided days get one instruction instead of a shrug (user, 2026-12-20): what to watch,
+    # when, and the number that moves it. Every figure is generated (waddell/watch_item.json);
+    # the helpers return None if the artifact is missing, and the call itself is untouched.
+    if status == "orange":
+        w2["watch_odds"], w2["watch"] = watch.odds(), watch.line()
+        w2["watch_detail"] = watch.detail()
     w2.update(kind="Trained model (6 summers of Bluff data)")   # name stays WWF-WFM-2: riders see one model,
     # whichever engine is behind it. Which engine ran is in `active_engine` in the log, not in the rider-facing name.
     if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":

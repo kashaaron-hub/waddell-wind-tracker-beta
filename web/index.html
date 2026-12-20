@@ -58,6 +58,8 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
 .note{font-size:14px;color:var(--sub)}
 .note.acc{margin-top:8px;padding-top:6px;border-top:1px solid var(--line);color:var(--fg)}
+.note.watch{margin-top:8px;padding:8px 10px;border-left:3px solid #d98324;background:light-dark(rgba(217,131,36,.09),rgba(217,131,36,.14));border-radius:4px;color:var(--ink)}
+.note.watch .d{color:var(--sub);font-size:.9em}
 .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .row:first-of-type{border-top:0}
 .wide{grid-column:1/-1}
@@ -456,6 +458,22 @@ function render(s, source) {
   // type in front of the rider (training/accuracy_figures.py). The older
   // backtest_2026_may_aug / calibration strings are hand-written 2026-only constants and are
   // labelled as such, so they are never mistaken for the generated figure.
+  // Undecided days: one instruction rather than a shrug (user, 2026-12-20). Every figure in
+  // these strings is generated from waddell/watch_item.json -- the backend sends the sentence,
+  // the page never composes a number. Shown only when the call is actually undecided.
+  if (m.watch || m.watch_odds) {
+    const w = document.createElement("div"); w.className = "note watch";
+    if (m.watch_odds) {
+      const o = document.createElement("b"); o.textContent = m.watch_odds;
+      w.append(o, document.createElement("br"));
+    }
+    if (m.watch) w.append(document.createTextNode(m.watch));
+    if (m.watch_detail) {
+      const d = document.createElement("span"); d.className = "d"; d.textContent = m.watch_detail;
+      w.append(document.createElement("br"), d);
+    }
+    $("chk").append(w);
+  }
   if (m.accuracy) {
     const n = document.createElement("div"); n.className = "note acc";
     n.textContent = "Track record \u2014 " + m.accuracy;
