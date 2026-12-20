@@ -70,6 +70,69 @@ def heldout_rule(x, good, year, lo_is_bad=True):
             good[below].mean() if below.sum() else np.nan)
 
 
+GREEN_TARGET = 0.85      # a "green" number must deliver at least this often, held out
+RED_TARGET = 0.35        # a "red" number must deliver at most this often, held out
+MIN_N = 15               # a cut nobody's reading ever reaches is not a target
+
+
+def two_sided_targets(x, good, year):
+    """A green number and a red number, each fitted on five seasons and scored on the sixth.
+
+    The single best-accuracy cut the search returns is not what a rider asked for: he wants a
+    number that settles it one way and a number that settles it the other. So fit both ends
+    separately -- and report honestly when one of them does not exist. On this data the green end
+    is strong and the red end is weak, which is a fact about Waddell, not a tuning failure: even
+    at the very bottom of the noon range nearly a third of these days still come on.
+    """
+    grid = np.arange(2.0, 22.1, 1.0)
+    g_cut, r_cut = {}, {}
+    for y in np.unique(year):
+        tr = (year != y)
+        xt, gt = x[tr], good[tr]
+        ok = ~np.isnan(xt)
+        hits = [v for v in grid
+                if (xt[ok] >= v).sum() >= MIN_N and gt[ok][xt[ok] >= v].mean() >= GREEN_TARGET]
+        g_cut[y] = min(hits) if hits else np.nan
+        lows = [v for v in grid
+                if (xt[ok] < v).sum() >= MIN_N and gt[ok][xt[ok] < v].mean() <= RED_TARGET]
+        r_cut[y] = max(lows) if lows else np.nan
+
+    def score(cuts, above):
+        hit = np.zeros(len(x), dtype=bool)
+        for y in np.unique(year):
+            c = cuts[y]
+            if np.isnan(c):
+                continue
+            m = (year == y) & ~np.isnan(x)
+            hit |= m & ((x >= c) if above else (x < c))
+        if hit.sum() == 0:
+            return None
+        used = [c for c in cuts.values() if not np.isnan(c)]
+        pct = float(good[hit].mean()) * 100
+        holds = (pct >= GREEN_TARGET * 100) if above else (pct <= RED_TARGET * 100)
+        out = {"cut_mph": round(float(np.mean(used)), 1), "n": int(hit.sum()),
+               "good_pct": round(pct, 1), "holds": bool(holds),
+               "coverage_pct": round(float(hit.sum()) / int((~np.isnan(x)).sum()) * 100, 1),
+               "years_with_a_cut": len(used)}
+        if not above:
+            out["other_side_good_pct"] = None
+        return out
+
+    g, r = score(g_cut, True), score(r_cut, False)
+    # What happens BELOW the green number, measured the same held-out way. This is the honest
+    # "don't go home" figure, and it replaces the red target when the red target does not hold.
+    if g:
+        below = np.zeros(len(x), dtype=bool)
+        for y in np.unique(year):
+            c = g_cut[y]
+            if not np.isnan(c):
+                below |= (year == y) & ~np.isnan(x) & (x < c)
+        if below.sum():
+            g["below_n"] = int(below.sum())
+            g["below_good_pct"] = round(float(good[below].mean()) * 100, 1)
+    return g, r
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", required=True)
@@ -153,6 +216,12 @@ def main():
         R.to_csv(a.out, index=False)
         print("wrote", a.out)
 
+    wx = grid[win.watch]
+    tgt_green, tgt_red = two_sided_targets(wx, good, year)
+    print("\ntwo-sided targets on " + win.watch + ", fitted leave-one-year-out:")
+    print("  green:", tgt_green)
+    print("  red:  ", tgt_red)
+
     if a.json:
         import json
         name, why, hh = labels[win.watch]
@@ -166,6 +235,10 @@ def main():
             "undecided_pct": round(float(unc.mean()) * 100, 1),
             "undecided_good_pct": round(float(good_all[unc].mean()) * 100, 1),
             "all_days_good_pct": round(float(good_all.mean()) * 100, 1),
+            "targets": {"green": tgt_green, "red": tgt_red,
+                        "green_target_pct": int(GREEN_TARGET * 100),
+                        "red_target_pct": int(RED_TARGET * 100),
+                        "rideable_mph": 16.7},
             "watch": {"column": win.watch.split("@")[0], "name": name, "at": hh,
                       "why": why, "cut_mph": round(float(win.cut), 1),
                       "n": int(win.n), "auc": round(float(win.auc), 3),

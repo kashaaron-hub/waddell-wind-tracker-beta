@@ -60,6 +60,8 @@ button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
 .note.acc{margin-top:8px;padding-top:6px;border-top:1px solid var(--line);color:var(--fg)}
 .note.watch{margin-top:8px;padding:8px 10px;border-left:3px solid #d98324;background:light-dark(rgba(217,131,36,.09),rgba(217,131,36,.14));border-radius:4px;color:var(--ink)}
 .note.watch .d{color:var(--sub);font-size:.9em}
+.wtarget{display:flex;width:fit-content;align-items:baseline;gap:2px;margin:6px 0;padding:4px 10px;border-radius:999px;background:light-dark(#1f7a3d,#2e9d55);color:#fff;font-variant-numeric:tabular-nums}
+.wtarget b{font-size:1.15em}.wtarget span{opacity:.9;font-size:.9em}
 .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .row:first-of-type{border-top:0}
 .wide{grid-column:1/-1}
@@ -468,6 +470,20 @@ function render(s, source) {
       w.append(o, document.createElement("br"));
     }
     if (m.watch) w.append(document.createTextNode(m.watch));
+    // The number to look for, highlighted. It is a TARGET, never a live reading: the Bluff has
+    // no free live feed and the app's estimate is ~4 mph out, so the two are never shown side by
+    // side (user, 2026-12-20). There is deliberately no red counterpart -- a low cut fitted to
+    // mark these days off delivered sessions anyway, so watch.target() refuses to emit one.
+    if (m.watch_target) {
+      const t = m.watch_target;
+      const chip = document.createElement("div"); chip.className = "wtarget";
+      const n = document.createElement("b"); n.textContent = t.mph + " mph";
+      const c = document.createElement("span");
+      c.textContent = " \u2014 " + t.note;
+      chip.append(n, c);
+      w.append(chip);
+    }
+    if (m.watch_below) w.append(document.createTextNode(m.watch_below));
     if (m.watch_detail) {
       const d = document.createElement("span"); d.className = "d"; d.textContent = m.watch_detail;
       w.append(document.createElement("br"), d);

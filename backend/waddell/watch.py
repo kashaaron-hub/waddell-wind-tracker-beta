@@ -15,10 +15,21 @@ Two findings shape the wording and neither is optional:
     62.6% of them were good, against 49.6% overall -- the red cutoff is set to miss only 6% of
     good days, so the undecided band is skewed good by construction. Saying "50/50" would
     undersell these days by twelve points.
-  * **The tell only works upward.** Above the line the day runs 7 times in 10; below it, 48% --
-    which is not "go home", it is "still open", and it agrees with the standing finding that 53%
-    of days not running by 11am still turn on later. The sentence must never tell a rider to
-    give up on a slow noon.
+  * **The tell only works upward, and that is measured, not assumed.** A red counterpart was
+    fitted (five seasons, "at most 35% of these days run") and scored on the held-out season:
+    it delivered **57%**. A rider told to write off a slow noon would be walking away from days
+    that run more often than not. **No low number is shown, and `target()` refuses to emit one.**
+    Below the green number the rate is 48.6%, which agrees with the standing finding that 53% of
+    days not running by 11am still turn on later.
+
+**The live reading is deliberately not shown beside the target** (user, 2026-12-20). The target
+is fitted on the real Bluff sensor, which has no free live feed; the app carries only an estimate
+from the buoys, typically ~4 mph out -- a bigger error than the decision it would be informing.
+Putting the two side by side would be mixing a measurement with a guess. The rider reads the
+Bluff himself; this just tells him the number to look for.
+
+**And the number is less clever than it looks:** rideable is 16.7 mph, so 14 mph at noon partly
+says the day has nearly started already. Real and useful, but it is a tell, not a forecast.
 """
 import json
 import os
@@ -55,21 +66,39 @@ def odds():
             f"{u:.0f}% of the time ({n} days{span}).")
 
 
-def line():
-    """The rider-facing instruction. None when the artifact is missing or did not clear its floor."""
+def target():
+    """The one number that settles an undecided day, for the page to show as a chip.
+
+    None unless a green cut was found in every season AND it held on the seasons it was scored
+    against. There is deliberately no red counterpart: see the module note.
+    """
+    g = ((WATCH.get("targets") or {}).get("green")) or {}
     w = WATCH.get("watch") or {}
+    if not g.get("holds") or g.get("cut_mph") is None:
+        return None
+    if g.get("years_with_a_cut") != len(WATCH.get("seasons") or []):
+        return None                      # a target some seasons could not find is not a target
+    return {"mph": round(float(g["cut_mph"])), "at": _clock(w.get("at")),
+            "note": "at or above, %d%% of these days ran" % round(float(g["good_pct"])),
+            "what": w.get("name"), "above_pct": round(float(g["good_pct"])),
+            "below_pct": (round(float(g["below_good_pct"])) if g.get("below_good_pct") else None)}
+
+
+def line():
+    """What to watch, and nothing else -- the numbers live on the chip. None if nothing cleared."""
+    t = target()
     srch = WATCH.get("search") or {}
-    if not w.get("name") or w.get("cut_mph") is None:
+    if not t or srch.get("p") is None or srch["p"] >= 0.05:
         return None
-    if srch.get("p") is None or srch["p"] >= 0.05:
-        return None                      # did not beat the search-corrected floor: say nothing
-    at = _clock(w.get("at"))
-    above, below = w.get("good_above_pct"), w.get("good_below_pct")
-    if at is None or above is None or below is None:
+    return f"What to watch: {t['what']} at {t['at']}."
+
+
+def below():
+    """The 'don't go home' clause. Never a reason to give up: see the module note."""
+    t = target()
+    if not t or t["below_pct"] is None:
         return None
-    return (f"What to watch: {w['name']} at {at}. "
-            f"Over {w['cut_mph']:.0f} mph and it ran {above:.0f}% of the time; "
-            f"under, {below:.0f}% — still open, so don't write the day off.")
+    return f"Under it, {t['below_pct']}% — still open, so don't write the day off."
 
 
 def detail():
@@ -78,6 +107,7 @@ def detail():
     if not w.get("auc") or not s.get("null_max_auc"):
         return None
     return (f"Chosen from {s['space']} observable/time pairs on {w['n']} undecided days, "
-            f"threshold fitted on five seasons and scored on the sixth. "
-            f"Separation {w['auc']:.2f} against a best-of-search noise ceiling of "
-            f"{s['null_max_auc']:.2f} over {s['perms']} label shuffles.")
+            f"fitted on five seasons and scored on the sixth. Separation {w['auc']:.2f} against a "
+            f"best-of-search noise ceiling of {s['null_max_auc']:.2f} over {s['perms']} label "
+            f"shuffles. There is no matching low number: a cut fitted to mark these days off "
+            f"delivered sessions anyway, so none is shown.")

@@ -28,9 +28,13 @@ def test_every_number_in_the_sentences_comes_from_the_artifact():
                str(round(w["good_below_pct"])), str(round(a["undecided_good_pct"])),
                str(a["undecided_days"]), str(min(a["seasons"])), str(max(a["seasons"]) % 100),
                str(s["space"]), str(s["perms"]), str(w["n"]),
+               str(round(a["targets"]["green"]["cut_mph"])),
+               str(round(a["targets"]["green"]["good_pct"])),
+               str(round(a["targets"]["green"]["below_good_pct"])),
                f"{w['auc']:.2f}".split(".")[1], f"{s['null_max_auc']:.2f}".split(".")[1],
                f"{w['auc']:.2f}", f"{s['null_max_auc']:.2f}", "0", "12"}
-    for text in (watch.odds(), watch.line(), watch.detail()):
+    for text in (watch.odds(), watch.line(), watch.detail(), watch.below(),
+                 watch.target()["note"]):
         for n in re.findall(r"\d+(?:\.\d+)?", text):
             assert n in allowed, f"{n!r} in {text!r} is not an artifact figure"
 
@@ -46,16 +50,56 @@ def test_the_undecided_odds_are_reported_as_measured_not_as_a_coin_flip():
 
 
 def test_the_instruction_names_an_observable_a_time_and_a_number():
-    line = watch.line()
-    a = art()["watch"]
-    assert a["name"] in line
-    assert str(round(a["cut_mph"])) in line and "mph" in line
+    line, t = watch.line(), watch.target()
+    assert art()["watch"]["name"] in line and t["at"] in line
+    assert str(t["mph"]) in f"{t['mph']} mph" and str(t["above_pct"]) in t["note"]
+    # each element says one thing: the number lives on the chip, not in the sentence too
+    assert str(t["mph"]) not in line
+
+
+def test_there_is_no_red_number_because_the_measured_one_did_not_hold():
+    """Fitted on five seasons at 'at most 35% of these days run' and scored on the sixth, the low
+    cut delivered 57%. A rider told to write off a slow noon would be walking away from days that
+    run more often than not. Nothing may surface it."""
+    red = art()["targets"]["red"]
+    assert red["holds"] is False and red["good_pct"] > art()["targets"]["red_target_pct"]
+    for text in (watch.line(), watch.detail(), watch.below(), watch.target()["note"]):
+        assert str(round(red["cut_mph"])) not in text
+    assert "no matching low number" in watch.detail()
+
+
+def test_the_target_is_withheld_unless_it_held_out_in_every_season():
+    real = watch.WATCH
+    try:
+        g = real["targets"]["green"]
+        watch.WATCH = {**real, "targets": {**real["targets"], "green": {**g, "holds": False}}}
+        assert watch.target() is None and watch.line() is None and watch.below() is None
+        watch.WATCH = {**real,
+                       "targets": {**real["targets"], "green": {**g, "years_with_a_cut": 4}}}
+        assert watch.target() is None
+    finally:
+        watch.WATCH = real
+    assert watch.target() is not None
+
+
+def test_no_live_reading_is_ever_put_beside_the_target():
+    """The target is fitted on the real Bluff sensor, which has no free live feed; the app only
+    has a buoy-derived estimate typically ~4 mph out -- a bigger error than the decision. The two
+    must never be shown together (user, 2026-12-20)."""
+    t = watch.target()
+    assert set(t) == {"mph", "at", "note", "what", "above_pct", "below_pct"}
+    page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                             "web", "index.html")).read()
+    i = page.index("m.watch_target")
+    block = page[i:i + 700]
+    for forbidden in ("bluff_estimate", "m.now", "nowcast", "rideable_pct"):
+        assert forbidden not in block, f"{forbidden} rendered beside the target"
 
 
 def test_a_slow_noon_is_never_presented_as_a_reason_to_give_up():
     """Below the line is 48%, not zero -- and 53% of days not running by 11am still turn on.
     A flag that says 'don't bother' would cost exactly the days this app exists to catch."""
-    line = watch.line().lower()
+    line = (watch.below() or "").lower()
     assert "still open" in line
     assert not any(p in line for p in ("don't go", "stay home", "give up", "write it off", "not worth"))
     assert art()["watch"]["good_below_pct"] > 35
@@ -78,7 +122,8 @@ def test_a_missing_artifact_leaves_the_page_working():
     real = watch.WATCH
     try:
         watch.WATCH = {}
-        assert watch.odds() is None and watch.line() is None and watch.detail() is None
+        assert all(f() is None for f in (watch.odds, watch.line, watch.detail,
+                                          watch.below, watch.target))
     finally:
         watch.WATCH = real
 

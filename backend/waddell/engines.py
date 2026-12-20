@@ -62,7 +62,8 @@ def apply(s, now_pt, engine=None):
     # the helpers return None if the artifact is missing, and the call itself is untouched.
     if status == "orange":
         w2["watch_odds"], w2["watch"] = watch.odds(), watch.line()
-        w2["watch_detail"] = watch.detail()
+        w2["watch_detail"], w2["watch_target"] = watch.detail(), watch.target()
+        w2["watch_below"] = watch.below()
     w2.update(kind="Trained model (6 summers of Bluff data)")   # name stays WWF-WFM-2: riders see one model,
     # whichever engine is behind it. Which engine ran is in `active_engine` in the log, not in the rider-facing name.
     if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":

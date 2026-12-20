@@ -19,6 +19,30 @@
   2025,
   2026
  ],
+ "targets": {
+  "green": {
+   "below_good_pct": 48.6,
+   "below_n": 138,
+   "coverage_pct": 37.0,
+   "cut_mph": 14.0,
+   "good_pct": 86.4,
+   "holds": true,
+   "n": 81,
+   "years_with_a_cut": 6
+  },
+  "green_target_pct": 85,
+  "red": {
+   "coverage_pct": 12.8,
+   "cut_mph": 5.2,
+   "good_pct": 57.1,
+   "holds": false,
+   "n": 28,
+   "other_side_good_pct": null,
+   "years_with_a_cut": 5
+  },
+  "red_target_pct": 35,
+  "rideable_mph": 16.7
+ },
  "undecided_days": 219,
  "undecided_good_pct": 62.6,
  "undecided_pct": 22.5,
