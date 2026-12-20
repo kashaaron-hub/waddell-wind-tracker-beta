@@ -463,13 +463,23 @@ def input_warnings(feats):
     return out
 
 
+RUN_VERSION = 1   # bump to drop a day's cached 9am shadow call after a fix (see run())
+
+
 def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
-    """Shadow call for today as of 9am. Computed once per day (cached in state) by the first run after 9:15."""
+    """Shadow call for today as of 9am. Computed once per day (cached in state) by the first run after 9:15.
+
+    The cache is keyed on RUN_VERSION as well as the date. Without that, a deploy that lands after
+    9:15 leaves the rest of the day running the dict the *previous* code built: on 2026-12-19 the
+    dewpoint feature shipped at 10:36 and every record for the remaining 20 hours logged
+    `dwp: [null, null]`, `warn: null` and a frozen `present: 79`, which read exactly like a dead
+    live fetch. `run_calls` already had this guard (CALLS_VERSION); `run` did not.
+    """
     d = now_pt.date()
     if now_pt.hour < 9 or (now_pt.hour == 9 and now_pt.minute < 15):
         return None
     cache = (state or {}).get("summer_ml")
-    if cache and cache.get("date") == str(d):
+    if cache and cache.get("date") == str(d) and cache.get("v") == RUN_VERSION:
         return cache
     inp = fetch_inputs(d, now_pt.astimezone(timezone.utc), balloon=sounding or (raw or {}).get("sounding"))
     feats = features(inp, d)
@@ -481,7 +491,7 @@ def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
     except Exception as e:
         print(f"Similar-years engine failed: {type(e).__name__}: {e}")
     have = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
-    res = {"date": str(d), "as_of": "09:00", "hrrr_run": inp.get("hrrr_run"), "features_present": have,
+    res = {"date": str(d), "v": RUN_VERSION, "as_of": "09:00", "hrrr_run": inp.get("hrrr_run"), "features_present": have,
            "features_total": len(feats), "models": pred, "input_warnings": input_warnings(feats),
            "features": {k: (None if isinstance(v, float) and np.isnan(v) else round(float(v), 3)) for k, v in feats.items()}}
     if state is not None:

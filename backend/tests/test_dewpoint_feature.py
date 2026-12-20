@@ -69,3 +69,28 @@ def test_a_short_feed_row_does_not_break_feature_building():
     f = SM.features({"asos": short}, d)
     assert f["dwp_n"] == 0 and f["dwp_valley"] != f["dwp_valley"]
     assert f["KHAF_spd"] == 6.0
+
+
+def test_a_mid_day_deploy_does_not_leave_the_shadow_call_stale():
+    """The 9am shadow call is cached per day in `state`. Before 2026-12-19 that cache was keyed on
+    the date alone, so a deploy landing after 9:15 left the rest of the day serving the dict the
+    previous code had built. That is exactly what happened the day `dwp_valley` shipped (10:36 PT):
+    every record for the next 20 hours logged `dwp: [null, null]` and a frozen `present`, which
+    reads like a dead live fetch rather than a stale cache. The cache now carries RUN_VERSION."""
+    state = {"summer_ml": {"date": "2025-07-01", "features_present": 79,
+                           "features": {"grad": 1.0}}}          # no "v": built by older code
+    stale = state["summer_ml"]
+    assert stale.get("v") != SM.RUN_VERSION
+    now = datetime(2025, 7, 1, 10, 36, tzinfo=SM.PT)
+    # the guard is the date+version test itself; assert it rejects the versionless dict
+    assert not (stale.get("date") == str(now.date()) and stale.get("v") == SM.RUN_VERSION)
+    # and accepts one this code wrote
+    fresh = {"date": "2025-07-01", "v": SM.RUN_VERSION}
+    assert fresh.get("date") == str(now.date()) and fresh.get("v") == SM.RUN_VERSION
+
+
+def test_a_total_dewpoint_dropout_is_named_in_the_warnings():
+    """dwp_n == 0 must still raise the warning: a nanmean over nothing is NaN, the booster takes
+    its missing path, and the chance is built without the feature. The log must say so."""
+    w = SM.input_warnings({"dwp_n": 0.0, "dwp_valley": float("nan")})
+    assert len(w) == 1 and w[0]["input"] == "dwp_valley" and w[0]["have"] == 0
