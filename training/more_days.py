@@ -59,6 +59,24 @@ def heldout(train_pool, eval_df, cols, miss, green):
     return pr, red, grn
 
 
+def per_year(pr, good, red, grn, years):
+    """The scoreboard's years_held rule: in how many held-out years is the candidate better?
+
+    Added 2026-12-21, because the 12-20 result was deliberately not shipped without it: the
+    project's rule needs a gain holding in >= 60% of years, and this harness reported overall
+    figures only. Each year is scored with the cutoffs that year was predicted under.
+    """
+    rows = []
+    for y in sorted(set(years)):
+        m = (years == y)
+        s = score(pr, good, (red, grn), m)
+        s["year"] = int(y)
+        s["log_loss"] = log_loss(good[m], np.clip(pr[m], 1e-6, 1 - 1e-6),
+                                 labels=[0, 1])
+        rows.append(s)
+    return pd.DataFrame(rows)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True)
@@ -81,13 +99,15 @@ def main():
           f"{plus[plus.date.isin(extra)]['marine_layer_ft'].notna().mean():.0%} of rows")
 
     good = base.good.values.astype(int)
-    out = []
+    years = base.year.values.astype(int)
+    out, raw = [], {}
     for name, pool in (("baseline (fewer days)", base), ("candidate (more days)", plus)):
         pr, red, grn = heldout(pool, base, cols, a.miss, a.green)
         s = score(pr, good, (red, grn), np.ones(len(base), dtype=bool))
         s["model"] = name
         s["log_loss"] = log_loss(good, np.clip(pr, 1e-6, 1 - 1e-6))
         out.append(s)
+        raw[name] = (pr, red, grn)
         print(f"  {name}: done", flush=True)
     df = pd.DataFrame(out)[["model", "red_miss", "green_right", "decided", "right", "log_loss"]]
     pd.set_option("display.width", 140)
@@ -98,6 +118,31 @@ def main():
           f"greens right {c['green_right']-b['green_right']:+.2f}, "
           f"decided {c['decided']-b['decided']:+.2f}, right {c['right']-b['right']:+.2f}, "
           f"log loss {c['log_loss']-b['log_loss']:+.4f}")
+
+    # --- per-year, the rule's years_held criterion -------------------------------
+    (pb, rb, gb) = raw["baseline (fewer days)"]
+    (pc, rc, gc) = raw["candidate (more days)"]
+    yb = per_year(pb, good, rb, gb, years)
+    yc = per_year(pc, good, rc, gc, years)
+    j = yb.merge(yc, on="year", suffixes=("_base", "_cand"))
+    j["d_red_miss"] = j.red_miss_cand - j.red_miss_base
+    j["d_green"] = j.green_right_cand - j.green_right_base
+    j["d_decided"] = j.decided_cand - j.decided_base
+    j["d_right"] = j.right_cand - j.right_base
+    j["d_log_loss"] = j.log_loss_cand - j.log_loss_base
+    print("\nper held-out year (candidate - baseline; negative red miss and log loss are better)")
+    print(j[["year", "days_base", "d_red_miss", "d_green", "d_decided", "d_right",
+             "d_log_loss"]].round(4).to_string(index=False))
+    n = len(j)
+    held = {
+        "red miss not worse": int((j.d_red_miss <= 1e-9).sum()),
+        "log loss better": int((j.d_log_loss < 0).sum()),
+        "decided better": int((j.d_decided > 0).sum()),
+        "right not worse": int((j.d_right >= -1e-9).sum()),
+    }
+    print("\nyears_held (rule needs >= 60%, i.e. 4 of 6):")
+    for k, v in held.items():
+        print(f"  {k:22s} {v}/{n}  {'PASS' if v / n >= 0.6 else 'FAIL'}")
 
 
 if __name__ == "__main__":
