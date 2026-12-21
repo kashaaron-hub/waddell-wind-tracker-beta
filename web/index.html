@@ -363,7 +363,12 @@ function renderTomorrow(s, models) {
     $("tchk").append(n);
   }
   // follow the day unless the rider has chosen a tab in this visit
-  showTab(TAB || (s.day_phase === "tomorrow" ? "tomorrow" : "today"));
+  // Tomorrow leads from sunset to midnight only. day_phase stays "tomorrow" until 7am, but after
+  // midnight the session a rider is waking up for is TODAY, and NDF-1 (always tomorrow since
+  // 2026-12-21) would be showing the day after it. s.sunset is today's sunset, so the comparison
+  // is false again once the date rolls over.
+  const evening = s.day_phase === "tomorrow" && s.sunset && new Date(s.generated_at) >= new Date(s.sunset);
+  showTab(TAB || (evening ? "tomorrow" : "today"));
 }
 
 // Shared cards replace their <div data-block> placeholders once, before any render.

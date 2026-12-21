@@ -521,4 +521,11 @@ def day_phase(now_pt):
 
 
 def default_model(now_pt):
-    return "WWF-NDF-1" if day_phase(now_pt) == "tomorrow" else "WWF-WFM-2"
+    """NDF-1 leads from sunset to midnight only.
+
+    day_phase is "tomorrow" from sunset right through to 7am, which was fine while NDF-1 targeted
+    the upcoming session. Since 2026-12-21 it always targets tomorrow, so after midnight it is
+    describing the day AFTER the one a rider is waking up for. From midnight the upcoming session
+    is today, and today's model leads.
+    """
+    return "WWF-NDF-1" if now_pt >= sunset_pt(now_pt.date()) else "WWF-WFM-2"

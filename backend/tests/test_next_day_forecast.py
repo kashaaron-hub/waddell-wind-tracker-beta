@@ -123,3 +123,11 @@ def test_forecast_next_is_blank_when_it_would_duplicate_the_display_day():
     tom = date(2026, 7, 16)
     same = fc(tom)
     assert same["date"] == str(tom)
+
+
+def test_before_dawn_todays_model_leads_not_the_day_after():
+    """Found in review 2026-12-21: with NDF-1 always targeting tomorrow, a 5am default of NDF-1
+    would show the day AFTER the session the rider is waking up for."""
+    assert M.default_model(datetime(2026, 7, 15, 5, 0, tzinfo=PT)) == "WWF-WFM-2"
+    assert M.default_model(datetime(2026, 7, 15, 10, 0, tzinfo=PT)) == "WWF-WFM-2"
+    assert M.default_model(datetime(2026, 7, 15, 21, 30, tzinfo=PT)) == "WWF-NDF-1"

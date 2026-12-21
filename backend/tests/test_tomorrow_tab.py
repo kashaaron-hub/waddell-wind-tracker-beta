@@ -44,6 +44,8 @@ def test_the_default_tab_follows_the_day_and_not_a_fixed_clock():
     day_phase (sunset -> 7am), never a hardcoded hour."""
     p = page()
     assert 'day_phase === "tomorrow"' in p
+    # ...and only until midnight: before dawn the upcoming session is today (review, 2026-12-21)
+    assert "new Date(s.generated_at) >= new Date(s.sunset)" in p
     assert not re.search(r'getHours\(\)\s*[<>=]=?\s*\d+', p), "default tab keyed off a clock hour"
 
 
