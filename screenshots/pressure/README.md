@@ -10,10 +10,14 @@ we have, and there is no CSV export.
 **Filenames are the month**, e.g. `pressure-2024-05.png` is May 2024. Every name was
 verified by OCR of the title printed in the screenshot itself, not by eye: 35 of 35 match.
 
-**Coverage: Mar-Sep for 2022, 2023, 2024, 2025 and 2026 - 35 months, complete.**
-**2021 is MISSING** (the truth files cover six seasons; this is five). Same route, one
-month at a time, if it is wanted: Archive Data -> chart-variable dropdown -> "Pressure"
--> `View Month`.
+**Coverage: Mar-Sep for 2021, 2022, 2023, 2024, 2025 and 2026 - 42 months. COMPLETE
+across all six seasons the truth files cover.** All 42 names verified by OCR, 42 of 42.
+
+**March 2021 is partial, and that is the station's own record, not a capture problem.**
+The month grid is blank from Mar 1 to Mar 11 and the trace begins around Mar 12; the day
+view for Feb 28 2021 reports "Total observation count 0" with no pressure row at all.
+So the Bluff barometer record starts in mid-March 2021. Any 2021 feature must tolerate
+about eleven missing days at the start of the season rather than treat them as zeros.
 
 **Geometry, same as the direction month views** (`training/screenshots/direction/read_month.py`
 reads those): 3456x2234, 6 or 5 week rows, 7 day cells per row, each row carrying its own
