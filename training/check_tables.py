@@ -75,10 +75,28 @@ def main():
         rows = [d for d in t.index if d in want]
         wrong = [d for d in rows if int(want[d]) != int(t.loc[d, "good"])]
         miss = [d for d in t.index if d not in want]
-        flag = "FAIL" if wrong else "ok  "
+        # The other direction, and the one that was blind until 2026-12-20: truth days with NO
+        # ROW AT ALL. The check above only ever looked at rows that exist, so 109 labelled summer
+        # days sat outside every training table for weeks while this printed "1122/1122 match
+        # truth". The table is a snapshot; the truth files keep growing (the 12-15 re-read added
+        # over a thousand days of gust and lull), and nothing rebuilt the table to match. That is
+        # staleness, not a blocker -- but silence is what let it last.
+        season = range(SEASON[0], SEASON[1] + 1)
+        absent = sorted(d for d in want
+                        if d not in t.index and (not a.season_only or int(d[5:7]) in season))
+        flag = "FAIL" if (wrong or absent) else "ok  "
         print(f"{flag} {name:<14} labels: {len(rows) - len(wrong)}/{len(rows)} match truth"
               + (f" · WRONG: {len(wrong)}" if wrong else "")
-              + (f" · {len(miss)} rows with no truth" if miss else ""))
+              + (f" · {len(miss)} rows with no truth" if miss else "")
+              + (f" · {len(absent)} TRUTH DAYS WITH NO ROW" if absent else ""))
+        if absent:
+            bad += 1
+            byy = {}
+            for d in absent:
+                byy[d[:4]] = byy.get(d[:4], 0) + 1
+            print("     labelled days this table never saw, by year: "
+                  + ", ".join(f"{y}: {n}" for y, n in sorted(byy.items())))
+            print("     rebuild it: training/summer_model/shared_build.py --truth <truth dir>")
         if wrong:
             bad += 1
             by = {}
