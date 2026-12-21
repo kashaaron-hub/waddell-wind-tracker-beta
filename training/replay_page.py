@@ -16,7 +16,7 @@ The trained 9am model is injected from the stored `f9_lag2` row for that date ra
 ("shape of the day") and the nowcast need their own live feeds and are left out; a card that would
 be empty is better than one filled with a guess.
 
-    python training/replay_page.py --date 2026-07-15 --hour 11 --page next.html --out /tmp/replay
+    python training/replay_page.py --date 2026-07-15 --hour 11 --page index.html --out /tmp/replay
 """
 import argparse, csv, io, json, os, sys
 from datetime import datetime, timezone, timedelta
@@ -162,7 +162,7 @@ def main():
     ap.add_argument("--date", required=True, help="a past in-season day, YYYY-MM-DD")
     ap.add_argument("--hour", type=int, default=11, help="hour of day, PT")
     ap.add_argument("--minute", type=int, default=0)
-    ap.add_argument("--page", default="next.html")
+    ap.add_argument("--page", default="index.html")   # the view riders now open (2026-12-21)
     ap.add_argument("--out", default="/tmp/replay")
     a = ap.parse_args()
 

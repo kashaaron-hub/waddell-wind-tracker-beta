@@ -15,6 +15,9 @@ from waddell import engines, watch
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "waddell", "watch_item.json")
 
 
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web")
+
+
 def art():
     with open(ART) as f:
         return json.load(f)
@@ -112,12 +115,35 @@ def test_no_live_reading_is_ever_put_beside_the_target():
     must never be shown together (user, 2026-12-20)."""
     t = watch.target()
     assert set(t) == {"mph", "at", "note", "what", "above_pct", "below_pct"}
-    page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
-                             "web", "index.html")).read()
-    i = page.index("m.watch_target")
-    block = page[i:i + 700]
+    # The watch block moved into web/blocks.js on 2026-12-21 so every view renders the same one.
+    blocks = open(os.path.join(WEB, "blocks.js")).read()
+    i = blocks.index("m.watch_target")
+    block = blocks[i:i + 700]
     for forbidden in ("bluff_estimate", "m.now", "nowcast", "rideable_pct"):
         assert forbidden not in block, f"{forbidden} rendered beside the target"
+
+
+def test_only_one_view_implements_the_watch_block():
+    """The reason blocks.js exists. `index.html` and `next.html` each re-implemented the cards, so
+    the nowcast panel, the track record and this watch block reached ONE view only -- drift, not a
+    decision. If a view ever grows its own copy, the guard above stops covering it and a live
+    reading could reappear beside the target in the view nobody tested."""
+    import glob
+    offenders = [os.path.basename(f) for f in glob.glob(os.path.join(WEB, "*.html"))
+                 if "m.watch_target" in open(f).read()]
+    assert offenders == [], f"{offenders} re-implement the watch block; render it from blocks.js"
+
+
+def test_every_view_renders_the_shared_blocks():
+    """A view must paint the shared cards, or a feature shipped once silently misses it."""
+    import glob
+    for f in sorted(glob.glob(os.path.join(WEB, "*.html"))):
+        page = open(f).read()
+        if "blocks.js" not in page:
+            continue                      # not a rider view
+        assert "WB.mount(" in page, f"{os.path.basename(f)} loads blocks.js but never mounts"
+        assert "WB.paint(" in page, f"{os.path.basename(f)} mounts blocks but never paints"
+        assert "WB.watch(" in page, f"{os.path.basename(f)} never renders the watch block"
 
 
 def test_a_slow_noon_is_never_presented_as_a_reason_to_give_up():
