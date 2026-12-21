@@ -29,7 +29,8 @@ NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", 
 BAND = ["band_ratio", "band_diff"]
 # l2_regularization raised 1.0 -> 20.0 on 2026-12-21, approved by the user. At l2 = 1 the model
 # over-fit: nested_hp.py (l2 chosen inside each fold, so no year informs its own setting) measured
-# log loss 0.3229 -> 0.2899, better in 6 of 6 held-out years, red miss flat, greens right -0.39.
+# log loss 0.3193 -> 0.2865, better in 5 of 6 held-out years; missed good days 27 -> 29 of 484.
+# (Corrected the same day: the first figures, "red miss flat", came from a table with no marine layer.)
 # PARAMS must describe WHAT SHIPS, because null_check, perturb, subset_value and the figure
 # generators all take their baseline from here. Kept in step with train_shadow.pick_l2(), which
 # re-makes the choice at deploy time and records it in the bundle as `l2`; if that prints a
@@ -42,6 +43,30 @@ def base_features(df, exclude=()):
     return [c for c in df.columns
             if c not in SKIP and c not in exclude and df[c].dtype != object
             and df[c].notna().mean() > 0.2 and df[c].nunique() > 1]
+
+
+def live_mismatch(cols, bundle=None):
+    """(missing, extra) inputs relative to the deployed 9am model; ([], []) when they match.
+
+    2026-12-21: the l2 change was put to the user on a table whose marine_layer_ft was blank on
+    every row and which carried dwp_n instead. Both sets had 90 columns, so the count looked right.
+    """
+    import os
+    import joblib
+    here = os.path.dirname(os.path.abspath(__file__))
+    bundle = bundle or os.path.join(here, "..", "backend", "waddell", "summer_ml.joblib")
+    live = joblib.load(bundle)["variants"]["base"]["columns"]
+    return sorted(set(live) - set(cols)), sorted(set(cols) - set(live))
+
+
+def check_live_inputs(cols, strict=False):
+    missing, extra = live_mismatch(cols)
+    if missing or extra:
+        msg = (f"BASELINE IS NOT THE LIVE MODEL: missing {missing}, extra {extra}. "
+               "Build the table with training/summer_model/live_table.py")
+        if strict:
+            raise SystemExit(msg)
+        print("WARNING: " + msg)
 
 
 def loyo(df, cols, params=None):

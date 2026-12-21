@@ -12,7 +12,7 @@ Figures are broken out by day type because the average flatters summer: spring c
 greens are 97% right, summer thermal greens 83%. A rider on an August morning should see
 the August number.
 
-Usage: python training/accuracy_figures.py --table /path/to/f9_lag2.pkl --out backend/waddell/accuracy.json
+Usage: python training/accuracy_figures.py --table /tmp/ml/f9_live.pkl --out backend/waddell/accuracy.json
 """
 import argparse
 import json
@@ -61,13 +61,17 @@ def main():
     df = pd.read_pickle(a.table)
     df = df[pd.to_datetime(df.date).dt.month.between(4, 9)].reset_index(drop=True)
     good = df.good.values.astype(int)
-    cols = S.base_features(df)
+    # the DEPLOYED inputs only: until 2026-12-21 this also fed inv_9am and others riders never get
+    cols = S.base_features(df, exclude=S.NOT_LIVE + S.BAND)
+    S.check_live_inputs(cols, strict=True)
     pr = S.loyo(df, cols)
     red, grn = S.loyo_cutoffs(df, cols, RED_TARGET, GREEN_TARGET)
     doc = {
         "measured_on": pd.Timestamp.today().strftime("%Y-%m-%d"),
         "seasons": sorted(int(y) for y in df.year.unique()),
         "days": int(len(df)),
+        "inputs": len(cols),
+        "l2": S.PARAMS["l2_regularization"],
         "note": "Each season predicted by a model trained only on the other five; cutoffs from "
                 "the other five only. Figures regenerate with the model -- do not hand-edit.",
         "trained_model": figures(df, pr, red, grn, good),

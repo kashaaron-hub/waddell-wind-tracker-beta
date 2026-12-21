@@ -237,7 +237,7 @@ function render(s, source) {
   $("gNote").textContent = `Go ≥ ${f(g.threshold_mb)} mb · SFO ${f(g.sfo_mb)} · SAC ${f(g.sac_mb)} · ACV−MRY ${f(g.acv_mry_mb)} mb`;
 
   const b = s.buoy;
-  setNum($("bVal"), f(b.speed_kt), "kt " + pt(b.direction_deg));
+  setNum($("bVal"), b.speed_kt == null ? "—" : Math.round(MPH(b.speed_kt)), "mph " + pt(b.direction_deg));
   ok($("bOk"), b.met, b.stale ? "Stale" : b.met ? "On" : "Off", !!b.stale);
   const tr = b.trend_kt == null ? "" : ` · ${b.trend_kt >= 0 ? "▲ +" : "▼ "}${f(b.trend_kt)} kt/hr`;
   $("bNote").textContent = b.stale
@@ -295,6 +295,7 @@ function render(s, source) {
   if ((s.missing_sources || []).length) warns.push("No data from: " + s.missing_sources.join(", "));
   if (s.buoy && s.buoy.stale) warns.push("Buoy 46012 has stopped reporting; its reading is being ignored rather than used.");
   $("warn").textContent = warns.join(" ");
+  WB.mphify(document.body);      // last: every "N kt" the backend wrote becomes mph
 }
 
 /* Today / Tomorrow tabs (user, 2026-12-21: the split is by EPISTEMIC STATE -- today updates in

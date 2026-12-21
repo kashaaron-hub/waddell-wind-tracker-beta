@@ -28,7 +28,7 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import log_loss
 
-from scoreboard import BAND, NOT_LIVE, PARAMS, base_features, score
+from scoreboard import BAND, NOT_LIVE, PARAMS, base_features, check_live_inputs, score
 
 
 def in_season(df, months="4-9"):
@@ -98,6 +98,8 @@ def main():
     print(f"features {len(cols)}; recovered days carry marine_layer_ft on "
           f"{plus[plus.date.isin(extra)]['marine_layer_ft'].notna().mean():.0%} of rows")
 
+    if a.live_features:
+        check_live_inputs(cols, strict=True)
     good = base.good.values.astype(int)
     years = base.year.values.astype(int)
     out, raw = [], {}

@@ -25,6 +25,22 @@ const WB = (() => {
   const KT2MPH = 1.15078;
   const f = (v, d = 1) => v == null ? "\u2014" : Number(v).toFixed(d);
   const mph = kt => kt == null ? null : kt * KT2MPH;
+  /* Riders read mph; the backend stays in knots. Until 2026-12-21 only the classic page converted,
+   * so when the new layout became the default it showed knots beside a "14 mph" target. */
+  const m0 = v => Math.round(Number(v) * KT2MPH);
+  function toMph(t) {
+    if (!t || !/\d\+?\s*(kts?|knots)\b/.test(t)) return t;
+    return t
+      .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((\d+(?:\.\d+)?)\s*mph\)/g, (_, a, b) => `${Math.round(b)} mph`)
+      .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((≥|≤|>=|<=)\s*(\d+(?:\.\d+)?)\)/g, (_, a, op, b) => `${m0(a)} mph (${op}${m0(b)})`)
+      .replace(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kts?\b/g, (_, a, b) => `${m0(a)}–${m0(b)} mph`)
+      .replace(/(\d+(?:\.\d+)?)(\+?)\s*(?:kts?|knots)\b/g, (_, a, plus) => `${m0(a)}${plus} mph`);
+  }
+  function mphify(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const t = toMph(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+    root.querySelectorAll("[title]").forEach(el => { el.title = toMph(el.title); });
+  }
   const setNum = (el, val, unit) => {
     el.textContent = val;
     const s = document.createElement("span"); s.textContent = unit; el.append(s);
@@ -88,7 +104,7 @@ const WB = (() => {
     $(p + "Chart").replaceChildren(...fc.hours.map(h => {
       const c = document.createElement("div"); c.className = "col";
       const v = document.createElement("span"); v.className = "v";
-      v.textContent = h.wind_kt == null ? "" : Math.round(h.wind_kt);
+      v.textContent = h.wind_kt == null ? "" : m0(h.wind_kt);
       const bb = document.createElement("div"); bb.className = "b" + (h.rideable ? " r" : "");
       bb.style.height = ((h.wind_kt || 0) / top * 82) + "%";
       bb.title = `${h12(h.hour)}: ${f(h.wind_kt)} kt (gust ${f(h.gust_kt)}) ${pt(h.direction_deg)}`;
@@ -99,7 +115,7 @@ const WB = (() => {
     $(p + "Hrs").replaceChildren(...fc.hours.map(h => {
       const d = document.createElement("span"); d.textContent = h12(h.hour); return d;
     }));
-    $(p + "Note").textContent = `Beach wind (kt), green = rideable direction and speed \u00b7 model ${fc.model}.`;
+    $(p + "Note").textContent = `Beach wind (mph), green = rideable direction and speed \u00b7 model ${fc.model}.`;
   }
 
   /* Tomorrow's forecast, whichever payload key is carrying it. `forecast` is the DISPLAY day --
@@ -308,5 +324,5 @@ const WB = (() => {
     }
   }
 
-  return { mount, paint, watch, trackRecord, nextForecast, CARDS, CARD_PROBE, helpers: { $, f, mph, setNum, ok, KT2MPH } };
+  return { mphify, mount, paint, watch, trackRecord, nextForecast, CARDS, CARD_PROBE, helpers: { $, f, mph, setNum, ok, KT2MPH } };
 })();

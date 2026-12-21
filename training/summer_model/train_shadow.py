@@ -1,12 +1,12 @@
 """Train the shadow summer models (9am call) on the shared-code table and save backend/waddell/summer_ml.joblib.
 
-    python training/summer_model/train_shadow.py --table /tmp/ml/f9_lag2.pkl
+    python training/summer_model/train_shadow.py --table /tmp/ml/f9_live.pkl   # from live_table.py
 
 Variants: "base" (all inputs) and "band" (+ band closeness). Thresholds come from the leave-one-year-out test:
 red below the chance that misses 5% of good days, green from the lowest chance where ≥ 90% of calls were good.
 
 **Regularisation is chosen here, not inherited (2026-12-21).** The live PARAMS (l2 = 1) over-fit:
-`training/nested_hp.py` showed log loss 0.3229 -> 0.2899, better in 6 of 6 held-out years, with the
+`training/nested_hp.py` showed log loss 0.3193 -> 0.2865, better in 5 of 6 held-out years, with the
 l2 picked inside each fold so no year informed its own setting. At deploy time there is no held-out
 year, so the choice is made the way the cutoffs already are -- by a leave-one-year-out across all
 six seasons -- and recorded in the bundle as `l2`. See `more-days-rejected-2026-12-21.md`.

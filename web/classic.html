@@ -160,19 +160,7 @@ const pt = d => d == null ? "—" : PTS[Math.round(d / 22.5) % 16];
 const KT2MPH = 1.15078;
 const mph = kt => kt == null ? null : kt * KT2MPH;
 const m0 = v => Math.round(Number(v) * KT2MPH);
-function toMph(t) {
-  if (!t || !/\d\+?\s*(kts?|knots)\b/.test(t)) return t;
-  return t
-    .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((\d+(?:\.\d+)?)\s*mph\)/g, (_, a, b) => `${Math.round(b)} mph`)
-    .replace(/(\d+(?:\.\d+)?)\s*kts?\s*\((≥|≤|>=|<=)\s*(\d+(?:\.\d+)?)\)/g, (_, a, op, b) => `${m0(a)} mph (${op}${m0(b)})`)
-    .replace(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kts?\b/g, (_, a, b) => `${m0(a)}–${m0(b)} mph`)
-    .replace(/(\d+(?:\.\d+)?)(\+?)\s*(?:kts?|knots)\b/g, (_, a, plus) => `${m0(a)}${plus} mph`);
-}
-function mphify(root) {
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) { const t = toMph(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
-  root.querySelectorAll("[title]").forEach(el => { el.title = toMph(el.title); });
-}
+const mphify = WB.mphify;   // one converter, in blocks.js
 const setNum = (el, val, unit) => { el.textContent = val; const s = document.createElement("span"); s.textContent = unit; el.append(s); };
 const ok = (el, good, text, bad) => { el.textContent = text; el.className = "ok " + (good ? "y" : bad ? "bad" : "n"); };
 

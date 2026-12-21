@@ -1,5 +1,7 @@
 {
  "days": 975,
+ "inputs": 90,
+ "l2": 20.0,
  "measured_on": "2026-12-21",
  "note": "Each season predicted by a model trained only on the other five; cutoffs from the other five only. Figures regenerate with the model -- do not hand-edit.",
  "seasons": [
@@ -25,31 +27,31 @@
    "green_coverage": 0.0,
    "green_days": 0,
    "greens_right": null,
-   "red_miss": 33.3
+   "red_miss": 29.6
   },
   "overall": {
    "days": 975,
    "good_rate": 49.6,
-   "green_coverage": 67.8,
-   "green_days": 345,
-   "greens_right": 95.1,
-   "red_miss": 6.2
+   "green_coverage": 66.9,
+   "green_days": 341,
+   "greens_right": 95.0,
+   "red_miss": 6.0
   },
   "spring clearing": {
    "days": 402,
    "good_rate": 57.0,
-   "green_coverage": 71.6,
-   "green_days": 168,
-   "greens_right": 97.6,
-   "red_miss": 3.5
+   "green_coverage": 72.1,
+   "green_days": 173,
+   "greens_right": 95.4,
+   "red_miss": 2.6
   },
   "summer thermal": {
    "days": 573,
    "good_rate": 44.5,
-   "green_coverage": 64.3,
-   "green_days": 177,
-   "greens_right": 92.7,
-   "red_miss": 8.6
+   "green_coverage": 62.4,
+   "green_days": 168,
+   "greens_right": 94.6,
+   "red_miss": 9.0
   }
  }
 }

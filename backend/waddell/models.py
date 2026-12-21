@@ -499,9 +499,12 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
                     + (f", wind likely from about {first_strong}:00" if first_strong else "")
                     + ". Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate."),
         "checks": [
-            chk("persistence", "Today's session", None if today_good is None else today_good,
+            # Before sunset today's outcome is unknown and monitor.py hands over YESTERDAY's. It still
+            # helps (2 days back: 58% good after good, 39% after bad), but it must be named as such.
+            chk("persistence", "Today's session" if now_pt >= sunset_pt(now_pt.date()) else "Yesterday's session (today's not known yet)",
+                None if today_good is None else today_good,
                 (FG.persistence_sentence() or f"good today → {P_AFTER_GOOD * 100:.0f}% next day")
-                if today_good is not None else "today's outcome unknown"),
+                if today_good is not None else "outcome unknown"),
             chk("season", "Season base rate", month_p >= 0.45,
                 FG.month_sentence(tomorrow.month) or f"{int(month_p * 100)}% of {tomorrow:%B} days were good"),
             chk("forecast", "Forecast wind", None if not hours else adj > 0, why),

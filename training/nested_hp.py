@@ -28,7 +28,7 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import log_loss
 
-from scoreboard import BAND, NOT_LIVE, PARAMS, base_features, day_types, score
+from scoreboard import BAND, NOT_LIVE, PARAMS, base_features, check_live_inputs, day_types, score
 
 # A deliberately small, coarse grid: one axis, log-spaced. A wide grid searched per fold
 # would re-introduce the multiplicity the nesting is there to remove.
@@ -107,6 +107,8 @@ def main():
 
     df = in_season(pd.read_pickle(a.table), a.months)
     cols = base_features(df, exclude=(NOT_LIVE + BAND) if a.live_features else [])
+    if a.live_features:
+        check_live_inputs(cols, strict=True)
     good = df.good.values.astype(int)
     years = df.year.values.astype(int)
     print(f"{len(df)} days, {len(cols)} features; grid {GRID}; "
