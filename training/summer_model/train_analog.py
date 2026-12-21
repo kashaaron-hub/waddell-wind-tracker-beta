@@ -22,6 +22,12 @@ from sklearn.isotonic import IsotonicRegression
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scoreboard import base_features, PARAMS  # noqa: E402
 
+# Pinned 2026-12-21. `scoreboard.PARAMS` moved to l2 = 20 when the 9am model was re-regularised
+# (see more-days-rejected-2026-12-21.md). This artifact's published held-out figures were measured
+# at l2 = 1 and nothing has re-measured it, so it keeps the value it was built and scored with.
+# Re-tuning it is a separate candidate with its own scoreboard run, not a side effect of that one.
+PARAMS = dict(PARAMS, l2_regularization=1.0)
+
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "backend", "waddell", "summer_analog.joblib")
 SIM = ["wt_mry", "h_fc_nw_mean", "grad", "fog_coast_09", "sac_t", "h_grad_off_sal", "marine_layer_ft"]
 NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc", "band_ratio", "band_diff"]

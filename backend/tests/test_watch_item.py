@@ -57,15 +57,39 @@ def test_the_instruction_names_an_observable_a_time_and_a_number():
     assert str(t["mph"]) not in line
 
 
+def _speeds(text):
+    """Every quantity this string presents to a rider AS A SPEED."""
+    return {float(m) for m in re.findall(r"(\d+(?:\.\d+)?)\s*mph", text)}
+
+
 def test_there_is_no_red_number_because_the_measured_one_did_not_hold():
     """Fitted on five seasons at 'at most 35% of these days run' and scored on the sixth, the low
     cut delivered 57%. A rider told to write off a slow noon would be walking away from days that
-    run more often than not. Nothing may surface it."""
+    run more often than not. Nothing may surface it.
+
+    Checks speeds, not bare digits. The 2026-12-21 retrain moved the rejected cut from 5.2 to
+    5.8 mph and a bare `"6" not in text` then failed on the "0.67" inside the noise ceiling --
+    a false alarm that would have been "fixed" by weakening the guard. What must never reach a
+    rider is the cut presented as a SPEED, so that is what is asserted.
+    """
     red = art()["targets"]["red"]
     assert red["holds"] is False and red["good_pct"] > art()["targets"]["red_target_pct"]
-    for text in (watch.line(), watch.detail(), watch.below(), watch.target()["note"]):
-        assert str(round(red["cut_mph"])) not in text
+    cut = red["cut_mph"]
+    t = watch.target()
+    for text in (watch.line(), watch.detail(), watch.below(), t["note"]):
+        shown = _speeds(text)
+        assert cut not in shown and float(round(cut)) not in shown, (cut, shown, text)
+    # the chip carries a number with no "mph" beside it, so check it on its own
+    assert float(t["mph"]) != float(round(cut)) and float(t["mph"]) != cut
     assert "no matching low number" in watch.detail()
+
+
+def test_the_red_guard_would_catch_the_cut_if_it_were_ever_surfaced():
+    """The guard above must be able to fail -- a test that cannot fail guards nothing."""
+    cut = art()["targets"]["red"]["cut_mph"]
+    leaked = f"Below {cut} mph, write the day off."
+    assert cut in _speeds(leaked)
+    assert _speeds("separation 0.74 against a ceiling of 0.67") == set()
 
 
 def test_the_target_is_withheld_unless_it_held_out_in_every_season():

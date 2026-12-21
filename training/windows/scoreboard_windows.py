@@ -27,6 +27,11 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from scoreboard import PARAMS, thresholds  # noqa: E402
+# Pinned 2026-12-21. `scoreboard.PARAMS` moved to l2 = 20 when the 9am model was re-regularised
+# (see more-days-rejected-2026-12-21.md). This artifact's published held-out figures were measured
+# at l2 = 1 and nothing has re-measured it, so it keeps the value it was built and scored with.
+# Re-tuning it is a separate candidate with its own scoreboard run, not a side effect of that one.
+PARAMS = dict(PARAMS, l2_regularization=1.0)
 
 CALLS = {"morning": 9.0, "midday": 12.5, "afternoon": 15.0, "evening": 17.0}
 WINDOWS = {"midday": (12, 14), "afternoon": (14, 17), "evening": (17, 19.5)}

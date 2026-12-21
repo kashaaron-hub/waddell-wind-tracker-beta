@@ -27,8 +27,15 @@ SKIP = {"date", "year", "good", "month", "prev_good"}
 # these, so --live-features makes "old" the feature set that is actually deployed.
 NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"]
 BAND = ["band_ratio", "band_diff"]
+# l2_regularization raised 1.0 -> 20.0 on 2026-12-21, approved by the user. At l2 = 1 the model
+# over-fit: nested_hp.py (l2 chosen inside each fold, so no year informs its own setting) measured
+# log loss 0.3229 -> 0.2899, better in 6 of 6 held-out years, red miss flat, greens right -0.39.
+# PARAMS must describe WHAT SHIPS, because null_check, perturb, subset_value and the figure
+# generators all take their baseline from here. Kept in step with train_shadow.pick_l2(), which
+# re-makes the choice at deploy time and records it in the bundle as `l2`; if that prints a
+# different value, this line is stale. See more-days-rejected-2026-12-21.md.
 PARAMS = dict(max_depth=4, learning_rate=0.05, max_iter=300,
-              l2_regularization=1.0, min_samples_leaf=25)
+              l2_regularization=20.0, min_samples_leaf=25)
 
 
 def base_features(df, exclude=()):
@@ -37,11 +44,12 @@ def base_features(df, exclude=()):
             and df[c].notna().mean() > 0.2 and df[c].nunique() > 1]
 
 
-def loyo(df, cols):
+def loyo(df, cols, params=None):
+    """Each year predicted by a model trained on the others. `params` defaults to the live PARAMS."""
     pr = np.zeros(len(df))
     for y in df.year.unique():
         tr, te = (df.year != y).values, (df.year == y).values
-        m = HistGradientBoostingClassifier(**PARAMS).fit(df.loc[tr, cols], df.loc[tr, "good"])
+        m = HistGradientBoostingClassifier(**(params or PARAMS)).fit(df.loc[tr, cols], df.loc[tr, "good"])
         pr[te] = m.predict_proba(df.loc[te, cols])[:, 1]
     return pr
 
