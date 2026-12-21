@@ -27,16 +27,12 @@ SKIP = {"date", "year", "good", "month", "prev_good"}
 # these, so --live-features makes "old" the feature set that is actually deployed.
 NOT_LIVE = ["inv_9am", "KWVI_spd", "KWVI_nw", "KWVI_south", "KSQL_nw", "wt_sf", "wt_sc"]
 BAND = ["band_ratio", "band_diff"]
-# l2_regularization raised 1.0 -> 20.0 on 2026-12-21, approved by the user. At l2 = 1 the model
-# over-fit: nested_hp.py (l2 chosen inside each fold, so no year informs its own setting) measured
-# log loss 0.3193 -> 0.2865, better in 5 of 6 held-out years; missed good days 27 -> 29 of 484.
-# (Corrected the same day: the first figures, "red miss flat", came from a table with no marine layer.)
-# PARAMS must describe WHAT SHIPS, because null_check, perturb, subset_value and the figure
-# generators all take their baseline from here. Kept in step with train_shadow.pick_l2(), which
-# re-makes the choice at deploy time and records it in the bundle as `l2`; if that prints a
-# different value, this line is stale. See more-days-rejected-2026-12-21.md.
+# l2 = 1. It was 20 for a few hours on 2026-12-21 and went back the same day, by the user's decision:
+# l2 = 20 improves the RAW chance (log loss 0.319 -> 0.286) but not the corrected chance the page
+# shows (0.293 -> 0.296), and it missed 29 good days of 484 instead of 27.
+# PARAMS must describe WHAT SHIPS; test_shipped_params.py compares it with the bundle.
 PARAMS = dict(max_depth=4, learning_rate=0.05, max_iter=300,
-              l2_regularization=20.0, min_samples_leaf=25)
+              l2_regularization=1.0, min_samples_leaf=25)
 
 
 def base_features(df, exclude=()):

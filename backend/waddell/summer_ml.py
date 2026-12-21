@@ -463,7 +463,7 @@ def input_warnings(feats):
     return out
 
 
-RUN_VERSION = 1   # bump to drop a day's cached 9am shadow call after a fix (see run())
+RUN_VERSION = 2   # bump to drop a day's cached 9am shadow call after a fix (see run())
 
 
 def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
