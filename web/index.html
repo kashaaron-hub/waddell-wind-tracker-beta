@@ -80,6 +80,11 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
 .warn{background:#fff3cd;color:#5a4300;border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:14px}
 .warn:empty{display:none}
 .beta{background:#134656;color:#7fd3e6;border:1px solid #2c6273;border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:14px}
+.tabs{display:flex;gap:8px;padding:10px 20px 0}
+.tabs button{flex:1;min-height:46px;border-radius:12px 12px 0 0;border:1px solid var(--line);border-bottom:0;
+  background:transparent;color:var(--sub);font:600 16px Barlow,sans-serif;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 -2px 0 var(--sea) inset}
+.tabs button:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 </style>
 <link rel="stylesheet" href="blocks.css">
 </head>
@@ -87,6 +92,12 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
 <header><div class="wrap"><div><h1>Waddell Wind</h1><small id="sub">Waddell Creek · Davenport</small></div>
 <div class="hbtns"><a class="lbtn alt" href="classic.html">Classic view</a><button id="refresh" type="button">Refresh</button></div></div></header>
 
+<nav class="tabs wrap" id="tabs" role="tablist" aria-label="Day">
+  <button type="button" role="tab" id="tabToday" aria-controls="panelToday" aria-selected="true">Today</button>
+  <button type="button" role="tab" id="tabTomorrow" aria-controls="panelTomorrow" aria-selected="false">Tomorrow</button>
+</nav>
+
+<div id="panelToday" role="tabpanel" aria-labelledby="tabToday">
 <section class="flag" id="flag"><div class="wrap">
   <div><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
   <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
@@ -101,10 +112,7 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
     <article class="card wide" id="trajCard"><h3>Shape of the day <span id="tOk" class="ok"></span></h3>
       <div class="traj" id="traj"></div>
       <div class="note" id="tNote"></div></article>
-    <article class="card wide" id="fcCard"><h3>Today's model forecast <span id="fOk" class="ok"></span></h3>
-      <div class="num" id="fVal"></div>
-      <div class="chart" id="fChart"></div><div class="hrs" id="fHrs"></div>
-      <div class="note" id="fNote"></div></article>
+    <div data-block="forecast"></div>
     <article class="card wide"><h3>Checklist <span id="cMode" class="ok n"></span></h3>
       <div class="chk" id="chk"></div></article>
     <article class="card"><h3>SFO − SAC gradient <span id="gOk" class="ok"></span></h3>
@@ -119,9 +127,24 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
     <div data-block="fog"></div>
     <div data-block="surftide"></div>
     <div data-block="notes"></div>
-    <div data-block="tomorrow"></div>
   </div>
 </main>
+</div>
+
+<div id="panelTomorrow" role="tabpanel" aria-labelledby="tabTomorrow" hidden>
+<section class="flag" id="tflag"><div class="wrap">
+  <div><h2 id="theadline">Tomorrow</h2><ul id="treasons"></ul><div class="meta" id="tmeta"></div></div>
+</div></section>
+<main class="wrap">
+  <div class="warn" id="twarn"></div>
+  <div class="grid">
+    <div data-block="forecastNext"></div>
+    <div data-block="tomorrow"></div>
+    <article class="card wide"><h3>What tomorrow's call is built on <span id="tcMode" class="ok n"></span></h3>
+      <div class="chk" id="tchk"></div></article>
+  </div>
+</main>
+</div>
 
 <script src="blocks.js"></script>
 <script>
@@ -237,26 +260,7 @@ function render(s, source) {
     d.append(a, v); return d;
   }));
 
-  const fc = s.forecast;
-  $("fcCard").hidden = !fc;
-  if (fc) {
-    const w = fc.window, h12 = h => (h % 12 || 12) + (h < 12 ? "a" : "p");
-    $("fVal").textContent = w ? `${h12(w.start_hour)}–${h12(w.end_hour)}` : "No window";
-    ok($("fOk"), !!w, w ? "Rideable hours" : "Below " + f(s.buoy.threshold_kt) + " kt");
-    const top = Math.max(25, ...fc.hours.map(h => h.wind_kt || 0)) * 1.15;
-    $("fChart").replaceChildren(...fc.hours.map(h => {
-      const c = document.createElement("div"); c.className = "col";
-      const v = document.createElement("span"); v.className = "v"; v.textContent = h.wind_kt == null ? "" : Math.round(h.wind_kt);
-      const bb = document.createElement("div"); bb.className = "b" + (h.rideable ? " r" : "");
-      bb.style.height = ((h.wind_kt || 0) / top * 82) + "%";
-      bb.title = `${h12(h.hour)}: ${f(h.wind_kt)} kt (gust ${f(h.gust_kt)}) ${pt(h.direction_deg)}`;
-      c.append(v, bb); return c;
-    }));
-    const t = document.createElement("div"); t.className = "thr";
-    t.style.bottom = (s.buoy.threshold_kt / top * 82) + "%"; $("fChart").append(t);
-    $("fHrs").replaceChildren(...fc.hours.map(h => { const d = document.createElement("span"); d.textContent = h12(h.hour); return d; }));
-    $("fNote").textContent = `Beach wind (kt), green = rideable direction and speed · model ${fc.model}.`;
-  }
+  // today's forecast chart: WB.paint -> drawChart (web/blocks.js), shared with Tomorrow
 
   $("cMode").textContent = s.season === "winter" ? "Winter mode" : s.season[0].toUpperCase() + s.season.slice(1);
   const groups = [["standby", "Stage 1 · Standby (8–11am)"], ["go", "Stage 2 · Go time (11am–7pm)"]];
@@ -281,6 +285,7 @@ function render(s, source) {
   // not in charge (engines.md). s.default_model is that designation.
   const sel = s.default_model || Object.keys(s.models || {})[0];
   const m = (s.models || {})[sel] || {};
+  renderTomorrow(s, s.models || {});
   WB.paint(s, { m, models: s.models || {}, sel, mode: "auto" });
   WB.watch(m, $("chk"));
   WB.trackRecord(m, $("chk"));
@@ -290,6 +295,75 @@ function render(s, source) {
   if ((s.missing_sources || []).length) warns.push("No data from: " + s.missing_sources.join(", "));
   if (s.buoy && s.buoy.stale) warns.push("Buoy 46012 has stopped reporting; its reading is being ignored rather than used.");
   $("warn").textContent = warns.join(" ");
+}
+
+/* Today / Tomorrow tabs (user, 2026-12-21: the split is by EPISTEMIC STATE -- today updates in
+ * real time, tomorrow is settled until tonight -- not by time horizon).
+ *
+ * The default follows the day, not a fixed clock: `day_phase` is "tomorrow" from sunset to 7am
+ * (models.day_phase), and sunset moves ~7:30pm midsummer to ~6:30pm in September. An explicit tap
+ * wins for the rest of the visit, so the page never argues with the rider.
+ *
+ * Measured reason the flip belongs at sunset and not earlier: "will it turn on?" is settled by
+ * about 5pm (costly error 8.2% at 4pm, 4.3% at 5pm, 1.8% at 6pm) -- but 48.8% of days still have
+ * an hour or more of rideable wind left at 5pm, so the LIVE half of today must not be demoted
+ * while a session is running. See when-the-day-locks-in.md.
+ */
+let TAB = null;                 // null = follow the day; "today"/"tomorrow" = the rider chose
+
+function showTab(which) {
+  const t = which === "tomorrow" ? "tomorrow" : "today";
+  $("panelToday").hidden = t !== "today";
+  $("panelTomorrow").hidden = t !== "tomorrow";
+  $("tabToday").setAttribute("aria-selected", String(t === "today"));
+  $("tabTomorrow").setAttribute("aria-selected", String(t === "tomorrow"));
+}
+
+$("tabToday").addEventListener("click", () => { TAB = "today"; showTab("today"); });
+$("tabTomorrow").addEventListener("click", () => { TAB = "tomorrow"; showTab("tomorrow"); });
+
+/* The Tomorrow panel. It is deliberately NOT a second live view: NDF-1 is a next-day heuristic
+ * and its own calibration string says the forecast weighting is not backtested, so the panel says
+ * what it knows and no more. The hourly graph is the substance -- it exists from the moment each
+ * model run lands -- while the chance is thinner before sunset, because NDF-1's persistence input
+ * is yesterday's outcome until today's is known (ndf1_target, models.py). */
+function renderTomorrow(s, models) {
+  const nd = (models || {})["WWF-NDF-1"];
+  const fc = WB.nextForecast(s, models);
+  const h12 = h => (h % 12 || 12) + (h < 12 ? "a" : "p");
+  $("tflag").className = "flag " + ((nd && nd.status) || "orange");
+  const when = nd && nd.forecast_date
+    ? new Date(nd.forecast_date + "T12:00:00").toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })
+    : "Tomorrow";
+  $("theadline").textContent = nd ? nd.headline.replace(/^Tomorrow: /, "Tomorrow \u2014 ") : "Tomorrow";
+  const bits = [when];
+  if (fc && fc.window) bits.push(`Rideable hours ${h12(fc.window.start_hour)}\u2013${h12(fc.window.end_hour)}`);
+  else if (fc) bits.push("No rideable window in the forecast");
+  if (nd && nd.check_back) bits.push("The morning model settles it after " + nd.check_back);
+  $("treasons").replaceChildren(...bits.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  $("tmeta").textContent = fc ? "Forecast model: " + fc.model : "No hourly forecast has arrived for tomorrow yet.";
+  $("twarn").textContent = fc ? ""
+    : "Tomorrow's hourly forecast has not arrived yet; the chance below rests on persistence and the season base rate alone.";
+
+  // NDF-1's own checks, so the chance is never a bare number
+  $("tcMode").textContent = (nd && nd.name) || "";
+  const cks = (nd && nd.checks) || [];
+  $("tchk").replaceChildren(...cks.map(c => {
+    const row = document.createElement("div");
+    row.className = "ci " + (c.ok === null ? "u" : c.passes ? "y" : "n");
+    const ic = document.createElement("i"); ic.textContent = c.ok === null ? "\u2013" : c.passes ? "\u2713" : "\u2717";
+    const tx = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = c.label;
+    const d = document.createElement("span"); d.className = "d"; d.textContent = c.detail || "";
+    tx.append(b, d); row.append(ic, tx); return row;
+  }));
+  if (nd && nd.calibration) {
+    const n = document.createElement("div"); n.className = "note";
+    n.textContent = nd.calibration;
+    $("tchk").append(n);
+  }
+  // follow the day unless the rider has chosen a tab in this visit
+  showTab(TAB || (s.day_phase === "tomorrow" ? "tomorrow" : "today"));
 }
 
 // Shared cards replace their <div data-block> placeholders once, before any render.

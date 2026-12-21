@@ -33,6 +33,8 @@ const WB = (() => {
     el.textContent = text; el.className = "ok " + (good ? "y" : bad ? "bad" : "n");
   };
   const li = t => { const e = document.createElement("li"); e.textContent = t; return e; };
+  const PTS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+  const pt = d => d == null ? "\u2014" : PTS[Math.round(d / 22.5) % 16];
 
   const CARDS = {
     nowcast: `<article class="card wide nowcard" id="nowCard" hidden><h3>Now at the Bluff <span id="nowZone" class="ok"></span></h3>
@@ -60,7 +62,56 @@ const WB = (() => {
     estimate: `<article class="card" id="estCard"><h3>Estimated Bluff wind <span id="estOk" class="ok"></span></h3>
       <div class="num" id="estVal"></div><div class="bar"><i id="estBar"></i><b id="estMark"></b></div>
       <div class="note" id="estNote"></div></article>`,
+    forecast: `<article class="card wide" id="fcCard"><h3><span id="fTitle">Today's model forecast</span> <span id="fOk" class="ok"></span></h3>
+      <div class="num" id="fVal"></div>
+      <div class="chart" id="fChart"></div><div class="hrs" id="fHrs"></div>
+      <div class="note" id="fNote"></div></article>`,
+    forecastNext: `<article class="card wide" id="tfcCard"><h3><span id="tfTitle">Tomorrow's hourly forecast</span> <span id="tfOk" class="ok"></span></h3>
+      <div class="num" id="tfVal"></div>
+      <div class="chart" id="tfChart"></div><div class="hrs" id="tfHrs"></div>
+      <div class="note" id="tfNote"></div></article>`,
   };
+
+  /* ONE chart renderer, drawn by both tabs (2026-12-21). `p` is the id prefix: "f" for today,
+   * "tf" for tomorrow. Today and Tomorrow differ in the forecast they are handed and the title
+   * above it -- nothing else -- so a second copy of this would be the drift blocks.js exists to
+   * prevent. Lifted verbatim from the view's own renderer. */
+  function drawChart(s, fc, p, title) {
+    $(p + "cCard").hidden = !(fc && (fc.hours || []).length);
+    if (!(fc && (fc.hours || []).length)) return;
+    $(p + "Title").textContent = title;
+    const w = fc.window, h12 = h => (h % 12 || 12) + (h < 12 ? "a" : "p");
+    const thr = (s.buoy && s.buoy.threshold_kt) || 14.5;
+    $(p + "Val").textContent = w ? `${h12(w.start_hour)}\u2013${h12(w.end_hour)}` : "No window";
+    ok($(p + "Ok"), !!w, w ? "Rideable hours" : "Below " + f(thr) + " kt");
+    const top = Math.max(25, ...fc.hours.map(h => h.wind_kt || 0)) * 1.15;
+    $(p + "Chart").replaceChildren(...fc.hours.map(h => {
+      const c = document.createElement("div"); c.className = "col";
+      const v = document.createElement("span"); v.className = "v";
+      v.textContent = h.wind_kt == null ? "" : Math.round(h.wind_kt);
+      const bb = document.createElement("div"); bb.className = "b" + (h.rideable ? " r" : "");
+      bb.style.height = ((h.wind_kt || 0) / top * 82) + "%";
+      bb.title = `${h12(h.hour)}: ${f(h.wind_kt)} kt (gust ${f(h.gust_kt)}) ${pt(h.direction_deg)}`;
+      c.append(v, bb); return c;
+    }));
+    const t = document.createElement("div"); t.className = "thr";
+    t.style.bottom = (thr / top * 82) + "%"; $(p + "Chart").append(t);
+    $(p + "Hrs").replaceChildren(...fc.hours.map(h => {
+      const d = document.createElement("span"); d.textContent = h12(h.hour); return d;
+    }));
+    $(p + "Note").textContent = `Beach wind (kt), green = rideable direction and speed \u00b7 model ${fc.model}.`;
+  }
+
+  /* Tomorrow's forecast, whichever payload key is carrying it. `forecast` is the DISPLAY day --
+   * today until sunset, tomorrow after -- and `forecast_next` holds tomorrow only while the two
+   * differ. NDF-1's forecast_date is the authority on which day tomorrow is, because ndf1_target()
+   * always targets tomorrow (2026-12-21). */
+  function nextForecast(s, models) {
+    const nd = (models || s.models || {})["WWF-NDF-1"];
+    const want = nd && nd.forecast_date;
+    if (!want) return null;
+    return [s.forecast, s.forecast_next].find(fc => fc && fc.date === want) || null;
+  }
 
   const R = {
     nowcast(s) {
@@ -161,6 +212,12 @@ const WB = (() => {
       $("fogNote").textContent = fg.text + (fg.cleared_at ? ` Cleared at ${fg.cleared_at}.` : "") + ` (GOES-West, ${fg.as_of})`;
     },
 
+    forecast(s) { drawChart(s, s.forecast, "f", "Today's model forecast"); },
+
+    forecastNext(s, ctx) {
+      drawChart(s, nextForecast(s, ctx.models), "tf", "Tomorrow's hourly forecast");
+    },
+
     estimate(s) {
       const est = s.bluff_estimate;
       $("estCard").hidden = !est;
@@ -231,6 +288,7 @@ const WB = (() => {
   const CARD_PROBE = {
     nowcast: "nowCard", notes: "notesCard", tomorrow: "tmCard",
     surftide: "surfCard", fog: "fogCard", estimate: "estCard",
+    forecast: "fcCard", forecastNext: "tfcCard",
   };
 
   function mount(root) {
@@ -250,5 +308,5 @@ const WB = (() => {
     }
   }
 
-  return { mount, paint, watch, trackRecord, CARDS, CARD_PROBE, helpers: { $, f, mph, setNum, ok, KT2MPH } };
+  return { mount, paint, watch, trackRecord, nextForecast, CARDS, CARD_PROBE, helpers: { $, f, mph, setNum, ok, KT2MPH } };
 })();
