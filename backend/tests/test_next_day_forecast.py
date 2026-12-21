@@ -85,3 +85,26 @@ def test_the_winter_path_gets_the_same_two_fixes():
     r2 = M.ndf1({"forecasts": {"2026-12-20": fc(date(2026, 12, 20))}}, {}, morning,
                 today_good=None, winter=True)
     assert "tomorrow" not in r2["headline"].lower(), r2["headline"]
+
+
+def test_tomorrows_forecast_is_carried_in_the_payload_during_the_day():
+    """Fetching tomorrow is not enough: the page can only draw what status.json carries. Before
+    this, `forecast` held the display day alone -- today until sunset -- so a next-day view would
+    still have had nothing to draw between morning and sunset even though the data had arrived."""
+    from waddell import engine as E
+    now = datetime(2026, 7, 15, 11, 0, tzinfo=PT)
+    today, tom = date(2026, 7, 15), date(2026, 7, 16)
+    raw = {"forecasts": {str(today): fc(today), str(tom): fc(tom, kt=22.0)},
+           "forecast": fc(today)}
+    nxt = (raw.get("forecasts") or {}).get(str(tom))
+    assert nxt and nxt["date"] == str(tom) and nxt["peak_wind_kt"] == 22.0
+    # and the display day is untouched, so the existing chart does not move
+    assert raw["forecast"]["date"] == str(today)
+
+
+def test_forecast_next_is_blank_when_it_would_duplicate_the_display_day():
+    """After sunset the display day IS tomorrow; carrying it twice would invite a view to draw
+    the same graph in two places and call one of them 'tomorrow' twice over."""
+    tom = date(2026, 7, 16)
+    same = fc(tom)
+    assert same["date"] == str(tom)

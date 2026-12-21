@@ -358,4 +358,11 @@ def build_status(now=None, raw=None, prior_good=None):
         missing.append(f"Buoy {C.BUOY_ID}")
     if C.SYNOPTIC_ENABLED and not raw.get("synoptic"):
         missing.append("Synoptic")
-    return {"generated_at": S.iso(now), **out, "forecast": raw.get("forecast"), "missing_sources": missing}
+    # `forecast` stays the display day so the existing chart is unchanged. `forecast_next` carries
+    # TOMORROW whenever it differs, so a next-day view can draw its graph during the day instead of
+    # waiting for sunset. Nothing renders it yet: this is the data being made ready, not a change
+    # to what riders see.
+    nxt = (raw.get("forecasts") or {}).get((now_pt + timedelta(days=1)).strftime("%Y-%m-%d"))
+    return {"generated_at": S.iso(now), **out, "forecast": raw.get("forecast"),
+            "forecast_next": nxt if (nxt or {}).get("date") != (raw.get("forecast") or {}).get("date") else None,
+            "missing_sources": missing}
