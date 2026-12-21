@@ -132,6 +132,10 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--heldout-csv", default="", help="reuse the held-out scores from an earlier "
                     "--out run instead of repeating the nested cutoff fits (same inputs only)")
+    ap.add_argument("--per-day", default="", help="also write the OUT-OF-FOLD per-day window "
+                    "predictions (date, call, window, rideable_pct, zone, status). These are what "
+                    "a replay must use: the shipped bundle trained on all six seasons, so asking "
+                    "it about a stored day is in-sample and flatters every layout built on it.")
     ap.add_argument("--bundle", default=os.path.join(HERE, "..", "..", "backend", "waddell",
                                                      "summer_windows.joblib"))
     a = ap.parse_args()
@@ -151,6 +155,7 @@ def main():
 
     bundle = {"calls": {}, "built": "build_windows.py", "truth": "corrected 2026-12-15"}
     rows = []
+    per_day = []
     for call, hour in CALLS.items():
         day = f9 if call == "morning" else f12
         daycols = [c for c in day.columns if c not in DROP_DAY and day[c].dtype != object]
@@ -186,6 +191,18 @@ def main():
                 s = score(rp, ride, red, grn)
             rows.append({"call": call, "window": w, "model": "rebuild (held out)", **s})
 
+            if a.per_day:
+                # rp is the out-of-fold rideable probability already computed above and, until
+                # now, thrown away. The window chips on the page need exactly this.
+                red_d, grn_d, _ = nested_cutoffs(Xv, z, yrv, ride)
+                st = np.where(rp < red_d, "red", np.where(rp >= grn_d, "green", "orange"))
+                zone = P.argmax(axis=1)
+                for i, dt in enumerate(idx[ok]):
+                    per_day.append({"date": dt, "call": call, "window": w,
+                                    "rideable_pct": round(float(rp[i]) * 100),
+                                    "zone": int(zone[i]), "status": str(st[i]),
+                                    "actual_zone": int(z[i])})
+
             # artifact: cutoffs from the pooled out-of-fold run, model fit on all six seasons
             lo, hi = thresholds(rp, ride)
             okc = ([c for c in np.unique(rp[ed]) if (rp[ed & ride] < c).mean() <= EDDY_RED_TARGET]
@@ -211,6 +228,9 @@ def main():
     print(out.round(1).to_string(index=False))
     if a.out:
         out.to_csv(a.out, index=False)
+    if a.per_day:
+        pd.DataFrame(per_day).to_csv(a.per_day, index=False)
+        print(f"wrote {a.per_day}: {len(per_day)} out-of-fold per-day window predictions")
     if a.save:
         joblib.dump(bundle, a.bundle, compress=3)
         print("saved", os.path.getsize(a.bundle) // 1024, "KB ->", a.bundle)
