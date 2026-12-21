@@ -373,10 +373,34 @@ _PG, _PB = FG.persistence()
 P_AFTER_GOOD, P_AFTER_BAD = _PG or 0.70, _PB or 0.30
 
 
+def forecast_for(raw, day):
+    """The forecast for exactly `day`, from whichever days were fetched.
+
+    Before 2026-12-20 this read `raw["forecast"]` alone, which `fetch_raw` pinned to TODAY until
+    sunset -- so from noon, when NDF-1 starts asking about tomorrow, the dates never matched and
+    it reported "no forecast yet" for about five hours every day. `raw["forecasts"]` now carries
+    both days; the single-day key is still honoured so the backtest and older callers work.
+    """
+    d = str(day)
+    by_day = raw.get("forecasts") or {}
+    fc = by_day.get(d)
+    if fc and (fc.get("hours") or []):
+        return fc
+    one = raw.get("forecast") or {}
+    return one if one.get("date") == d else {}
+
+
+def _day_label(target, now_pt):
+    """What to call the day being forecast. It is not always tomorrow: before noon NDF-1 targets
+    TODAY (the next session is today), and until 2026-12-20 it still said "Tomorrow" about it."""
+    return "Tomorrow" if target > now_pt.date() else "Today"
+
+
 def ndf1_winter(raw, now_pt):
     tomorrow = (now_pt + timedelta(days=1 if now_pt.hour >= 12 else 0)).date()
-    fc = raw.get("forecast") or {}
-    hours = fc.get("hours") or [] if fc.get("date") == str(tomorrow) else []
+    lbl = _day_label(tomorrow, now_pt)
+    fc = forecast_for(raw, tomorrow)
+    hours = fc.get("hours") or []
     day = [h for h in hours if 10 <= (h.get("hour") or 0) <= 17 and h.get("wind_kt") is not None]
     nw = [h for h in day if in_sector(h.get("direction_deg"), *WIN_DIR)]
     north = [h for h in day if h.get("direction_deg") is not None and (h["direction_deg"] > WIN_DIR[1] or h["direction_deg"] < 20)]
@@ -385,29 +409,29 @@ def ndf1_winter(raw, now_pt):
     peak_n = max((h["wind_kt"] for h in north), default=None)
     reason = None
     if not day:
-        status, headline, why = "orange", "Tomorrow: no forecast yet", "no forecast for tomorrow yet"
+        status, headline, why = "orange", f"{lbl}: no forecast yet", f"no forecast for {lbl.lower()} yet"
     elif peak_nw is not None and peak_nw >= WIN_BUILD_KT:
-        status, headline = "orange", "Tomorrow: possible clearing session"
+        status, headline = "orange", f"{lbl}: possible clearing session"
         why = f"forecast NW peak {peak_nw:.0f} kt"
         reason = (f"Turns green in the morning if the front has cleared and the buoy holds {WIN_GO_KT}+ kt from "
                   f"{WIN_DIR[0]}–{WIN_DIR[1]}°. Check back after 9:00 AM.")
     elif peak_n is not None and peak_n >= WIN_BUILD_KT:
-        status, headline = "red", "Tomorrow: too north for Waddell (Gazos?)"
+        status, headline = "red", f"{lbl}: too north for Waddell (Gazos?)"
         why = f"forecast N/NNW peak {peak_n:.0f} kt"
     elif south and len(south) >= len(day) / 2:
         peak_s = max(h["wind_kt"] for h in south)
         sw = [h for h in day if in_sector(h.get("direction_deg"), *SW_DIR) and h["wind_kt"] >= SW_GO_KT]
         if sw:
-            status, headline = "orange", "Tomorrow: experts only (SSW/SW frontal wind)"
+            status, headline = "orange", f"{lbl}: experts only (SSW/SW frontal wind)"
             why = f"forecast SSW/SW up to {max(h['wind_kt'] for h in sw):.0f} kt. " + EXPERTS_ONLY
             reason = EXPERTS_ONLY
         elif peak_s >= WIN_BUILD_KT:
-            status, headline = "red", "Tomorrow: southerly, try inside Monterey Bay"
+            status, headline = "red", f"{lbl}: southerly, try inside Monterey Bay"
             why = f"forecast S/SW peak {peak_s:.0f} kt: Seabright / Twin Lakes / Rio Del Mar work on south wind, Waddell doesn't"
         else:
-            status, headline, why = "red", "Tomorrow: front still coming through", "forecast southerly most of the day"
+            status, headline, why = "red", f"{lbl}: front still coming through", "forecast southerly most of the day"
     else:
-        status, headline, why = "red", "Tomorrow: probably not", "forecast shows no strong NW wind"
+        status, headline, why = "red", f"{lbl}: probably not", "forecast shows no strong NW wind"
     return {
         "id": "WWF-NDF-1", "name": "WWF-NDF-1 Beta", "kind": "Next-day forecast (evening), winter mode",
         "mode": "winter", "untested": UNTESTED,
@@ -423,8 +447,9 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
     if winter:
         return ndf1_winter(raw, now_pt)
     tomorrow = (now_pt + timedelta(days=1 if now_pt.hour >= 12 else 0)).date()
-    fc = raw.get("forecast") or {}
-    hours = fc.get("hours") or [] if fc.get("date") == str(tomorrow) else []
+    lbl = _day_label(tomorrow, now_pt)
+    fc = forecast_for(raw, tomorrow)
+    hours = fc.get("hours") or []
     month_p = MONTH_BASE.get(tomorrow.month, 0.3)
     prior = P_AFTER_GOOD if today_good else (P_AFTER_BAD if today_good is False else month_p)
     nw_hours = [h for h in hours if h.get("wind_kt") is not None and in_sector(h.get("direction_deg"), 270, 340)]
@@ -432,7 +457,7 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
     first_strong = next((h["hour"] for h in nw_hours if h["wind_kt"] >= 10), None)
     # forecast adjustment (heuristic until calibrated against archived forecasts; models under-read the Bluff)
     if not hours:
-        adj, why = 0.0, "no forecast for tomorrow yet"
+        adj, why = 0.0, f"no forecast for {lbl.lower()} yet"
     elif peak is None:
         adj, why = -0.25, "forecast shows no NW wind"
     elif peak >= 12:
@@ -448,11 +473,11 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
     fog_clear = None if first_strong is None else f"{max(first_strong - 1, 10)}:00–{first_strong}:00"
     return {
         "id": "WWF-NDF-1", "name": "WWF-NDF-1 Beta", "kind": "Next-day forecast (evening)",
-        "status": status, "headline": f"Tomorrow: {pct}% chance",
+        "status": status, "headline": f"{lbl}: {pct}% chance",
         "forecast_date": str(tomorrow), "chance_pct": pct,
         "expected_peak_kt": expected_kt, "expected_start": None if first_strong is None else f"{first_strong}:00",
         "fog_clear_estimate": fog_clear,
-        "summary": (f"{pct}% chance of ≥ 14.5 kt at the Bluff tomorrow"
+        "summary": (f"{pct}% chance of ≥ 14.5 kt at the Bluff {lbl.lower()}"
                     + (f", peaking near {expected_kt} kt" if expected_kt else "")
                     + (f", wind likely from about {first_strong}:00" if first_strong else "")
                     + ". Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate."),

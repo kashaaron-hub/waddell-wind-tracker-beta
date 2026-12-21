@@ -71,18 +71,48 @@ def parse_nws_hourly(payload, today):
             "peak_wind_kt": max(winds) if winds else None, "peak_gradient_mb": None}
 
 
-def fetch_nws_hourly(today):
+def _nws_payload():
+    """The raw NWS hourly payload. It already covers several days -- see fetch_forecast_days."""
     lat, lon = POINTS["waddell"]
     h = {"User-Agent": C.USER_AGENT, "Accept": "application/geo+json"}
+    pt = requests.get(f"https://api.weather.gov/points/{lat},{lon}", headers=h, timeout=15)
+    pt.raise_for_status()
+    r = requests.get(pt.json()["properties"]["forecastHourly"], headers=h, timeout=20)
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch_nws_hourly(today):
     try:
-        pt = requests.get(f"https://api.weather.gov/points/{lat},{lon}", headers=h, timeout=15)
-        pt.raise_for_status()
-        r = requests.get(pt.json()["properties"]["forecastHourly"], headers=h, timeout=20)
-        r.raise_for_status()
-        return parse_nws_hourly(r.json(), today)
+        return parse_nws_hourly(_nws_payload(), today)
     except Exception as e:
         print(f"NWS hourly forecast failed: {e}")
         return None
+
+
+def fetch_forecast_days(days):
+    """One network fetch, parsed for each requested day -> {day: forecast or None}.
+
+    Both feeds already return several days: the NWS hourly product covers about a week and
+    Open-Meteo is asked for `forecast_days: 2`. Until 2026-12-20 the code fetched all of that and
+    then filtered a single day away, which is why NDF-1 read "Tomorrow: no forecast yet" for the
+    whole stretch between noon and sunset -- it was asking about tomorrow while the fetch was
+    still pinned to today. Nothing new is requested here; what arrives is simply kept.
+    """
+    days = [str(d) for d in days]
+    out = {d: None for d in days}
+    try:
+        payload = _nws_payload()
+        for d in days:
+            fc = parse_nws_hourly(payload, d)
+            if fc and fc["hours"]:
+                out[d] = fc
+    except Exception as e:
+        print(f"NWS hourly forecast failed: {e}")
+    missing = [d for d in days if out[d] is None]
+    for d in missing:                       # Open-Meteo fallback, per day (it is the cheap path)
+        out[d] = fetch_open_meteo(d)
+    return out
 
 
 def fetch_forecast(today):

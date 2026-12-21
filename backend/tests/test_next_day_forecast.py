@@ -1,0 +1,87 @@
+"""NDF-1 must be given the forecast for the day it is actually asking about, and must say which
+day that is.
+
+Found 2026-12-20 while tracing why a Tomorrow view would be empty. Two defects, both rider-facing:
+
+  * `fetch_raw` fetched only `forecast_day(now)` -- TODAY until sunset -- while `ndf1` targets
+    tomorrow from noon. The dates never matched, so for about five hours every day NDF-1 reported
+    "Tomorrow: no forecast yet" while tomorrow's forecast was sitting unparsed in a payload that
+    had already been downloaded. Confirmed on the live payload of 2026-12-20 16:15 PT.
+  * Before noon NDF-1 targets TODAY (the next session is today) and still labelled it "Tomorrow".
+
+Neither needed a new data source: the NWS hourly product covers about a week and Open-Meteo is
+asked for two days.
+"""
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from waddell import models as M
+from waddell.models import forecast_for
+
+PT = ZoneInfo("America/Los_Angeles")
+
+
+def fc(day, kt=16.0, deg=300):
+    return {"date": str(day), "model": "test", "hours":
+            [{"hour": h, "wind_kt": kt, "gust_kt": None, "direction_deg": deg,
+              "gradient_mb": None, "rideable": True} for h in range(10, 19)],
+            "window": {"start_hour": 12, "end_hour": 18},
+            "peak_wind_kt": kt, "peak_gradient_mb": None}
+
+
+def test_the_forecast_is_looked_up_by_the_day_asked_for():
+    today, tom = date(2026, 7, 15), date(2026, 7, 16)
+    raw = {"forecasts": {str(today): fc(today), str(tom): fc(tom)}}
+    assert forecast_for(raw, tom)["date"] == str(tom)
+    assert forecast_for(raw, today)["date"] == str(today)
+
+
+def test_a_single_day_payload_still_works_for_older_callers():
+    """The backtest supplies one `forecast` key and no `forecasts` map."""
+    d = date(2026, 7, 16)
+    assert forecast_for({"forecast": fc(d)}, d)["date"] == str(d)
+    assert forecast_for({"forecast": fc(d)}, date(2026, 7, 17)) == {}
+    assert forecast_for({}, d) == {}
+
+
+def test_an_empty_forecast_for_that_day_is_not_treated_as_data():
+    d = date(2026, 7, 16)
+    empty = {"date": str(d), "hours": [], "model": "test"}
+    assert forecast_for({"forecasts": {str(d): empty}}, d) == {}
+
+
+def test_between_noon_and_sunset_tomorrow_is_no_longer_blank():
+    """The regression this file exists for: a 2pm call with tomorrow's forecast available."""
+    now = datetime(2026, 7, 15, 14, 0, tzinfo=PT)
+    tom = (now + timedelta(days=1)).date()
+    raw = {"forecasts": {str(now.date()): fc(now.date()), str(tom): fc(tom)}}
+    r = M.ndf1(raw, {}, now, today_good=None)
+    assert r["forecast_date"] == str(tom)
+    assert "no forecast" not in r["headline"].lower()
+    forecast_check = [c for c in r["checks"] if c["id"] == "forecast"][0]
+    assert "no forecast" not in forecast_check["detail"].lower()
+
+
+def test_the_headline_names_the_day_it_is_actually_forecasting():
+    """Before noon the target is TODAY, so the headline must not say Tomorrow."""
+    morning = datetime(2026, 7, 15, 6, 0, tzinfo=PT)
+    r = M.ndf1({"forecasts": {"2026-07-15": fc(date(2026, 7, 15))}}, {}, morning, today_good=None)
+    assert r["forecast_date"] == "2026-07-15"
+    assert r["headline"].startswith("Today:"), r["headline"]
+    assert "tomorrow" not in r["headline"].lower()
+
+    evening = datetime(2026, 7, 15, 19, 0, tzinfo=PT)
+    r2 = M.ndf1({"forecasts": {"2026-07-16": fc(date(2026, 7, 16))}}, {}, evening, today_good=True)
+    assert r2["forecast_date"] == "2026-07-16"
+    assert r2["headline"].startswith("Tomorrow:"), r2["headline"]
+
+
+def test_the_winter_path_gets_the_same_two_fixes():
+    now = datetime(2026, 12, 20, 14, 0, tzinfo=PT)
+    tom = date(2026, 12, 21)
+    r = M.ndf1({"forecasts": {str(tom): fc(tom)}}, {}, now, today_good=None, winter=True)
+    assert "no forecast yet" not in r["headline"].lower()
+    morning = datetime(2026, 12, 20, 6, 0, tzinfo=PT)
+    r2 = M.ndf1({"forecasts": {"2026-12-20": fc(date(2026, 12, 20))}}, {}, morning,
+                today_good=None, winter=True)
+    assert "tomorrow" not in r2["headline"].lower(), r2["headline"]

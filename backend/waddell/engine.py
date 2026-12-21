@@ -195,6 +195,15 @@ def forecast_day(now_pt):
     return (now_pt + timedelta(days=1 if now_pt >= M.sunset_pt(now_pt.date()) else 0)).strftime("%Y-%m-%d")
 
 
+def _forecasts(now_pt):
+    """{"forecast": the display day, "forecasts": {day: forecast}} for today and tomorrow."""
+    from datetime import timedelta
+    today = now_pt.strftime("%Y-%m-%d")
+    tomorrow = (now_pt + timedelta(days=1)).strftime("%Y-%m-%d")
+    got = F.fetch_forecast_days([today, tomorrow])
+    return {"forecast": got.get(forecast_day(now_pt)), "forecasts": got}
+
+
 def fetch_raw(now_pt):
     syn = (S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS)
            if C.SYNOPTIC_ENABLED and C.SYNOPTIC_TOKEN else {})
@@ -206,7 +215,10 @@ def fetch_raw(now_pt):
         "waves": {bid: S.ndbc_waves(bid) for bid in S.SWELL_BUOYS},
         "synoptic": syn,
         "ridge_fallback": None if not syn or (syn.get(C.RIDGE_STATION) or {}).get("temp_f") is not None else S.ridge_fallback(),
-        "forecast": F.fetch_forecast(forecast_day(now_pt)),
+        # Both days, from one fetch. `forecast` stays the display day (today until sunset) so the
+        # page's chart is unchanged; `forecasts` lets NDF-1 read whichever day it actually targets,
+        # which before 2026-12-20 it could not do between noon and sunset.
+        **_forecasts(now_pt),
         "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
         "tides": S.fetch_tides(now_pt.date()),
         "nowcast": NC.fetch_inputs() if 10 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None,
