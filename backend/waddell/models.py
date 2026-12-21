@@ -390,6 +390,23 @@ def forecast_for(raw, day):
     return one if one.get("date") == d else {}
 
 
+def ndf1_target(now_pt):
+    """The day NDF-1 forecasts: ALWAYS tomorrow.
+
+    Until 2026-12-21 this was `+1 day only from noon`, so before noon NDF-1 answered about TODAY
+    -- duplicating the 9am call with a weaker heuristic instead of saying anything about the next
+    day. Harmless while a rider had to pick NDF-1 by hand; not harmless behind a Tomorrow view,
+    which would show today's answer under a Tomorrow heading for five hours each morning.
+
+    The forecast is there for it: both days are fetched (`forecast.fetch_forecast_days`) from the
+    moment each model run lands. The *chance* is weaker before sunset, because NDF-1's persistence
+    input is yesterday's outcome until today's is known (`monitor.main`) -- so a morning answer is
+    honest about the forecast and thin on persistence, which is what "still shows what it knows"
+    means. It is not a reason to answer about the wrong day.
+    """
+    return (now_pt + timedelta(days=1)).date()
+
+
 def _day_label(target, now_pt):
     """What to call the day being forecast. It is not always tomorrow: before noon NDF-1 targets
     TODAY (the next session is today), and until 2026-12-20 it still said "Tomorrow" about it."""
@@ -397,7 +414,7 @@ def _day_label(target, now_pt):
 
 
 def ndf1_winter(raw, now_pt):
-    tomorrow = (now_pt + timedelta(days=1 if now_pt.hour >= 12 else 0)).date()
+    tomorrow = ndf1_target(now_pt)
     lbl = _day_label(tomorrow, now_pt)
     fc = forecast_for(raw, tomorrow)
     hours = fc.get("hours") or []
@@ -446,7 +463,7 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
     """Tomorrow's chance of a good session, from tonight's forecast + persistence. Shown after sunset."""
     if winter:
         return ndf1_winter(raw, now_pt)
-    tomorrow = (now_pt + timedelta(days=1 if now_pt.hour >= 12 else 0)).date()
+    tomorrow = ndf1_target(now_pt)
     lbl = _day_label(tomorrow, now_pt)
     fc = forecast_for(raw, tomorrow)
     hours = fc.get("hours") or []

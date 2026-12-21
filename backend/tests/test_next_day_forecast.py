@@ -7,7 +7,9 @@ Found 2026-12-20 while tracing why a Tomorrow view would be empty. Two defects, 
     tomorrow from noon. The dates never matched, so for about five hours every day NDF-1 reported
     "Tomorrow: no forecast yet" while tomorrow's forecast was sitting unparsed in a payload that
     had already been downloaded. Confirmed on the live payload of 2026-12-20 16:15 PT.
-  * Before noon NDF-1 targets TODAY (the next session is today) and still labelled it "Tomorrow".
+  * Before noon NDF-1 targeted TODAY and still labelled it "Tomorrow". **Fixed differently on
+    2026-12-21, with the user's approval: NDF-1 now always targets tomorrow.** Answering about
+    today was the real defect -- NDF-1 is the next-day model and the 9am call owns today.
 
 Neither needed a new data source: the NWS hourly product covers about a week and Open-Meteo is
 asked for two days.
@@ -62,29 +64,42 @@ def test_between_noon_and_sunset_tomorrow_is_no_longer_blank():
     assert "no forecast" not in forecast_check["detail"].lower()
 
 
-def test_the_headline_names_the_day_it_is_actually_forecasting():
-    """Before noon the target is TODAY, so the headline must not say Tomorrow."""
+def test_ndf1_always_forecasts_tomorrow_whatever_the_hour():
+    """2026-12-21, approved by the user: NDF-1 is the NEXT-DAY model at every hour.
+
+    It used to target today before noon, which duplicated the 9am call with a weaker heuristic.
+    Behind a Tomorrow view that would put today's answer under a Tomorrow heading every morning.
+    """
+    for hour in (0, 6, 11, 12, 14, 19, 23):
+        now = datetime(2026, 7, 15, hour, 0, tzinfo=PT)
+        tom = (now + timedelta(days=1)).date()
+        raw = {"forecasts": {str(now.date()): fc(now.date()), str(tom): fc(tom)}}
+        r = M.ndf1(raw, {}, now, today_good=None)
+        assert r["forecast_date"] == str(tom), (hour, r["forecast_date"])
+        assert r["headline"].startswith("Tomorrow:"), (hour, r["headline"])
+
+
+def test_ndf1_in_the_morning_reads_tomorrow_not_today():
+    """The sharp version: give the two days DIFFERENT forecasts and check which one it used."""
     morning = datetime(2026, 7, 15, 6, 0, tzinfo=PT)
-    r = M.ndf1({"forecasts": {"2026-07-15": fc(date(2026, 7, 15))}}, {}, morning, today_good=None)
-    assert r["forecast_date"] == "2026-07-15"
-    assert r["headline"].startswith("Today:"), r["headline"]
-    assert "tomorrow" not in r["headline"].lower()
-
-    evening = datetime(2026, 7, 15, 19, 0, tzinfo=PT)
-    r2 = M.ndf1({"forecasts": {"2026-07-16": fc(date(2026, 7, 16))}}, {}, evening, today_good=True)
-    assert r2["forecast_date"] == "2026-07-16"
-    assert r2["headline"].startswith("Tomorrow:"), r2["headline"]
+    raw = {"forecasts": {"2026-07-15": fc(date(2026, 7, 15), kt=25.0),      # today: nuking
+                         "2026-07-16": fc(date(2026, 7, 16), kt=3.0)}}      # tomorrow: dead
+    r = M.ndf1(raw, {}, morning, today_good=None)
+    assert r["forecast_date"] == "2026-07-16"
+    assert "25" not in r["summary"] and "no forecast" not in r["headline"].lower()
 
 
-def test_the_winter_path_gets_the_same_two_fixes():
+def test_the_winter_path_targets_tomorrow_too():
     now = datetime(2026, 12, 20, 14, 0, tzinfo=PT)
     tom = date(2026, 12, 21)
     r = M.ndf1({"forecasts": {str(tom): fc(tom)}}, {}, now, today_good=None, winter=True)
     assert "no forecast yet" not in r["headline"].lower()
+    assert r["forecast_date"] == str(tom)
     morning = datetime(2026, 12, 20, 6, 0, tzinfo=PT)
-    r2 = M.ndf1({"forecasts": {"2026-12-20": fc(date(2026, 12, 20))}}, {}, morning,
+    r2 = M.ndf1({"forecasts": {"2026-12-21": fc(date(2026, 12, 21))}}, {}, morning,
                 today_good=None, winter=True)
-    assert "tomorrow" not in r2["headline"].lower(), r2["headline"]
+    assert r2["forecast_date"] == "2026-12-21", r2["forecast_date"]
+    assert r2["headline"].startswith("Tomorrow:"), r2["headline"]
 
 
 def test_tomorrows_forecast_is_carried_in_the_payload_during_the_day():
