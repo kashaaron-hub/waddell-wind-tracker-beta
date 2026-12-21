@@ -26,3 +26,44 @@ into the truth files — the whole point is that a wrong direction would re-scor
 **Priority days** are in `direction_suspect_days.csv` (44 labelled-good days with a wrong-quarter
 signal at 9am). The worst three: 2022-09-18, 2026-07-22, 2026-04-11 — the last is on the user's
 own list of the model's biggest misses.
+
+
+## 2021 added 2026-12-20 — the direction archive is complete
+
+`direction-2021-03.png` ... `direction-2021-09.png`, Mar-Sep 2021, names verified by OCR
+of the title inside each screenshot. With these, direction covers all six seasons the
+truth files cover. The earlier files keep their hash names; `read_month.py` identifies a
+month from the title at read time, so renaming them is cosmetic.
+
+**March 2021 is partial and that is the station's record, not the capture:** the grid is
+blank Mar 1-11 and the trace begins around Mar 12. The Feb 28 2021 day view reports
+"Total observation count 0". The Bluff record starts mid-March 2021.
+
+## CORRECTION, same day: direction really does change during the day
+
+An earlier note here said morning direction instability is the vane spinning at low wind.
+That is true of SOME days and it was overstated into a rule. The 2021 day views show the
+other kind plainly:
+
+* **2021-08-29** sits at roughly 150-170 degrees (SSE) all morning, then climbs through
+  180 and 270 between about 2pm and 4pm and holds near 300 for the evening. Wind HI 12 mph
+  at 4:42 PM.
+* **2021-08-01** sits near 120 degrees until about 2pm, then rises steadily to about 290
+  by 6pm.
+
+These are **ordered, monotonic rotations**, not noise: a southerly or easterly morning
+veering to the NW sea breeze, sometimes completing as late as 4pm. The vane-noise case
+looks completely different - full-scale spikes between 0 and 360 within minutes, at
+1-3 mph.
+
+**So a reader must distinguish two things that both look like "the direction moved":**
+1. **Noise** - large excursions at low wind speed. Discard; it carries no information.
+2. **A real veer** - a smooth or stepped, largely one-way rotation, often SE/S to NW,
+   which is exactly the transition a rider cares about.
+
+**This kills the simple imputation rule.** "Carry the post-onset direction across the
+day" would have written 300 degrees over the whole of 2021-08-29, including a morning that
+was genuinely 160. Any fill-in must be bounded by the measured veer, and the honest
+version of the user's own observation is narrower than first recorded: **direction is
+steady once the NW sea breeze is established - not from the moment the wind merely picks
+up.**
