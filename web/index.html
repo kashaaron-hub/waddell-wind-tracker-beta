@@ -25,6 +25,10 @@ header{background:var(--sea);color:#e8f2f3;padding:calc(env(safe-area-inset-top)
 header .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between}
 header h1{margin:0;font-size:26px;line-height:1;font-weight:800}
 header small{color:#9db6bd}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand img{width:44px;height:44px;flex:none;display:block}
+.brand>div{min-width:0}
+@media(max-width:480px){.brand{gap:8px}.brand img{width:32px;height:32px}header h1{font-size:19px;line-height:1.08}header .brand small#sub{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header .wrap{gap:8px}header .wrap>div:last-child{flex:none}header a,header button{padding:0 10px!important;font-size:14px!important;white-space:nowrap}}
 .hbtns{display:flex;gap:8px}
 button,.lbtn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #2c6273;
   background:#134656;color:#e8f2f3;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
@@ -86,10 +90,11 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
 .tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 -2px 0 var(--sea) inset}
 .tabs button:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 </style>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="blocks.css">
 </head>
 <body>
-<header><div class="wrap"><div><h1>Waddell Wind</h1><small id="sub">Waddell Creek · Davenport</small></div>
+<header><div class="wrap"><div class="brand"><img src="logo.svg" alt="" width="44" height="44"><div><h1>Waddell Wind</h1><small id="sub">Waddell Creek · Davenport</small></div></div>
 <div class="hbtns"><a class="lbtn alt" href="classic.html">Classic view</a><button id="refresh" type="button">Refresh</button></div></div></header>
 
 <nav class="tabs wrap" id="tabs" role="tablist" aria-label="Day">
