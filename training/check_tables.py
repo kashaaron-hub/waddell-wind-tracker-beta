@@ -52,6 +52,20 @@ def at_hour(v, h):
     return m[int(np.argmin(np.abs(hr - h)))]
 
 
+def absent_days(want, have):
+    """Labelled truth days with no row at all in a table.
+
+    Coverage is ALWAYS judged in season, with or without --season-only. These are summer
+    feature tables; a December truth day having no row in one is correct, not drift. The
+    first version of this check honoured --season-only here too and so reported 949 absent
+    days on a full-year run -- 840 of them winter days that were never meant to be there,
+    which would have buried the 109 that matter.
+    """
+    have = set(have)
+    return sorted(d for d in want
+                  if d not in have and SEASON[0] <= int(d[5:7]) <= SEASON[1])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--truth", required=True, help="checkout of the truth branch")
@@ -81,9 +95,7 @@ def main():
         # truth". The table is a snapshot; the truth files keep growing (the 12-15 re-read added
         # over a thousand days of gust and lull), and nothing rebuilt the table to match. That is
         # staleness, not a blocker -- but silence is what let it last.
-        season = range(SEASON[0], SEASON[1] + 1)
-        absent = sorted(d for d in want
-                        if d not in t.index and (not a.season_only or int(d[5:7]) in season))
+        absent = absent_days(want, t.index)
         flag = "FAIL" if (wrong or absent) else "ok  "
         print(f"{flag} {name:<14} labels: {len(rows) - len(wrong)}/{len(rows)} match truth"
               + (f" · WRONG: {len(wrong)}" if wrong else "")

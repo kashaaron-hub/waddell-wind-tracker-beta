@@ -49,3 +49,25 @@ def test_the_label_rule_matches_the_table_builder():
     SB = _load("training/summer_model/shared_build.py", "shared_build")
     assert (SB.GOOD_MPH, SB.GOOD_MINUTES, SB.GOOD_FROM, SB.GOOD_TO) == \
            (CT.GOOD_MPH, CT.GOOD_MINUTES, CT.GOOD_FROM, CT.GOOD_TO)
+
+
+def test_a_winter_truth_day_with_no_row_is_not_drift():
+    """Summer feature tables hold Apr-Sep. A December truth day having no row is correct.
+
+    The first version of the coverage check judged winter days too on a full-year run and
+    reported 949 absent days, 840 of them winter -- which buried the 109 in-season days
+    that are the actual gap (queue item 7).
+    """
+    want = {"2026-07-04": 1, "2026-12-25": 0, "2026-01-02": 1}
+    assert CT.absent_days(want, []) == ["2026-07-04"]
+
+
+def test_an_in_season_truth_day_with_no_row_is_reported():
+    want = {"2025-08-01": 1, "2025-08-02": 0}
+    assert CT.absent_days(want, ["2025-08-02"]) == ["2025-08-01"]
+
+
+def test_the_season_bounds_are_inclusive():
+    want = {f"2024-{m:02d}-15": 1 for m in range(1, 13)}
+    got = CT.absent_days(want, [])
+    assert got == [f"2024-{m:02d}-15" for m in range(CT.SEASON[0], CT.SEASON[1] + 1)]
