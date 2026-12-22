@@ -133,7 +133,7 @@ def test_figures(variant=None):
 
 
 # ---------------------------------------------------------------- live fetch and daily run
-RUN_VERSION = 1
+RUN_VERSION = 2
 PT = ZoneInfo("America/Los_Angeles")
 
 
@@ -158,22 +158,40 @@ def fetch_eve(d):
     return out, f"{eve:%Y-%m-%d %H}Z"
 
 
-def run(now_pt, target=None, state=None):
-    """NDF-2's call for `target` (default tomorrow). Cached per target day in state, like summer_ml.run.
+LAND_AFTER = timedelta(minutes=45)      # do not ask for the run before this long after 00Z
+PARTIAL_AFTER = timedelta(hours=4)      # by now a run still short of hours is not going to complete
 
-    The cache key carries RUN_VERSION for the reason summer_ml.run documents: without it a deploy
-    landing mid-evening leaves the rest of the night serving the dict the previous code built.
+
+def run(now_pt, target=None, state=None):
+    """NDF-2's call for `target` (default tomorrow).
+
+    ONLY A COMPLETE RUN IS CACHED. The tracker runs all day and the forecast lands in the evening, so
+    the first run of the day always finds nothing. Until 2026-12-22 that empty answer was cached
+    under the date and served until midnight, when the next empty one replaced it: NDF-2 would never
+    have made a call. The hours also land one at a time, so a half-landed run is not used until
+    PARTIAL_AFTER, and never cached.
     """
     d = target or (now_pt.date() + timedelta(1))
     cache = (state or {}).get("ndf2")
-    if cache and cache.get("date") == str(d) and cache.get("v") == RUN_VERSION:
+    if cache and cache.get("date") == str(d) and cache.get("v") == RUN_VERSION and cache.get("complete"):
         return cache
-    hrrr, run_id = fetch_eve(d)
+    issued = datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc)
+    age = now_pt.astimezone(timezone.utc) - issued
+    res = {"date": str(d), "v": RUN_VERSION, "hrrr_run": f"{issued:%Y-%m-%d %H}Z", "complete": False,
+           "features_present": 0, "features_total": 0, "model": None}
+    if age < LAND_AFTER:
+        res["waiting"] = "tonight's forecast run is not out yet"
+        return res
+    hrrr, _ = fetch_eve(d)
+    hours = {vt for (_, vt, _), r in hrrr.items() if r.get("spd_kt") is not None}
+    res["complete"] = set(VTS) <= hours
+    if not res["complete"] and age < PARTIAL_AFTER:
+        res["waiting"] = f"{len(hours)} of {len(VTS)} forecast hours are out"
+        return res
     feats = features(hrrr, d)
-    pred = predict(feats)
-    have = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
-    res = {"date": str(d), "v": RUN_VERSION, "hrrr_run": run_id, "features_present": have,
-           "features_total": len(feats), "model": pred}
-    if state is not None:
+    res["features_present"] = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
+    res["features_total"] = len(feats)
+    res["model"] = predict(feats)
+    if state is not None and res["complete"]:
         state["ndf2"] = res
     return res

@@ -19,7 +19,7 @@ DAY = datetime.date(2026, 7, 15)
 
 def eve(points=PTS, vts=None, spd=18.0, dir_deg=315.0):
     return {("eve", vt, pt): {"spd_kt": spd, "dir_deg": dir_deg, "mslp_mb": 1015.0, "t_f": 60.0}
-            for vt in (vts or ndf2.VTS) for pt in points}
+            for vt in (ndf2.VTS if vts is None else vts) for pt in points}
 
 
 def test_features_shape_and_doy():
@@ -220,3 +220,42 @@ def test_page_explains_a_missing_hourly_chart_per_model():
     assert "eveNeedsHourly" in src
     assert "does not depend on it" in src
     assert "needs_hourly_forecast" in src, "the page must ask the card, not check its id"
+
+
+# ---------------------------------------------------------------- landing of the evening run
+def _day_of_runs(monkeypatch, land):
+    """Step a tracker day through run(), with `land(now) -> valid times available`."""
+    clock = {}
+    def fake(d):
+        return eve(vts=land(clock["now"])), "x"
+    monkeypatch.setattr(ndf2, "fetch_eve", fake)
+    state, out = {}, []
+    for h in range(0, 24):
+        clock["now"] = datetime.datetime(2026, 7, 14, h, 30, tzinfo=PT)
+        out.append((h, ndf2.run(clock["now"], state=state)))
+    return dict(out)
+
+
+@pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
+def test_an_empty_morning_does_not_block_the_evening_call(monkeypatch):
+    """2026-12-22: the morning's empty answer was cached until midnight, so NDF-2 never called."""
+    out = _day_of_runs(monkeypatch, lambda now: ndf2.VTS if now.hour >= 18 else ())
+    assert out[10]["model"] is None and out[10]["waiting"]
+    for h in range(18, 24):
+        assert out[h]["complete"] and out[h]["model"]["status"] in ("red", "orange", "green"), h
+
+
+@pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
+def test_a_half_landed_run_waits_and_is_not_cached(monkeypatch):
+    out = _day_of_runs(monkeypatch, lambda now: ndf2.VTS if now.hour >= 19 else ndf2.VTS[:2])
+    assert out[18]["model"] is None and "2 of 4" in out[18]["waiting"]
+    assert out[19]["complete"] and out[19]["model"]["missing"] == []
+
+
+@pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
+def test_engine_log_keeps_ndf2_and_winter_card_is_flagged():
+    s = base_state(mode="winter")
+    ENG.apply_ndf2(s, WINTER_EVE, res_for(datetime.date(2026, 12, 15)))
+    assert "April to September" in s["models"]["WWF-NDF-2"]["untested"]
+    ENG.apply(s, WINTER_EVE)
+    assert "ndf2" in s["engines"]

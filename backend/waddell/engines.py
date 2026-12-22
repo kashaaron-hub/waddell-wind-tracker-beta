@@ -31,6 +31,9 @@ def summary(s):
     """Every engine's day call, for the log and status.json (not shown to riders)."""
     w2 = (s.get("models") or {}).get("WWF-WFM-2") or {}
     out = {"rules": {"status": w2.get("status"), "chance": w2.get("chance_pct")}}
+    n2 = (s.get("models") or {}).get("WWF-NDF-2")      # apply() rebuilds this dict after apply_ndf2 ran
+    if n2:
+        out["ndf2"] = {"status": n2.get("status"), "chance": n2.get("chance_pct")}
     for eng, variant in ML_ENGINES.items():
         r = ((s.get("summer_ml") or {}).get("models") or {}).get(variant)
         if r:
@@ -98,6 +101,8 @@ def apply_ndf2(s, now_pt, res, engine=None):
     card = models.ndf2_card(res, now_pt) if res else None
     if not card:
         return "ndf1"
+    if s.get("mode") == "winter":
+        card["untested"] = "Trained on April to September only. Its winter calls have not been checked."
     s.setdefault("models", {})[card["id"]] = card
     s["engines"] = {**(s.get("engines") or {}),
                     "ndf2": {"status": card["status"], "chance": card["chance_pct"]}}

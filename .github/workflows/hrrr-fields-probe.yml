@@ -31,3 +31,10 @@ jobs:
       - name: Probe the fields
         working-directory: backend
         run: python hrrr_fields.py --date ${{ inputs.date }} --run ${{ inputs.run }} --fh ${{ inputs.fh }}
+      - name: NDF-2 live inputs match its training inputs
+        if: always()
+        working-directory: backend
+        run: |
+          git fetch -q --depth 1 origin data
+          mkdir -p /tmp/dat && git archive FETCH_HEAD | tar -x -C /tmp/dat
+          python ndf2_parity.py --csv-dir /tmp/dat --dates 2021-06-10,2022-09-03,2023-05-20,2024-07-11,2025-08-08,2026-04-15,2026-07-15

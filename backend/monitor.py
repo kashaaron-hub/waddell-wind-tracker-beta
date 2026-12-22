@@ -179,6 +179,7 @@ def history_record(s, now_pt):
             # still answers -- so `present` is what tells us afterwards why an evening read oddly.
             "ndf2": ({"date": n2.get("date"), "hrrr_run": n2.get("hrrr_run"),
                       "present": n2.get("features_present"),
+                      "complete": n2.get("complete"), "waiting": n2.get("waiting"),
                       "missing": len(((n2.get("model") or {}).get("missing")) or []),
                       "chance": (n2.get("model") or {}).get("chance"),
                       "raw": (n2.get("model") or {}).get("raw_chance"),
