@@ -37,7 +37,12 @@ def main():
     g = df.good.values.astype(int)
     base = base_features(df, exclude=BAND + NOT_LIVE)
     bundle = {"trained_on": f"{df.date.min()}..{df.date.max()} ({len(df)} days, Apr–Sep)", "variants": {}}
-    for name, cols in (("base", base), ("band", base + BAND)):
+    morning = [c for c in base if c.startswith("me_") or (c.startswith("h_") and c != "h_eve_nw_mean")]
+    bundle["fallbacks"] = {}
+    # Stand-ins for an HRRR outage (summer_ml.hrrr_fallback picks one): the same recipe without the dead inputs.
+    for name, cols, into in (("base", base, "variants"), ("band", base + BAND, "variants"),
+                             ("no_morning_run", [c for c in base if c not in morning], "fallbacks"),
+                             ("no_hrrr", [c for c in base if c not in morning + ["h_eve_nw_mean"]], "fallbacks")):
         l2, pr = PARAMS["l2_regularization"], loyo(df, cols)
         red, grn = thresholds(pr, g, miss=MISS, green=GREEN_RIGHT)
         # eddy days (southerly at Half Moon Bay airport or Monterey Bay buoy at 9am): the main red line misses ~30% of
@@ -55,7 +60,7 @@ def main():
         # how often such days really turned good (isotonic on the leave-one-year-out chances). Calls use the raw chance.
         from sklearn.isotonic import IsotonicRegression
         iso = IsotonicRegression(out_of_bounds="clip", y_min=0.005, y_max=0.995).fit(pr, g)
-        bundle["variants"][name] = {"model": m, "columns": cols, "red_below": float(red), "green_from": float(grn),
+        bundle[into][name] = {"model": m, "columns": cols, "red_below": float(red), "green_from": float(grn),
                                     "red_below_eddy": red_eddy, "test": test, "l2": float(l2),
                                     "calib": [iso.X_thresholds_.tolist(), iso.y_thresholds_.tolist()]}
         print(name, len(cols), "inputs", "l2", l2, {k: round(v, 3) for k, v in test.items()}, "red<", round(red, 3), "green>=", round(grn, 3), "eddy red<", round(red_eddy, 3))

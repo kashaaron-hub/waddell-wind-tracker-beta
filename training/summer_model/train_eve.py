@@ -27,7 +27,7 @@ from sklearn.isotonic import IsotonicRegression
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from scoreboard import PARAMS, base_features, loyo, thresholds  # noqa: E402
+from scoreboard import PARAMS, base_features, loyo, loyo_cutoffs, score, thresholds  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "..", "backend", "waddell", "ndf2.joblib")
 MISS, GREEN_RIGHT = 0.06, 0.94      # same policy as the 9am call, unchanged
@@ -56,10 +56,9 @@ def main():
         pr = loyo(df, cols)
         red, grn = thresholds(pr, g, miss=MISS, green=GREEN_RIGHT)
         m = HistGradientBoostingClassifier(**PARAMS).fit(df[cols], df.good)
-        test = {"right": float(((pr >= 0.5) == g).mean()),
-                "red_miss": float(((pr < red) & (g == 1)).sum() / g.sum()),
-                "green_right": float(g[pr >= grn].mean()) if (pr >= grn).any() else float("nan"),
-                "decided": float(((pr < red) | (pr >= grn)).mean())}
+        # What the card quotes as "held out", so the cutoffs must be held out too. Until 2026-12-22 this
+        # used the pooled cutoffs and overstated decided by 4 points (83% against 79%).
+        test = {k: float(v) for k, v in score(pr, g, loyo_cutoffs(df, cols, MISS, GREEN_RIGHT), np.ones(len(df), bool)).items() if k != "days"}
         iso = IsotonicRegression(out_of_bounds="clip", y_min=0.005, y_max=0.995).fit(pr, g)
         bundle["variants"][name] = {
             "model": m, "columns": cols, "red_below": float(red), "green_from": float(grn),

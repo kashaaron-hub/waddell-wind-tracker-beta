@@ -25,7 +25,7 @@ def groups(cols):
          "inland_heat": [c for c in cols if c in ("sac_t", "sac_sfo_dt", "sac_tmax_yday", "KLVK_t", "KSJC_t",
                                                   "KMOD_t", "KSNS_t", "lvk_haf_dt", "dwp_valley")],
          "hrrr_9am": [c for c in cols if c.startswith("h_") and c not in ("h_fc_nw_mean", "h_fc_nw_max", "h_eve_nw_mean")],
-         "hrrr_fcst": ["h_fc_nw_mean", "h_fc_nw_max", "h_eve_nw_mean"],
+         "hrrr_fcst": ["h_fc_nw_mean", "h_fc_nw_max", "h_eve_nw_mean"] + [c for c in cols if c.startswith("me_")],
          "fog": [c for c in cols if c.startswith(("fog_", "g9_", "g7_"))],
          "marine": ["marine_layer_ft", "wt_mry"]}
     used = [c for v in g.values() for c in v]

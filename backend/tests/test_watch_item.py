@@ -12,7 +12,28 @@ import pytest
 
 from waddell import engines, watch
 
-ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "waddell", "watch_item.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHIPPED = os.path.join(HERE, "..", "waddell", "watch_item.json")
+# The wording is tested on a measurement whose target HELD (2026-12-21), because the shipped one may
+# not, and then the module correctly says less. The shipped file has its own test below.
+ART = os.path.join(HERE, "fixtures", "watch_item_holds.json")
+
+
+@pytest.fixture(autouse=True)
+def _holding_artifact(monkeypatch):
+    monkeypatch.setattr(watch, "WATCH", art())
+
+
+def test_the_shipped_artifact_shows_only_what_it_earned(monkeypatch):
+    with open(SHIPPED) as f:
+        a = json.load(f)
+    monkeypatch.setattr(watch, "WATCH", a)
+    assert a["targets"]["red"]["holds"] is False
+    assert watch.odds()
+    if not a["targets"]["green"]["holds"]:
+        assert [watch.target(), watch.line(), watch.below(), watch.detail()] == [None] * 4
+    else:
+        assert a["search"]["p"] < 0.05 and a["watch"]["auc"] > a["search"]["null_max_auc"]
 
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web")

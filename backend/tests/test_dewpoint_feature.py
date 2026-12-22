@@ -40,10 +40,10 @@ def test_a_station_dropout_averages_what_is_left_and_is_flagged():
     f = _feats(dew)
     assert f["dwp_valley"] == pytest.approx(53.0)
     assert f["dwp_n"] == 4
-    w = SM.input_warnings(f)
+    w = [x for x in SM.input_warnings(f) if x["input"] == "dwp_valley"]
     assert len(w) == 1 and w[0]["input"] == "dwp_valley"
     assert w[0]["have"] == 4 and w[0]["want"] == 5
-    assert SM.input_warnings(_feats({s: 50.0 for s in SM.DWP_VALLEY})) == []
+    assert not [x for x in SM.input_warnings(_feats({s: 50.0 for s in SM.DWP_VALLEY})) if x["input"] == "dwp_valley"]
 
 
 def test_all_five_missing_leaves_the_feature_missing_not_zero():
@@ -92,5 +92,5 @@ def test_a_mid_day_deploy_does_not_leave_the_shadow_call_stale():
 def test_a_total_dewpoint_dropout_is_named_in_the_warnings():
     """dwp_n == 0 must still raise the warning: a nanmean over nothing is NaN, the booster takes
     its missing path, and the chance is built without the feature. The log must say so."""
-    w = SM.input_warnings({"dwp_n": 0.0, "dwp_valley": float("nan")})
+    w = [x for x in SM.input_warnings({"dwp_n": 0.0, "dwp_valley": float("nan")}) if x["input"] == "dwp_valley"]
     assert len(w) == 1 and w[0]["input"] == "dwp_valley" and w[0]["have"] == 0

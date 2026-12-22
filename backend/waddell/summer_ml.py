@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from . import ndf2
+
 PT = ZoneInfo("America/Los_Angeles")
 ASOS = ("KHAF", "KMRY", "KWVI", "KSFO", "KOAK", "KSQL", "KSAC", "KLVK", "KSJC", "KSNS", "KMOD", "KACV", "KRBL")
 WIND_ST = ("KHAF", "KMRY", "KWVI", "KSFO", "KOAK", "KSQL")
@@ -201,6 +203,9 @@ def features(inp, d, hour=HOUR):
         wo = [h("run9", vt, "b46012", "spd_kt") for vt in vts]
         beach = np.nanmean(wb) if not all(np.isnan(wb)) else NAN
         off = np.nanmean(wo) if not all(np.isnan(wo)) else NAN
+    # The same afternoon forecast at all 13 grid points (2026-12-22). Until then this model read it at
+    # one point and NDF-2 read it at thirteen. Same builder as NDF-2, fed the morning run.
+    f.update({"m" + k: v for k, v in ndf2.eve_block({(vt, pt): v for (k, vt, pt), v in Hh.items() if k == "run9"}).items()})
     f["band_ratio"] = beach / max(off, 1) if not np.isnan(beach) and not np.isnan(off) else NAN
     f["band_diff"] = beach - off
 
@@ -360,14 +365,26 @@ def _status(p, red, green, eddy, red_eddy):
     return "red" if p < red else "green" if p >= green else "orange"
 
 
+def hrrr_fallback(feats):
+    """Which stand-in model to use when HRRR is missing, or None. Measured 2026-12-22: the full model fed
+    blanks for HRRR gets 70% of its greens right; a model trained without it gets 93-94%."""
+    gone = lambda c: not isinstance(feats.get(c), (int, float)) or np.isnan(feats[c])
+    if not (gone("h_fc_nw_mean") and gone("me_waddell_off_nw_mean")):
+        return None
+    return "no_hrrr" if gone("h_eve_nw_mean") else "no_morning_run"
+
+
 def predict(feats):
-    """Every model variant in the bundle → {name: {chance, status, status_old, missing}}."""
+    """Every model variant in the bundle → {name: {chance, status, status_old, missing, stand_in}}."""
     M = _model()
     if not M:
         return None
     import pandas as pd
     out = {}
+    fb = hrrr_fallback(feats)
+    stand_in = (M.get("fallbacks") or {}).get(fb) if fb else None
     for name, v in M["variants"].items():
+        v = stand_in or v
         cols = v["columns"]
         X = pd.DataFrame([{c: feats.get(c, NAN) for c in cols}])
         p = float(v["model"].predict_proba(X)[0, 1])
@@ -375,7 +392,7 @@ def predict(feats):
         status = _status(p, v["red_below"], v["green_from"], eddy, v.get("red_below_eddy"))
         status_old = _status(p, v["red_below"], v["green_from"], False, None)
         out[name] = {"chance": round(calibrated(p, v.get("calib")) * 100), "raw_chance": round(p * 100, 1),
-                     "status": status, "status_old": status_old, "eddy": eddy,
+                     "status": status, "status_old": status_old, "eddy": eddy, "stand_in": fb if stand_in else None,
                      "missing": [c for c in cols if not isinstance(feats.get(c), (int, float)) or np.isnan(feats.get(c, NAN))]}
     return out
 
@@ -455,6 +472,9 @@ def input_warnings(feats):
     feature -- it shifts it, silently. This makes that visible.
     """
     out = []
+    fb = hrrr_fallback(feats)
+    if fb:
+        out.append({"input": "hrrr", "have": 0, "want": 1, "note": "forecast model missing (%s); a stand-in trained without it made the call" % fb})
     n = feats.get("dwp_n")
     if n is not None and not (isinstance(n, float) and np.isnan(n)) and n < len(DWP_VALLEY):
         out.append({"input": "dwp_valley", "have": int(n), "want": len(DWP_VALLEY),
@@ -463,7 +483,7 @@ def input_warnings(feats):
     return out
 
 
-RUN_VERSION = 2   # bump to drop a day's cached 9am shadow call after a fix (see run())
+RUN_VERSION = 3   # bump to drop a day's cached 9am shadow call after a fix (see run())
 
 
 def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):

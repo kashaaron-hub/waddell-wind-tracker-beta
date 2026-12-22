@@ -66,3 +66,28 @@ def test_analog_engine_runs_without_season_log():
     from datetime import date
     r = SM.predict_analog({"doy": 190}, date(2027, 7, 10), None)
     assert r["status"] in ("red", "orange", "green") and r["profile_used"] is False and len(r["year_weights"]) == 6
+
+
+def _hrrr(kinds):
+    pts = ("anonuevo_off b46012 b46026 b46042 hmb modesto ridge sac salinas sfo sjc waddell waddell_off").split()
+    row = {"spd_kt": 14.0, "dir_deg": 315.0, "mslp_mb": 1015.0, "t_f": 60.0}
+    out = {(k, vt, p): row for k in kinds if k != "anl9" for vt in ("13:00", "14:00", "15:00", "16:00") for p in pts}
+    if "anl9" in kinds:
+        out.update({("anl9", "09:00", p): row for p in pts})
+    return out
+
+
+def test_an_hrrr_outage_switches_to_the_right_stand_in():
+    """Fed blanks for HRRR the full model gets 70% of its greens right; the stand-ins get 93-94%."""
+    from datetime import date
+    for kinds, want in ((("anl9", "run9", "eve"), None), (("eve",), "no_morning_run"), ((), "no_hrrr")):
+        f = SM.features({"hrrr": _hrrr(kinds)}, date(2026, 7, 1))
+        assert SM.hrrr_fallback(f) == want
+        assert SM.predict(f)["base"]["stand_in"] == want
+        assert any(w["input"] == "hrrr" for w in SM.input_warnings(f)) == bool(want)
+
+
+def test_stand_ins_do_not_ask_for_the_input_they_replace():
+    fb = SM._model()["fallbacks"]
+    assert not [c for c in fb["no_hrrr"]["columns"] if c.startswith(("h_", "me_"))]
+    assert [c for c in fb["no_morning_run"]["columns"] if c.startswith(("h_", "me_"))] == ["h_eve_nw_mean"]

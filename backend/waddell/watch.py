@@ -9,6 +9,10 @@ threshold, measured on the days that are actually undecided. Every figure comes 
 `watch_item.json` (written by `training/watch_item.py`); nothing here is typed, under the rule
 that has `test_accuracy.py::test_no_single_season_figures_are_typed_into_the_page` behind it.
 
+**Since the 2026-12-22 retrain no number is shown.** The 9am model now leaves 130 days undecided
+instead of 216, and on those the 14 mph cut delivers 83.8% held out against its 85% bar. The odds
+line still shows. Counts quoted below are from the 12-20 measurement.
+
 Two findings shape the wording and neither is optional:
 
   * **An undecided day is not a coin flip.** 219 of 975 days are left undecided out of fold and
@@ -104,8 +108,8 @@ def below():
 def detail():
     """The honest small print, for the 'how do you know' expander."""
     w, s = WATCH.get("watch") or {}, WATCH.get("search") or {}
-    if not w.get("auc") or not s.get("null_max_auc"):
-        return None
+    if not target() or not w.get("auc") or not s.get("null_max_auc"):
+        return None                      # it explains the number; with no number there is nothing to explain
     return (f"Chosen from {s['space']} observable/time pairs on {w['n']} undecided days, "
             f"fitted on five seasons and scored on the sixth. Separation {w['auc']:.2f} against a "
             f"best-of-search noise ceiling of {s['null_max_auc']:.2f} over {s['perms']} label "
