@@ -98,7 +98,9 @@ def fetch(run_utc, fh, levels=False, extra=False):
                 return None
             idx.raise_for_status()
             blob = b""
-            want = PRS_FIELDS if levels else (FIELDS + (extra_fields() if extra else []))
+            # extra: True = every verified field (history export); a list = just those (the live models)
+            more = [] if not extra else extra_fields() if extra is True else list(extra)
+            want = PRS_FIELDS if levels else FIELDS + more
             for name, a, b in ranges_for(idx.text, want):
                 r = requests.get(base, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
                 r.raise_for_status()

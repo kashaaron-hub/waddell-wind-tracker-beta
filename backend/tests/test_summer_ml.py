@@ -15,7 +15,7 @@ def test_features_empty_inputs_are_nan_and_model_still_answers():
     f = SM.features({}, date(2025, 7, 1))
     assert f["doy"] == 182 and f["grad"] != f["grad"]   # NaN
     p = SM.predict(f)
-    assert set(p) == {"base", "band"}
+    assert set(p) == {"base", "band", "plain"}
     for v in p.values():
         assert v["status"] in ("red", "orange", "green") and 0 <= v["chance"] <= 100 and v["missing"]
 
@@ -70,7 +70,7 @@ def test_analog_engine_runs_without_season_log():
 
 def _hrrr(kinds):
     pts = ("anonuevo_off b46012 b46026 b46042 hmb modesto ridge sac salinas sfo sjc waddell waddell_off").split()
-    row = {"spd_kt": 14.0, "dir_deg": 315.0, "mslp_mb": 1015.0, "t_f": 60.0}
+    row = {"spd_kt": 14.0, "dir_deg": 315.0, "mslp_mb": 1015.0, "t_f": 60.0, "pbl_ft": 900, "solar_wm2": 700.0, "vis_mi": 10.0}
     out = {(k, vt, p): row for k in kinds if k != "anl9" for vt in ("13:00", "14:00", "15:00", "16:00") for p in pts}
     if "anl9" in kinds:
         out.update({("anl9", "09:00", p): row for p in pts})
@@ -87,7 +87,15 @@ def test_an_hrrr_outage_switches_to_the_right_stand_in():
         assert any(w["input"] == "hrrr" for w in SM.input_warnings(f)) == bool(want)
 
 
+def test_losing_only_the_extra_fields_falls_back_to_the_previous_model():
+    from datetime import date
+    h = _hrrr(("anl9", "run9", "eve"))
+    f = SM.features({"hrrr": {k: {a: b for a, b in v.items() if a != "solar_wm2"} for k, v in h.items()}}, date(2026, 7, 1))
+    p = SM.predict(f)
+    assert SM.hrrr_fallback(f) == "no_extras" and p["base"]["raw_chance"] == p["plain"]["raw_chance"]
+
+
 def test_stand_ins_do_not_ask_for_the_input_they_replace():
     fb = SM._model()["fallbacks"]
-    assert not [c for c in fb["no_hrrr"]["columns"] if c.startswith(("h_", "me_"))]
-    assert [c for c in fb["no_morning_run"]["columns"] if c.startswith(("h_", "me_"))] == ["h_eve_nw_mean"]
+    assert not [c for c in fb["no_hrrr"]["columns"] if c.startswith(("h_", "me_", "mx_"))]
+    assert [c for c in fb["no_morning_run"]["columns"] if c.startswith(("h_", "me_", "mx_"))] == ["h_eve_nw_mean"]

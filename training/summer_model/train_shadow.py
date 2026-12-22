@@ -37,10 +37,11 @@ def main():
     g = df.good.values.astype(int)
     base = base_features(df, exclude=BAND + NOT_LIVE)
     bundle = {"trained_on": f"{df.date.min()}..{df.date.max()} ({len(df)} days, Apr–Sep)", "variants": {}}
-    morning = [c for c in base if c.startswith("me_") or (c.startswith("h_") and c != "h_eve_nw_mean")]
+    morning = [c for c in base if c.startswith(("me_", "mx_")) or (c.startswith("h_") and c != "h_eve_nw_mean")]
     bundle["fallbacks"] = {}
     # Stand-ins for an HRRR outage (summer_ml.hrrr_fallback picks one): the same recipe without the dead inputs.
     for name, cols, into in (("base", base, "variants"), ("band", base + BAND, "variants"),
+                             ("plain", [c for c in base if not c.startswith("mx_")], "variants"),
                              ("no_morning_run", [c for c in base if c not in morning], "fallbacks"),
                              ("no_hrrr", [c for c in base if c not in morning + ["h_eve_nw_mean"]], "fallbacks")):
         l2, pr = PARAMS["l2_regularization"], loyo(df, cols)
@@ -64,6 +65,7 @@ def main():
                                     "red_below_eddy": red_eddy, "test": test, "l2": float(l2),
                                     "calib": [iso.X_thresholds_.tolist(), iso.y_thresholds_.tolist()]}
         print(name, len(cols), "inputs", "l2", l2, {k: round(v, 3) for k, v in test.items()}, "red<", round(red, 3), "green>=", round(grn, 3), "eddy red<", round(red_eddy, 3))
+    bundle["fallbacks"]["no_extras"] = bundle["variants"]["plain"]      # also the previous version, kept as a challenger
     joblib.dump(bundle, OUT, compress=3)
     print("saved", os.path.abspath(OUT), os.path.getsize(OUT) // 1024, "KB")
 

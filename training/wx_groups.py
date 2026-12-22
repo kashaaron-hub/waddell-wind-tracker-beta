@@ -53,6 +53,16 @@ def fcst13(raw):
     return pd.DataFrame(rows)
 
 
+def extra_frame(raw, prefix):
+    """Every extra column, through the live builder (ndf2.extra_block)."""
+    keys = sorted({k for k, _ in ND.EXTRA.values()}); pts = {p for _, ps in ND.EXTRA.values() for p in ps}
+    rows = []
+    for d, x in raw[raw.point.isin(pts)].groupby("date"):
+        E = {(r.valid_pt, r.point): {k: getattr(r, k) for k in keys} for r in x.itertuples()}
+        rows.append({"date": d, **{prefix + k: v for k, v in ND.extra_block(E).items()}})
+    return pd.DataFrame(rows)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=["9am", "ndf2"]); ap.add_argument("--groups"); ap.add_argument("--seeds", type=int, default=24)

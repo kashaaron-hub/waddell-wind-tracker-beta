@@ -34,14 +34,14 @@ NAN = float("nan")
 def eve_rows(y):
     """{date: {(valid_pt, point): {...}}} for kind == 'eve' only."""
     out = {}
-    p = f"{SB.D}/{y}_hrrr.csv"
+    p = f"{SB.D}/{y}_hrrr_x.csv"          # the export with depth, sunlight and visibility
     if not os.path.exists(p):
         return out
     for r in csv.DictReader(open(p)):
         if r["kind"] != "eve":
             continue
         out.setdefault(r["date"], {})[("eve", r["valid_pt"], r["point"])] = {
-            k: SB.num(r[k]) for k in ("spd_kt", "dir_deg", "mslp_mb", "t_f")}
+            k: SB.num(r[k]) for k in ("spd_kt", "dir_deg", "mslp_mb", "t_f", "pbl_ft", "solar_wm2", "vis_mi")}
     return out
 
 

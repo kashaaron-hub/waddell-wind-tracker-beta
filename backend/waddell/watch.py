@@ -9,9 +9,9 @@ threshold, measured on the days that are actually undecided. Every figure comes 
 `watch_item.json` (written by `training/watch_item.py`); nothing here is typed, under the rule
 that has `test_accuracy.py::test_no_single_season_figures_are_typed_into_the_page` behind it.
 
-**Since the 2026-12-22 retrain no number is shown.** The 9am model now leaves 130 days undecided
-instead of 216, and on those the 14 mph cut delivers 83.8% held out against its 85% bar. The odds
-line still shows. Counts quoted below are from the 12-20 measurement.
+**Since the 2026-12-22 retrains no number is shown, and the odds line changed.** The 9am model now
+leaves 97 days undecided instead of 216, and 49.5% of them were good: a true coin flip, which odds()
+says. No noon cut holds on them. The findings below are from the 12-20 measurement.
 
 Two findings shape the wording and neither is optional:
 
@@ -66,7 +66,8 @@ def odds():
         return None
     s = WATCH.get("seasons") or []
     span = f", {min(s)}–{max(s) % 100:02d}" if s else ""
-    return (f"Not a coin flip: days the model leaves undecided ran "
+    lead = "A true coin flip" if abs(u - 50) < 5 else "Not a coin flip"
+    return (f"{lead}: days the model leaves undecided ran "
             f"{u:.0f}% of the time ({n} days{span}).")
 
 

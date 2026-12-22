@@ -205,7 +205,9 @@ def features(inp, d, hour=HOUR):
         off = np.nanmean(wo) if not all(np.isnan(wo)) else NAN
     # The same afternoon forecast at all 13 grid points (2026-12-22). Until then this model read it at
     # one point and NDF-2 read it at thirteen. Same builder as NDF-2, fed the morning run.
-    f.update({"m" + k: v for k, v in ndf2.eve_block({(vt, pt): v for (k, vt, pt), v in Hh.items() if k == "run9"}).items()})
+    R9 = {(vt, pt): v for (k, vt, pt), v in Hh.items() if k == "run9"}
+    f.update({"m" + k: v for k, v in ndf2.eve_block(R9).items()})
+    f.update({"mx_" + k: v for k, v in ndf2.extra_block(R9).items()})      # depth, sunlight, visibility
     f["band_ratio"] = beach / max(off, 1) if not np.isnan(beach) and not np.isnan(off) else NAN
     f["band_diff"] = beach - off
 
@@ -256,7 +258,7 @@ def _hrrr(d, now_utc, lag=LAG_H):
         run = nine - timedelta(hours=lg)
         rows = []
         for kind, fh in [("anl9", lg)] + [("run9", x + lg) for x in (4, 5, 6, 7)]:
-            blob = HR.fetch(run, fh)
+            blob = HR.fetch(run, fh, extra=ndf2.EXTRA_FIELDS if kind == "run9" and lag == LAG_H else False)
             if not blob:
                 rows = None
                 break
@@ -370,7 +372,7 @@ def hrrr_fallback(feats):
     blanks for HRRR gets 70% of its greens right; a model trained without it gets 93-94%."""
     gone = lambda c: not isinstance(feats.get(c), (int, float)) or np.isnan(feats[c])
     if not (gone("h_fc_nw_mean") and gone("me_waddell_off_nw_mean")):
-        return None
+        return "no_extras" if any(gone("mx_" + k) for k in ndf2.EXTRA) else None
     return "no_hrrr" if gone("h_eve_nw_mean") else "no_morning_run"
 
 
@@ -474,7 +476,7 @@ def input_warnings(feats):
     out = []
     fb = hrrr_fallback(feats)
     if fb:
-        out.append({"input": "hrrr", "have": 0, "want": 1, "note": "forecast model missing (%s); a stand-in trained without it made the call" % fb})
+        out.append({"input": "hrrr", "have": 0, "want": 1, "note": "forecast data missing (%s); a stand-in trained without it made the call" % fb})
     n = feats.get("dwp_n")
     if n is not None and not (isinstance(n, float) and np.isnan(n)) and n < len(DWP_VALLEY):
         out.append({"input": "dwp_valley", "have": int(n), "want": len(DWP_VALLEY),
@@ -483,7 +485,7 @@ def input_warnings(feats):
     return out
 
 
-RUN_VERSION = 3   # bump to drop a day's cached 9am shadow call after a fix (see run())
+RUN_VERSION = 4   # bump to drop a day's cached 9am shadow call after a fix (see run())
 
 
 def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):

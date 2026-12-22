@@ -28,9 +28,9 @@ def test_the_shipped_artifact_shows_only_what_it_earned(monkeypatch):
     with open(SHIPPED) as f:
         a = json.load(f)
     monkeypatch.setattr(watch, "WATCH", a)
-    assert a["targets"]["red"]["holds"] is False
-    assert watch.odds()
-    if not a["targets"]["green"]["holds"]:
+    assert not (a["targets"]["red"] or {}).get("holds")
+    assert watch.odds().startswith("A true coin flip" if abs(a["undecided_good_pct"] - 50) < 5 else "Not a coin flip")
+    if not (a["targets"]["green"] or {}).get("holds"):
         assert [watch.target(), watch.line(), watch.below(), watch.detail()] == [None] * 4
     else:
         assert a["search"]["p"] < 0.05 and a["watch"]["auc"] > a["search"]["null_max_auc"]

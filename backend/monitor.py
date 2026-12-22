@@ -180,11 +180,15 @@ def history_record(s, now_pt):
             "ndf2": ({"date": n2.get("date"), "hrrr_run": n2.get("hrrr_run"),
                       "present": n2.get("features_present"),
                       "complete": n2.get("complete"), "waiting": n2.get("waiting"),
+                      "variant": (n2.get("model") or {}).get("variant"), "challengers": n2.get("challengers"),
                       "missing": len(((n2.get("model") or {}).get("missing")) or []),
                       "chance": (n2.get("model") or {}).get("chance"),
                       "raw": (n2.get("model") or {}).get("raw_chance"),
                       "status": (n2.get("model") or {}).get("status")}
                      if (n2 := s.get("ndf2")) else None),
+            "early": ({"date": ea.get("date"), "hrrr_run": ea.get("hrrr_run"), "present": ea.get("features_present"),
+                       "chance": (ea.get("model") or {}).get("chance"), "status": (ea.get("model") or {}).get("status")}
+                      if (ea := s.get("early")) else None),
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
@@ -225,6 +229,7 @@ def main():
                              # NDF-1 keeps its card and its log line either way (user, 2026-12-22).
         from waddell import ndf2 as ND2
         s["ndf2"] = ND2.run(now_pt, state=state)
+        s["early"] = ND2.run_early(now_pt, state=state)      # background only: logged, not shown
     except Exception as e:
         print(f"Evening model (NDF-2) failed, NDF-1 keeps the evening: {type(e).__name__}: {e}")
     try:

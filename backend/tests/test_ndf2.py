@@ -18,15 +18,16 @@ DAY = datetime.date(2026, 7, 15)
 
 
 def eve(points=PTS, vts=None, spd=18.0, dir_deg=315.0):
-    return {("eve", vt, pt): {"spd_kt": spd, "dir_deg": dir_deg, "mslp_mb": 1015.0, "t_f": 60.0}
+    return {("eve", vt, pt): {"spd_kt": spd, "dir_deg": dir_deg, "mslp_mb": 1015.0, "t_f": 60.0,
+                              "pbl_ft": 900, "solar_wm2": 700.0, "vis_mi": 10.0}
             for vt in (ndf2.VTS if vts is None else vts) for pt in points}
 
 
 def test_features_shape_and_doy():
     f = ndf2.features(eve(), DAY)
-    assert len(f) == 50
+    assert len(f) == 57 and sum(k.startswith("ex_") for k in f) == 7
     assert f["doy"] == DAY.timetuple().tm_yday
-    assert all(k.startswith("e_") for k in f if k != "doy")
+    assert all(k.startswith(("e_", "ex_")) for k in f if k != "doy")
 
 
 def test_only_evening_kind_is_read():
@@ -89,7 +90,7 @@ def test_shipped_variant_uses_only_evening_safe_inputs():
     those are real inputs but they need feeds the hrrr variant deliberately does without."""
     cols = ndf2._bundle()["variants"][ndf2._bundle()["default_variant"]]["columns"]
     assert not [c for c in cols if c.startswith("y_") or c == "prev_good"]
-    assert len(cols) == 50
+    assert len(cols) == 52
 
 
 @pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
@@ -226,9 +227,7 @@ def test_page_explains_a_missing_hourly_chart_per_model():
 def _day_of_runs(monkeypatch, land):
     """Step a tracker day through run(), with `land(now) -> valid times available`."""
     clock = {}
-    def fake(d):
-        return eve(vts=land(clock["now"])), "x"
-    monkeypatch.setattr(ndf2, "fetch_eve", fake)
+    monkeypatch.setattr(ndf2, "fetch_run", lambda d, issued: eve(vts=land(clock["now"])))
     state, out = {}, []
     for h in range(0, 24):
         clock["now"] = datetime.datetime(2026, 7, 14, h, 30, tzinfo=PT)
@@ -259,3 +258,29 @@ def test_engine_log_keeps_ndf2_and_winter_card_is_flagged():
     assert "April to September" in s["models"]["WWF-NDF-2"]["untested"]
     ENG.apply(s, WINTER_EVE)
     assert "ndf2" in s["engines"]
+
+
+@pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
+def test_the_blend_is_the_average_and_steps_aside_without_visibility():
+    b = ndf2._bundle()["variants"]
+    f = ndf2.features(eve(), DAY)
+    one = [ndf2.predict(f, m)["raw_chance"] for m in b["blend"]["members"]]
+    assert ndf2.predict(f)["variant"] == "blend"
+    assert ndf2.predict(f)["raw_chance"] == pytest.approx(sum(one) / 2, abs=0.11)
+    for k in ("ex_vi_off", "ex_vi_coast"):
+        f[k] = float("nan")
+    r = ndf2.predict(f)
+    assert r["variant"] == "hrrr" and r["raw_chance"] == one[0] and r["missing"] == []
+
+
+@pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
+def test_the_early_call_uses_the_5am_run_for_today_and_is_never_shown(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(ndf2, "fetch_run", lambda d, issued: (seen.update(d=d, issued=issued), eve())[1])
+    state = {}
+    assert ndf2.run_early(datetime.datetime(2026, 7, 14, 4, 0, tzinfo=PT), state=state)["model"] is None
+    r = ndf2.run_early(datetime.datetime(2026, 7, 14, 6, 30, tzinfo=PT), state=state)
+    assert seen["d"] == datetime.date(2026, 7, 14) and seen["issued"].hour == 12
+    assert r["model"]["variant"] == "early" and state["early"]["complete"]
+    for name in ("index.html", "classic.html", "blocks.js"):
+        assert "s.early" not in open(os.path.join(WEB, name)).read()

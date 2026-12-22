@@ -8,7 +8,9 @@ training/eve_perturb.py; bundle built by training/summer_model/train_eve.py.
 shared_build.py imports summer_ml.features. A second copy in the training script is how a live
 model and its training table drift apart without anything failing, so there is only one.
 
-The shipped variant is `hrrr`: the day-before 00Z HRRR run and nothing else. The ablation says it
+The shipped variant is `blend` (2026-12-22): the average of `hrrr` and the same model with forecast
+visibility. `hrrr` is the day-before 00Z HRRR run and nothing else, and answers alone if visibility
+is missing; it also keeps logging as the challenger. The ablation says it
 carries essentially all the skill (log loss 0.302 against 0.301 for all 105 inputs) and it is also
 the variant with the fewest ways to fail -- no Bluff sensor, no previous-evening station feed, one
 forecast download. 00Z of day d is 16:00 PT on d-1, so every input is knowable the evening before.
@@ -73,10 +75,28 @@ def eve_block(E):
     return f
 
 
+# Marine-layer depth, sunlight and visibility from the same forecast (2026-12-22), averaged over the
+# afternoon hours and the points named. One definition for the 9am model, NDF-2 and training.
+EXTRA_FIELDS = ["HPBL:surface", "DSWRF:surface", "VIS:surface"]
+EXTRA = {"pbl_off": ("pbl_ft", ("waddell_off",)), "pbl_coast": ("pbl_ft", ("waddell", "hmb")),
+         "pbl_inland": ("pbl_ft", ("sjc", "salinas")), "so_coast": ("solar_wm2", ("waddell", "hmb")),
+         "so_inland": ("solar_wm2", ("sac", "modesto", "sjc")),
+         "vi_off": ("vis_mi", ("waddell_off", "b46012")), "vi_coast": ("vis_mi", ("waddell", "hmb"))}
+
+
+def extra_block(E):
+    f = {}
+    for nm, (key, pts) in EXTRA.items():
+        v = [x for vt in VTS for p in pts if (x := (E.get((vt, p)) or {}).get(key)) is not None and x == x]
+        f[nm] = float(np.mean(v)) if v else NAN
+    return f
+
+
 def features(hrrr, d):
     """Live/training features for day d. hrrr: {(kind, valid_pt, point): {...}}; kind == "eve" only."""
     E = {(vt, pt): v for (k, vt, pt), v in (hrrr or {}).items() if k == "eve"}
     f = eve_block(E)
+    f.update({"ex_" + k: v for k, v in extra_block(E).items()})
     f["doy"] = d.timetuple().tm_yday
     return f
 
@@ -97,27 +117,30 @@ def calibrated(p, calib):
 
 
 def predict(feats, variant=None):
-    """-> {chance, raw_chance, status, missing, variant} for one variant, or None with no bundle."""
+    """-> {chance, raw_chance, status, missing, variant} for one variant, or None with no bundle.
+
+    A blend averages the chances of its members. If the input that sets a member apart did not arrive,
+    the plain model answers alone, on its own cutoffs."""
     M = _bundle()
     if not M:
         return None
     import pandas as pd
+    gone = lambda c: not isinstance(feats.get(c), (int, float)) or np.isnan(feats.get(c, NAN))
     name = variant or M.get("default_variant", "hrrr")
     v = M["variants"][name]
-    cols = v["columns"]
-    missing = [c for c in cols
-               if not isinstance(feats.get(c), (int, float)) or np.isnan(feats.get(c, NAN))]
-    # Every forecast input comes from one download, so a total miss means the run did not land.
-    # Guard on the FORECAST columns, not on `cols`: doy is always present, so a count against the
-    # full column list can never reach it. Caught 2026-12-22 by feeding an empty dict -- the model
-    # returned a 68% orange built from the day of the year alone, which is precisely the kind of
-    # confident answer from no data that a dead feed must never produce.
-    forecast_cols = [c for c in cols if c != "doy"]
-    if all(c in set(missing) for c in forecast_cols):
+    if v.get("members") and any(gone(c) for m in v["members"] for c in M["variants"][m]["columns"] if c.startswith("ex_")):
+        name = v["members"][0]
+        v = M["variants"][name]
+    members = [M["variants"][m] for m in v["members"]] if v.get("members") else [v]
+    cols = sorted({c for m in members for c in m["columns"]})
+    missing = [c for c in cols if gone(c)]
+    # Guard on the FORECAST columns, not on `cols`: doy is always present, so a count against the full
+    # list can never reach it. Caught 2026-12-22: an empty dict returned a 68% orange from the date alone.
+    if set(cols) - {"doy"} <= set(missing):
         return {"chance": None, "raw_chance": None, "status": None, "missing": missing,
                 "variant": name, "reason": "no day-before HRRR run"}
-    X = pd.DataFrame([{c: feats.get(c, NAN) for c in cols}])
-    p = float(v["model"].predict_proba(X)[0, 1])
+    p = float(np.mean([m["model"].predict_proba(pd.DataFrame([{c: feats.get(c, NAN) for c in m["columns"]}]))[0, 1]
+                       for m in members]))
     status = "red" if p < v["red_below"] else "green" if p >= v["green_from"] else "orange"
     return {"chance": round(calibrated(p, v.get("calib")) * 100), "raw_chance": round(p * 100, 1),
             "status": status, "missing": missing, "variant": name}
@@ -133,56 +156,47 @@ def test_figures(variant=None):
 
 
 # ---------------------------------------------------------------- live fetch and daily run
-RUN_VERSION = 2
+RUN_VERSION = 3
 PT = ZoneInfo("America/Los_Angeles")
 
 
-def fetch_eve(d):
-    """The 00Z run for day d, valid 13:00-16:00 PT, all 13 grid points.
-
-    00Z of day d is 16:00 PT on d-1, so this is the forecast available the evening before -- which is
-    the whole point, and also the one timing fact worth stating plainly: the run lands at about
-    17:00 PT, so NDF-2 has nothing to say before then. Sunset is later than that all season, so the
-    evening call is never asked for before the run exists.
-    """
+def fetch_run(d, issued):
+    """The HRRR run `issued` (UTC), valid 13:00-16:00 PT on day d, all 13 grid points. Rows are tagged "eve"
+    whichever run it is, because features() reads that kind."""
     import hrrr_history as HR
     out = {}
-    eve = datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc)
     first = int((datetime(d.year, d.month, d.day, 13, tzinfo=PT).astimezone(timezone.utc)
-                 - eve).total_seconds() // 3600)
+                 - issued).total_seconds() // 3600)
     for fh in range(first, first + len(VTS)):
-        blob = HR.fetch(eve, fh)
+        blob = HR.fetch(issued, fh, extra=EXTRA_FIELDS)
         if blob:
-            for r in HR.rows_for(HR.decode(blob), d, "eve", eve + timedelta(hours=fh)):
+            for r in HR.rows_for(HR.decode(blob), d, "eve", issued + timedelta(hours=fh)):
                 out[(r["kind"], r["valid_pt"], r["point"])] = r
-    return out, f"{eve:%Y-%m-%d %H}Z"
+    return out
 
 
-LAND_AFTER = timedelta(minutes=45)      # do not ask for the run before this long after 00Z
+LAND_AFTER = timedelta(minutes=45)      # do not ask for a run before this long after it is issued
 PARTIAL_AFTER = timedelta(hours=4)      # by now a run still short of hours is not going to complete
 
 
-def run(now_pt, target=None, state=None):
-    """NDF-2's call for `target` (default tomorrow).
+def _call(now_pt, d, issued, variant, key, state, also=()):
+    """One model call from one forecast run.
 
-    ONLY A COMPLETE RUN IS CACHED. The tracker runs all day and the forecast lands in the evening, so
-    the first run of the day always finds nothing. Until 2026-12-22 that empty answer was cached
-    under the date and served until midnight, when the next empty one replaced it: NDF-2 would never
-    have made a call. The hours also land one at a time, so a half-landed run is not used until
-    PARTIAL_AFTER, and never cached.
+    ONLY A COMPLETE RUN IS CACHED. The tracker runs all day and a forecast lands at one moment in it, so
+    the first run of the day always finds nothing. Until 2026-12-22 that empty answer was cached under
+    the date and served until midnight, when the next empty one replaced it: NDF-2 would never have made
+    a call. The hours also land one at a time, so a half-landed run is not used until PARTIAL_AFTER.
     """
-    d = target or (now_pt.date() + timedelta(1))
-    cache = (state or {}).get("ndf2")
+    cache = (state or {}).get(key)
     if cache and cache.get("date") == str(d) and cache.get("v") == RUN_VERSION and cache.get("complete"):
         return cache
-    issued = datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc)
     age = now_pt.astimezone(timezone.utc) - issued
     res = {"date": str(d), "v": RUN_VERSION, "hrrr_run": f"{issued:%Y-%m-%d %H}Z", "complete": False,
            "features_present": 0, "features_total": 0, "model": None}
     if age < LAND_AFTER:
-        res["waiting"] = "tonight's forecast run is not out yet"
+        res["waiting"] = "the forecast run is not out yet"
         return res
-    hrrr, _ = fetch_eve(d)
+    hrrr = fetch_run(d, issued)
     hours = {vt for (_, vt, _), r in hrrr.items() if r.get("spd_kt") is not None}
     res["complete"] = set(VTS) <= hours
     if not res["complete"] and age < PARTIAL_AFTER:
@@ -191,7 +205,24 @@ def run(now_pt, target=None, state=None):
     feats = features(hrrr, d)
     res["features_present"] = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
     res["features_total"] = len(feats)
-    res["model"] = predict(feats)
+    res["model"] = predict(feats, variant)
+    res["challengers"] = {k: [c.get("chance"), c.get("status")] for k in also if (c := predict(feats, k))}
     if state is not None and res["complete"]:
-        state["ndf2"] = res
+        state[key] = res
     return res
+
+
+def run(now_pt, target=None, state=None):
+    """NDF-2's call for `target` (default tomorrow), from the 00Z run (16:00-17:00 PT the evening before)."""
+    d = target or (now_pt.date() + timedelta(1))
+    return _call(now_pt, d, datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc), None, "ndf2", state, also=("hrrr",))
+
+
+def run_early(now_pt, state=None):
+    """BACKGROUND ONLY: today's call from the 5am run, before any 9am reading exists. Logged, never shown.
+
+    Held out it decides 88% of days with 94.6% of greens right, level with the 9am model. Showing it is
+    the user's decision."""
+    d = now_pt.date()
+    issued = datetime(d.year, d.month, d.day, 9, tzinfo=PT).astimezone(timezone.utc) - timedelta(hours=4)
+    return _call(now_pt, d, issued, "early", "early", state)

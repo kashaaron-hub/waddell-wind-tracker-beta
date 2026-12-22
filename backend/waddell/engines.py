@@ -4,6 +4,7 @@ Engines (all run on every update and are logged, so they can be compared on real
     rules      the live WFM-2 station rules (default)
     ml_base    trained summer model, 9am call
     ml_band    trained summer model + band closeness
+    ml_plain   the 9am model before marine-layer depth, sunlight and visibility were added (2026-12-22)
     ml_analog  trained summer model, past years weighted by how much they resemble this season so far
 
 To switch: set ACTIVE_ENGINE below (or the WADDELL_ENGINE environment variable in the workflow). Nothing changes on
@@ -23,7 +24,7 @@ import os
 from . import accuracy, models, watch
 
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
-ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog"}
+ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog", "ml_plain": "plain"}
 HEADLINE = {"green": "Likely on today", "orange": "Could go either way", "red": "Unlikely today"}
 
 
