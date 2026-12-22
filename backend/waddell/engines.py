@@ -12,10 +12,15 @@ riders' phones except the call itself.
 Scope today: a trained engine drives the morning call (9:15 until the 12:30 midday call) in season; the rest of the
 day stays on the rules until the window engines are wired the same way. Winter mode always uses the rules (the trained
 engines are summer models).
+
+The EVENING call is switched separately, by WADDELL_NDF_ENGINE / apply_ndf2 below: WWF-NDF-2, the
+trained evening model, leads from sunset in season (user's approval, 2026-12-22), with WWF-NDF-1
+kept alongside as a card and in the log. Winter evenings stay with NDF-1 for the same reason winter
+days stay with the rules.
 """
 import os
 
-from . import accuracy, watch
+from . import accuracy, models, watch
 
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
 ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog"}
@@ -70,3 +75,35 @@ def apply(s, now_pt, engine=None):
         s["status"], s["headline"] = w2["status"], w2["headline"]
     s["active_engine"] = engine
     return engine
+
+
+# ---------------------------------------------------------------- evening call: NDF-2 leads, NDF-1 stays
+NDF2_ENGINE = os.environ.get("WADDELL_NDF_ENGINE", "ndf2")   # "ndf1" puts the old formula back in charge
+
+
+def apply_ndf2(s, now_pt, res, engine=None):
+    """Add WWF-NDF-2's card and, in season, make it the default evening model. Returns what leads.
+
+    Approved by the user 2026-12-22. Two things this deliberately does NOT do:
+      * It does not remove or alter WWF-NDF-1. Both cards are served and both keep logging, so they
+        can be compared on live evenings through the beta season. The three-version rule was dropped
+        by the user the same day, so there is no cap on challengers running alongside.
+      * It does not lead in WINTER. NDF-2 is trained on Apr-Sep days only; putting it in charge of a
+        December evening would be an out-of-season model making a rider-facing call. In winter its
+        card is still added and still logged -- so the comparison data accumulates -- but NDF-1
+        keeps the default, exactly as the trained 9am engines leave winter to the rules.
+    """
+    engine = engine or NDF2_ENGINE
+    s["ndf_engine"] = "ndf1"
+    card = models.ndf2_card(res, now_pt) if res else None
+    if not card:
+        return "ndf1"
+    s.setdefault("models", {})[card["id"]] = card
+    s["engines"] = {**(s.get("engines") or {}),
+                    "ndf2": {"status": card["status"], "chance": card["chance_pct"]}}
+    if engine != "ndf2" or (s.get("mode") == "winter"):
+        return "ndf1"
+    s["ndf_engine"] = "ndf2"
+    if now_pt >= models.sunset_pt(now_pt.date()):
+        s["default_model"] = card["id"]
+    return "ndf2"

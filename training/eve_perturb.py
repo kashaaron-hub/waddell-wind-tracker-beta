@@ -17,9 +17,10 @@ import pandas as pd
 from sklearn.metrics import log_loss
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "summer_model")]
+sys.path[:0] = [HERE, os.path.join(HERE, "summer_model"), os.path.join(HERE, "..", "backend")]
 from scoreboard import base_features, loyo, loyo_cutoffs, score  # noqa: E402
 import eve_table as ET  # noqa: E402
+from waddell import ndf2 as ND  # noqa: E402
 
 ALL_PTS = ["anonuevo_off", "b46012", "b46026", "b46042", "hmb", "modesto", "ridge", "sac",
            "salinas", "sfo", "sjc", "waddell", "waddell_off"]
@@ -37,15 +38,15 @@ VARIANTS = {
 
 def eve_block(vts, pts):
     """Rebuild just the e_* columns under one set of arbitrary choices."""
-    ET.VTS = tuple(vts)
+    ND.VTS = tuple(vts)
     rows = []
     for y in range(2021, 2027):
         E = ET.eve_rows(y)
         for dk, cells in E.items():
-            keep = {k: v for k, v in cells.items() if k[1] in pts}
+            keep = {(k[1], k[2]): v for k, v in cells.items() if k[2] in pts}
             if not keep:
                 continue
-            f = ET.eve_features(keep)
+            f = ND.eve_block(keep)
             f["date"] = dk
             rows.append(f)
     return pd.DataFrame(rows)

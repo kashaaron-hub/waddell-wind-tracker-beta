@@ -118,12 +118,25 @@ const WB = (() => {
     $(p + "Note").textContent = `Beach wind (mph), green = rideable direction and speed \u00b7 model ${fc.model}.`;
   }
 
+  /* Which evening model is leading. WWF-NDF-2 (trained, 2026-12-22) takes the evening in season;
+   * NDF-1 keeps its own card and leads in winter, where NDF-2 has no training. The backend says
+   * which through `ndf_engine`, so the page never has to know the seasonal rule -- and nothing here
+   * may hard-code one id, which is what made the Tomorrow card show NDF-1's number after NDF-2 took
+   * over. isEve() is the matching test for "this is an evening next-day model, not a day call". */
+  function isEve(id) { return /^WWF-NDF-/.test(id || ""); }
+
+  function eveModel(s, models) {
+    const ms = models || (s && s.models) || {};
+    const lead = (s && s.ndf_engine === "ndf2" && ms["WWF-NDF-2"]) ? "WWF-NDF-2" : "WWF-NDF-1";
+    return ms[lead] || ms["WWF-NDF-1"] || ms["WWF-NDF-2"] || null;
+  }
+
   /* Tomorrow's forecast, whichever payload key is carrying it. `forecast` is the DISPLAY day --
    * today until sunset, tomorrow after -- and `forecast_next` holds tomorrow only while the two
-   * differ. NDF-1's forecast_date is the authority on which day tomorrow is, because ndf1_target()
-   * always targets tomorrow (2026-12-21). */
+   * differ. The leading evening model's forecast_date is the authority on which day tomorrow is,
+   * because both NDF models always target tomorrow (2026-12-21). */
   function nextForecast(s, models) {
-    const nd = (models || s.models || {})["WWF-NDF-1"];
+    const nd = eveModel(s, models);
     const want = nd && nd.forecast_date;
     if (!want) return null;
     return [s.forecast, s.forecast_next].find(fc => fc && fc.date === want) || null;
@@ -165,8 +178,8 @@ const WB = (() => {
     },
 
     tomorrow(s, ctx) {
-      const nd = (ctx.models || {})["WWF-NDF-1"];
-      $("tmCard").hidden = !(nd && (s.show_tomorrow || ctx.sel === "WWF-NDF-1"));
+      const nd = eveModel(s, ctx.models);
+      $("tmCard").hidden = !(nd && (s.show_tomorrow || isEve(ctx.sel)));
       if (!nd) return;
       $("tmCard").className = "card wide tm " + nd.status;
       const fd = nd.forecast_date
@@ -324,5 +337,5 @@ const WB = (() => {
     }
   }
 
-  return { mphify, mount, paint, watch, trackRecord, nextForecast, CARDS, CARD_PROBE, helpers: { $, f, mph, setNum, ok, KT2MPH } };
+  return { mphify, mount, paint, watch, trackRecord, nextForecast, eveModel, isEve, CARDS, CARD_PROBE, helpers: { $, f, mph, setNum, ok, KT2MPH } };
 })();

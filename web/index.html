@@ -334,7 +334,7 @@ $("tabTomorrow").addEventListener("click", () => { TAB = "tomorrow"; showTab("to
  * model run lands -- while the chance is thinner before sunset, because NDF-1's persistence input
  * is yesterday's outcome until today's is known (ndf1_target, models.py). */
 function renderTomorrow(s, models) {
-  const nd = (models || {})["WWF-NDF-1"];
+  const nd = WB.eveModel(s, models);
   const fc = WB.nextForecast(s, models);
   const h12 = h => (h % 12 || 12) + (h < 12 ? "a" : "p");
   $("tflag").className = "flag " + ((nd && nd.status) || "orange");
@@ -348,10 +348,19 @@ function renderTomorrow(s, models) {
   if (nd && nd.check_back) bits.push("The morning model settles it after " + nd.check_back);
   $("treasons").replaceChildren(...bits.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
   $("tmeta").textContent = fc ? "Forecast model: " + fc.model : "No hourly forecast has arrived for tomorrow yet.";
+  /* What a missing hourly forecast MEANS depends on which evening model is leading, and getting
+   * this wrong misdescribes the number right under it. NDF-1 reads the NWS hourly forecast, so
+   * without it its chance really does fall back to persistence and the season base rate. NDF-2
+   * never reads that feed at all -- its chance comes from the day-before 00Z HRRR run, and it uses
+   * no persistence term -- so the missing chart costs the graph, not the call. Caught 2026-12-22
+   * by rendering the page with NDF-2 leading and reading what it said. */
+  const eveNeedsHourly = !nd || nd.needs_hourly_forecast !== false;
   $("twarn").textContent = fc ? ""
-    : "Tomorrow's hourly forecast has not arrived yet; the chance below rests on persistence and the season base rate alone.";
+    : !eveNeedsHourly
+      ? "No hourly chart for tomorrow yet. The chance below does not depend on it \u2014 it comes from the forecast run published this afternoon."
+      : "Tomorrow's hourly forecast has not arrived yet; the chance below rests on persistence and the season base rate alone.";
 
-  // NDF-1's own checks, so the chance is never a bare number
+  // the leading evening model's own checks, so the chance is never a bare number
   $("tcMode").textContent = (nd && nd.name) || "";
   const cks = (nd && nd.checks) || [];
   $("tchk").replaceChildren(...cks.map(c => {

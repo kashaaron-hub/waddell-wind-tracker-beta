@@ -173,6 +173,18 @@ def history_record(s, now_pt):
                            "models": {k: [v.get("chance"), v.get("status")] for k, v in (sm.get("models") or {}).items()}}
                           if (sm := s.get("summer_ml")) else None),
             "winter_dir": winter_dir_check(s),
+            # NDF-2's own call is already in `models` (apply_ndf2 adds the card), so this block is
+            # the run metadata rather than the call: which 00Z run it used and how much of the grid
+            # arrived. A dead or partial forecast feed is invisible in the call alone -- the model
+            # still answers -- so `present` is what tells us afterwards why an evening read oddly.
+            "ndf2": ({"date": n2.get("date"), "hrrr_run": n2.get("hrrr_run"),
+                      "present": n2.get("features_present"),
+                      "missing": len(((n2.get("model") or {}).get("missing")) or []),
+                      "chance": (n2.get("model") or {}).get("chance"),
+                      "raw": (n2.get("model") or {}).get("raw_chance"),
+                      "status": (n2.get("model") or {}).get("status")}
+                     if (n2 := s.get("ndf2")) else None),
+            "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
                                       v.get("avg_mph"), v.get("nuke_pct")] for w, v in r["windows"].items()}
@@ -208,6 +220,17 @@ def main():
         s["window_strength"] = SML.strength_readout(s["summer_calls"])
     except Exception as e:
         print(f"Summer model (shadow) failed: {type(e).__name__}: {e}")
+    try:                     # WWF-NDF-2: the trained evening model. Leads from sunset in season;
+                             # NDF-1 keeps its card and its log line either way (user, 2026-12-22).
+        from waddell import ndf2 as ND2
+        s["ndf2"] = ND2.run(now_pt, state=state)
+    except Exception as e:
+        print(f"Evening model (NDF-2) failed, NDF-1 keeps the evening: {type(e).__name__}: {e}")
+    try:
+        from waddell import engines as ENG2
+        ENG2.apply_ndf2(s, now_pt, s.get("ndf2"))
+    except Exception as e:
+        print(f"Evening switch failed (NDF-1 stays in charge): {type(e).__name__}: {e}")
     try:                     # engine switch: which engine drives the day call (default: the live rules)
         from waddell import engines as ENG
         ENG.apply(s, now_pt)

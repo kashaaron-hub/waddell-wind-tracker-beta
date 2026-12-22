@@ -10,6 +10,9 @@ Two blocks of inputs, both knowable before midnight on day d-1:
   * prev_good: whether d-1 itself was a good day (known at sunset). Carried as a column and tested
     separately, because it is the one input the live evening call gets from the Bluff sensor.
 
+The e_* feature definition lives in backend/waddell/ndf2.py and is imported, not copied: the shipped
+model and this table must be built by the same code or they drift apart silently.
+
     python training/summer_model/eve_table.py --truth /tmp/tr --out /tmp/ml/eve.pkl
 """
 import argparse, csv, math, os, sys
@@ -21,10 +24,10 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..")]
 sys.path.insert(0, os.path.join(HERE, "..", "..", "backend"))
+from waddell import ndf2 as ND  # noqa: E402
 from waddell import summer_ml as SM  # noqa: E402
 import shared_build as SB  # noqa: E402
 
-VTS = ("13:00", "14:00", "15:00", "16:00")
 NAN = float("nan")
 
 
@@ -37,44 +40,9 @@ def eve_rows(y):
     for r in csv.DictReader(open(p)):
         if r["kind"] != "eve":
             continue
-        out.setdefault(r["date"], {})[(r["valid_pt"], r["point"])] = {
+        out.setdefault(r["date"], {})[("eve", r["valid_pt"], r["point"])] = {
             k: SB.num(r[k]) for k in ("spd_kt", "dir_deg", "mslp_mb", "t_f")}
     return out
-
-
-def eve_features(E):
-    """Features from the day-before 00Z HRRR run for one day."""
-    g = lambda vt, pt, key: (E.get((vt, pt)) or {}).get(key, None)
-    f = {}
-    with np.errstate(all="ignore"):
-        for pt in sorted({k[1] for k in E}) or []:
-            nw, sp = [], []
-            for vt in VTS:
-                s, dd = g(vt, pt, "spd_kt"), g(vt, pt, "dir_deg")
-                sp.append(NAN if s is None else s)
-                nw.append(s * math.cos(math.radians(dd - 315)) if s is not None and dd is not None else NAN)
-            f[f"e_{pt}_nw_mean"] = np.nanmean(nw) if not all(np.isnan(nw)) else NAN
-            f[f"e_{pt}_nw_max"] = np.nanmax(nw) if not all(np.isnan(nw)) else NAN
-            f[f"e_{pt}_spd_mean"] = np.nanmean(sp) if not all(np.isnan(sp)) else NAN
-        mb = lambda pt: np.nanmean([x for x in (g(vt, pt, "mslp_mb") for vt in VTS) if x is not None]) \
-            if any(g(vt, pt, "mslp_mb") is not None for vt in VTS) else NAN
-        for a, b, nm in (("waddell_off", "sjc", "e_grad_off_sjc"), ("waddell_off", "salinas", "e_grad_off_sal"),
-                         ("b46012", "modesto", "e_grad_46012_mod"), ("sfo", "sac", "e_grad_sfo_sac"),
-                         ("b46026", "sjc", "e_grad_46026_sjc")):
-            f[nm] = mb(a) - mb(b)
-        tm = lambda pt: np.nanmean([x for x in (g(vt, pt, "t_f") for vt in VTS) if x is not None]) \
-            if any(g(vt, pt, "t_f") is not None for vt in VTS) else NAN
-        f["e_ridge_minus_beach"] = tm("ridge") - tm("waddell")
-        f["e_sjc_minus_beach"] = tm("sjc") - tm("waddell")
-        f["e_sac_minus_beach"] = tm("sac") - tm("waddell")
-        # how fast the forecast wind builds through the afternoon
-        wo = [g(vt, "waddell_off", "spd_kt") for vt in VTS]
-        wo = [NAN if x is None else x for x in wo]
-        f["e_off_build"] = wo[-1] - wo[0] if not (np.isnan(wo[0]) or np.isnan(wo[-1])) else NAN
-        wb = [g(vt, "waddell", "spd_kt") for vt in VTS]
-        wb = [NAN if x is None else x for x in wb]
-        f["e_band_diff"] = (np.nanmean(wb) - np.nanmean(wo)) if not (all(np.isnan(wb)) or all(np.isnan(wo))) else NAN
-    return f
 
 
 def build(years, truth, hour_eve=18):
@@ -93,9 +61,9 @@ def build(years, truth, hour_eve=18):
                 inp = {"asos": A, "buoys": B, "coops": C, "fog": F.get(yk, {}), "hrrr": {}, "balloon": {}}
                 yf = SM.features(inp, d - timedelta(1), hour_eve)
                 f = {("y_" + c): v for c, v in yf.items() if c != "doy"}
-                f.update(eve_features(E[k]))
+                f.update(ND.features(E[k], d))
                 pg = truth.get(yk)
-                f.update({"date": k, "year": y, "doy": d.timetuple().tm_yday,
+                f.update({"date": k, "year": y,
                           "prev_good": NAN if pg is None else float(pg), "good": int(truth[k])})
                 rows.append(f)
             d += timedelta(1)

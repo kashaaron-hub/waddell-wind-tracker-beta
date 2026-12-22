@@ -492,6 +492,7 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
         "id": "WWF-NDF-1", "name": "WWF-NDF-1 Beta", "kind": "Next-day forecast (evening)",
         "status": status, "headline": f"{lbl}: {pct}% chance",
         "forecast_date": str(tomorrow), "chance_pct": pct,
+        "needs_hourly_forecast": True,      # without it this chance is persistence + season only
         "expected_peak_kt": expected_kt, "expected_start": None if first_strong is None else f"{first_strong}:00",
         "fog_clear_estimate": fog_clear,
         "summary": (f"{pct}% chance of ≥ 14.5 kt at the Bluff {lbl.lower()}"
@@ -532,3 +533,58 @@ def default_model(now_pt):
     is today, and today's model leads.
     """
     return "WWF-NDF-1" if now_pt >= sunset_pt(now_pt.date()) else "WWF-WFM-2"
+
+
+# ---------------------------------------------------------------- WWF-NDF-2 (trained evening model)
+def ndf2_card(res, now_pt):
+    """Rider-facing card for WWF-NDF-2, from waddell.ndf2.run()'s result. None if it has no call.
+
+    Approved by the user 2026-12-22 to lead the evening call in place of NDF-1's hand-set formula.
+    NDF-1 is NOT removed -- it keeps its own card and keeps logging, so the two can be compared on
+    live evenings through the beta season.
+
+    Every figure in the summary comes from the bundle's held-out test block, never typed. The one
+    number deliberately absent is a peak-speed estimate: NDF-1 prints `forecast + 4 kt`, which was
+    never backtested, and NDF-2 was trained to answer "good day or not", not "how windy".
+    """
+    if not res or not (m := res.get("model")) or not m.get("status"):
+        return None
+    from . import ndf2 as N2
+    target = datetime.fromisoformat(res["date"]).date()
+    lbl = _day_label(target, now_pt)
+    fig = N2.test_figures() or {}
+    pct = m["chance"]
+    n_missing = len(m.get("missing") or [])
+    checks = [
+        chk("forecast", "Day-before forecast run", True,
+            f"00Z HRRR for {target:%b %-d}, 13:00–16:00 PT, {res['features_present']} of "
+            f"{res['features_total']} inputs present"),
+        chk("model", "Trained on six seasons", True,
+            f"{res.get('hrrr_run', 'run')} · greens right {fig.get('green_right', 0) * 100:.0f}%, "
+            f"{fig.get('red_miss', 0) * 100:.0f}% of good days called red, held out"),
+    ]
+    if n_missing:
+        # Surfaced, never hidden. Whether a partial grid is trustworthy is unmeasured
+        # (work-queue item 10b), so this states the gap rather than judging it.
+        checks.append(chk("inputs", "Missing inputs", None,
+                          f"{n_missing} of {res['features_total']} forecast inputs absent"))
+    return {
+        "id": "WWF-NDF-2", "name": "WWF-NDF-2 Beta", "kind": "Next-day forecast (evening), trained",
+        "status": m["status"], "headline": f"{lbl}: {pct}% chance",
+        "forecast_date": res["date"], "chance_pct": pct,
+        # The page asks the CARD what it depends on rather than checking its id, so a view never
+        # has to know which evening models exist. NDF-2 reads the 00Z HRRR run, not the NWS hourly
+        # feed, so a missing hourly chart costs the graph and not the call.
+        "needs_hourly_forecast": False,
+        "summary": (f"{pct}% chance of ≥ 14.5 kt at the Bluff {lbl.lower()}, from the forecast run "
+                    f"published this afternoon. Trained on six seasons; the morning model "
+                    f"(WWF-WFM-2) is still the more accurate call after 9:00 AM."),
+        "checks": checks,
+        "check_back": "9:00 AM",
+        "windows": [],
+        "chance_basis": "trained model (6 summers), chance checked against real outcomes",
+        "calibration": (f"Held out, each season predicted from the other five: greens right "
+                        f"{fig.get('green_right', 0) * 100:.1f}%, {fig.get('red_miss', 0) * 100:.1f}% "
+                        f"of good days called red, {fig.get('decided', 0) * 100:.0f}% of evenings "
+                        f"decided. Cutoffs target 6% / 94%, the same policy as the 9am call."),
+    }
