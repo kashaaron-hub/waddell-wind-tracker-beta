@@ -23,18 +23,28 @@ import collections
 from datetime import datetime, timezone
 
 # Candidate "VARNAME:LEVEL" strings, grouped so each group can be tested as its own feature set.
-# UNVERIFIED until the probe passes: these came from NCO's HTML inventory table, not a real .idx.
+# VERIFIED 2026-12-22 against hrrr.20261220/t00z/wrfsfcf14 (173 records) by the probe below, which
+# also passed its control on the four fields already in production. The value is the decode key
+# (msg.shortName) the probe observed, so nothing downstream has to guess it.
 CANDIDATES = {
-    "pbl":    ["HPBL:surface"],                       # marine-layer depth on a grid
-    "cloud":  ["TCDC:entire atmosphere", "LCDC:low cloud layer",
-               "MCDC:middle cloud layer", "HCDC:high cloud layer"],
-    "humid":  ["RH:2 m above ground", "DPT:2 m above ground"],
-    "precip": ["PRATE:surface", "APCP:surface"],
-    "gust":   ["GUST:surface"],
-    "vis":    ["VIS:surface"],
-    "solar":  ["DSWRF:surface"],
-    "psfc":   ["PRES:surface"],
+    "pbl":    {"HPBL:surface": "blh"},                     # marine-layer depth on a grid
+    "cloud":  {"TCDC:entire atmosphere": "tcc", "LCDC:low cloud layer": "lcc",
+               "MCDC:middle cloud layer": "mcc", "HCDC:high cloud layer": "hcc"},
+    "humid":  {"RH:2 m above ground": "2r", "DPT:2 m above ground": "2d"},
+    "precip": {"PRATE:surface": "prate"},
+    "gust":   {"GUST:surface": "gust"},
+    "vis":    {"VIS:surface": "vis"},
+    "solar":  {"DSWRF:surface": "sdswrf"},
+    "psfc":   {"PRES:surface": "sp"},
 }
+# Kept out, with the reason, so nobody adds it back from a table of field names.
+# APCP:surface matched TWO records in the probe (a run-length accumulation and a 1-hour one). Both
+# are typeOfLevel 'surface' level 0 with shortName 'tp', so ranges_for would fetch both and decode
+# would keep whichever came last -- a column that looks like rainfall and is sometimes a different
+# window. Using it needs disambiguation by accumulation window, not a better string. PRATE covers
+# precipitation unambiguously, and Apr-Sep rain at Waddell is rare enough that this is cheap to
+# leave for later.
+BLOCKED = {"APCP:surface": "matches 2 records; both decode to shortName 'tp' (see probe, 2026-12-22)"}
 # What we already pull. The probe checks these too: they are the control. If the probe cannot
 # reproduce the four strings that have been working for months, the probe is wrong, not the file.
 CURRENT = ["UGRD:10 m above ground", "VGRD:10 m above ground",
@@ -43,6 +53,11 @@ CURRENT = ["UGRD:10 m above ground", "VGRD:10 m above ground",
 
 def all_candidates():
     return [f for g in CANDIDATES.values() for f in g]
+
+
+def decode_keys():
+    """{"VARNAME:LEVEL": shortName} for every verified field."""
+    return {f: k for g in CANDIDATES.values() for f, k in g.items()}
 
 
 def idx_records(idx_text):

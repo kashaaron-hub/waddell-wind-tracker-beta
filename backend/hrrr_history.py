@@ -28,6 +28,13 @@ import requests
 PT = ZoneInfo("America/Los_Angeles")
 BUCKET = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
 FIELDS = ["UGRD:10 m above ground", "VGRD:10 m above ground", "MSLMA:mean sea level", "TMP:2 m above ground"]
+# Extra surface fields, verified against a real .idx by hrrr_fields.py on 2026-12-22. OPT-IN: the
+# live tracker keeps fetching the four above and nothing more, because tripling the bytes on every
+# 15-minute run to carry columns that have not passed the scoreboard would be paying the cost of an
+# idea before it earns it. The history export passes extra=True so the candidates can be tested.
+def extra_fields():
+    import hrrr_fields
+    return list(hrrr_fields.decode_keys())
 # Heights measured on the 2026-08-01 probe: 975 mb ~ 1000 ft, 950 ~ 1800 ft, 925 ~ 2650 ft,
 # 850 ~ 5100 ft, 700 ~ 10600 ft, 500 the steering level. 925 was assumed to be the 1000 ft the
 # forecaster corrects for and is not; 975 is.
@@ -53,6 +60,14 @@ _IDX = {}
 
 
 def ranges_for(idx_text, fields):
+    """Byte ranges for each requested field. Raises if one matches zero or several records.
+
+    It used to keep EVERY match, so a field naming two records (APCP has one per accumulation
+    window) fetched both, and decode -- which keys by shortName -- kept whichever came last. The
+    column then looked like the quantity asked for and sometimes was not. Nothing raised. Found by
+    hrrr_fields.py on 2026-12-22, which is also why the extra fields carry their verified
+    shortName rather than a guessed one.
+    """
     lines = [l.split(":") for l in idx_text.strip().splitlines()]
     out = []
     for i, l in enumerate(lines):
@@ -61,10 +76,19 @@ def ranges_for(idx_text, fields):
             start = int(l[1])
             end = int(lines[i + 1][1]) - 1 if i + 1 < len(lines) else ""
             out.append((name, start, end))
+    seen = [n for n, _, _ in out]
+    dupes = sorted({n for n in seen if seen.count(n) > 1})
+    if dupes:
+        raise ValueError(f"ambiguous HRRR field(s) {dupes}: each matches several .idx records. "
+                         "Disambiguate by accumulation window; see hrrr_fields.BLOCKED.")
+    # A MISSING field is deliberately not an error: it yields no byte range, so the column comes
+    # out blank, which is visible downstream (features_present) and is how the pressure-level path
+    # has always tolerated a run that lacks a level. Only AMBIGUITY is fatal, because that is the
+    # case that silently returns the wrong quantity rather than none.
     return out
 
 
-def fetch(run_utc, fh, levels=False):
+def fetch(run_utc, fh, levels=False, extra=False):
     kind = "wrfprsf" if levels else "wrfsfcf"
     base = f"{BUCKET}/hrrr.{run_utc:%Y%m%d}/conus/hrrr.t{run_utc:%H}z.{kind}{fh:02d}.grib2"
     for attempt in range(4):
@@ -74,7 +98,8 @@ def fetch(run_utc, fh, levels=False):
                 return None
             idx.raise_for_status()
             blob = b""
-            for name, a, b in ranges_for(idx.text, PRS_FIELDS if levels else FIELDS):
+            want = PRS_FIELDS if levels else (FIELDS + (extra_fields() if extra else []))
+            for name, a, b in ranges_for(idx.text, want):
                 r = requests.get(base, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
                 r.raise_for_status()
                 blob += r.content
@@ -140,11 +165,44 @@ def rows_for(vals, d, kind, valid_utc):
             uk, vk, spd, dirn = to_true(uk, vk, POINTS[p][1])
         msl = vals.get("mslma", vals.get("prmsl", {})).get(p)
         t = vals.get("2t", {}).get(p)
-        out.append({"date": str(d), "kind": kind, "valid_pt": f"{valid_utc.astimezone(PT):%H:%M}", "point": p,
-                    "u_kt": None if uk is None else round(uk, 1), "v_kt": None if vk is None else round(vk, 1),
-                    "spd_kt": spd, "dir_deg": dirn,
-                    "mslp_mb": None if msl is None else round(msl / 100, 1),
-                    "t_f": None if t is None else round((t - 273.15) * 9 / 5 + 32, 1)})
+        row = {"date": str(d), "kind": kind, "valid_pt": f"{valid_utc.astimezone(PT):%H:%M}", "point": p,
+               "u_kt": None if uk is None else round(uk, 1), "v_kt": None if vk is None else round(vk, 1),
+               "spd_kt": spd, "dir_deg": dirn,
+               "mslp_mb": None if msl is None else round(msl / 100, 1),
+               "t_f": None if t is None else round((t - 273.15) * 9 / 5 + 32, 1)}
+        row.update(extra_row(vals, p))
+        out.append(row)
+    return out
+
+
+# Verified shortName -> (column, converter). The shortNames come from the 2026-12-22 probe, not from
+# a field-name table: hrrr_fields.py records both. Columns are None when the field was not fetched,
+# so the CSV schema is the same whether or not --extra was passed and the live path is unaffected.
+def _f(k):
+    return None if k is None else round(k * 9 / 5 - 459.67, 1)          # kelvin -> F
+
+
+EXTRA_COLS = {
+    "blh":    ("pbl_ft",    lambda v: round(v * 3.28084)),              # m -> ft, as marine_layer_ft
+    "tcc":    ("cloud_tot", lambda v: round(v, 1)),                     # %
+    "lcc":    ("cloud_low", lambda v: round(v, 1)),
+    "mcc":    ("cloud_mid", lambda v: round(v, 1)),
+    "hcc":    ("cloud_high", lambda v: round(v, 1)),
+    "2r":     ("rh_pct",    lambda v: round(v, 1)),
+    "2d":     ("dewp_f",    _f),
+    "prate":  ("prate_mmhr", lambda v: round(v * 3600, 3)),             # kg/m2/s -> mm/h
+    "gust":   ("gust_kt",   lambda v: round(v * 1.94384, 1)),           # m/s -> kt
+    "vis":    ("vis_mi",    lambda v: round(v / 1609.34, 2)),           # m -> miles
+    "sdswrf": ("solar_wm2", lambda v: round(v, 1)),
+    "sp":     ("psfc_mb",   lambda v: round(v / 100, 1)),               # Pa -> mb
+}
+
+
+def extra_row(vals, point):
+    out = {}
+    for key, (col, conv) in EXTRA_COLS.items():
+        v = (vals.get(key) or {}).get(point)
+        out[col] = None if v is None else conv(v)
     return out
 
 
@@ -164,8 +222,8 @@ def day_jobs(d, lag=0):
 
 
 def job(j):
-    d, kind, run, fh, levels = j
-    blob = fetch(run, fh, levels)
+    d, kind, run, fh, levels, extra = j
+    blob = fetch(run, fh, levels, extra)
     if not blob:
         return []
     try:
@@ -184,11 +242,16 @@ def main():
     ap.add_argument("--tag", default="", help="suffix on the year in file names, e.g. w for winter")
     ap.add_argument("--lag", type=int, default=0, help="hours before 9am of the run to use (2 = what is out at the 9am call)")
     ap.add_argument("--levels", action="store_true", help="read the pressure-level file (wrfprsf) instead of the surface one")
+    ap.add_argument("--extra", action="store_true",
+                    help="also pull the verified extra surface fields (hrrr_fields.CANDIDATES): "
+                         "boundary layer height, cloud, humidity, gust, visibility, solar, surface "
+                         "pressure, precip rate. Writes a _x file so the existing export is kept "
+                         "for the four-field regression check.")
     a = ap.parse_args()
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     jobs, d = [], d0
     while d <= d1:
-        jobs += [j + (a.levels,) for j in day_jobs(d, a.lag)]; d += timedelta(days=1)
+        jobs += [j + (a.levels, a.extra) for j in day_jobs(d, a.lag)]; d += timedelta(days=1)
     rows = []
     with ThreadPoolExecutor(max_workers=12) as ex:
         for i, r in enumerate(ex.map(job, jobs)):
@@ -197,7 +260,7 @@ def main():
                 print(f"{i}/{len(jobs)} files, {len(rows)} rows", flush=True)
     os.makedirs("export", exist_ok=True)
     rows.sort(key=lambda r: (r["date"], r["kind"], r["valid_pt"], r["point"]))
-    name = f"export/{a.year}{a.tag}_hrrr{'_prs' if a.levels else ''}.csv"
+    name = f"export/{a.year}{a.tag}_hrrr{'_prs' if a.levels else ''}{'_x' if a.extra else ''}.csv"
     with open(name, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["date"]); w.writeheader(); w.writerows(rows)
     print(f"wrote {len(rows)} rows to {name}")

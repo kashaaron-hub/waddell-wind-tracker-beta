@@ -188,6 +188,11 @@ def main():
                     help="features to keep out of BOTH models, e.g. train_shadow's NOT_LIVE set")
     ap.add_argument("--live-features", action="store_true",
                     help="exclude exactly what train_shadow.py excludes, so 'old' is the shipped feature set")
+    ap.add_argument("--save", default="",
+                    help="append every per-group row to this CSV ledger (claude/input-ledger.csv). "
+                         "The point is CONDITIONAL comparison: a candidate can lose overall and win "
+                         "on eddy days, and a printed table nobody keeps cannot show that.")
+    ap.add_argument("--name", default="", help="candidate name for the ledger row")
     a = ap.parse_args()
     df = pd.read_pickle(a.table) if a.table.endswith(".pkl") else pd.read_csv(a.table)
     lo, hi = map(int, a.months.split("-"))
@@ -220,6 +225,19 @@ def main():
     print(f"log loss old {ll[0]:.3f} new {ll[1]:.3f}")
     passed, why = verdict(out, miss=a.miss, green=a.green)
     print("PASS" if passed else "FAIL", why)
+    if a.save:
+        import datetime, os
+        led = out.copy()
+        led.insert(0, "candidate", a.name or (",".join(add) or "baseline"))
+        led.insert(1, "run_date", datetime.date.today().isoformat())
+        led["table"] = os.path.basename(a.table)
+        led["dropped"] = ",".join(drop)
+        led["log_loss"] = [ll[0] if m == "old" else ll[1] for m in led.model]
+        led["n_features"] = [len(old) if m == "old" else len(new) for m in led.model]
+        led["passed"] = passed
+        led["on_decided_margin"] = why.get("on_decided_margin")
+        led.to_csv(a.save, mode="a", header=not os.path.exists(a.save), index=False)
+        print(f"ledger += {len(led)} rows -> {a.save}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,90 @@
+{
+  "_comment": [
+    "Every data point the models use, what can stand in when it dies, and where each stands in testing.",
+    "Written 2026-12-22 on the user's direction: keep tabs on new inputs, compare them against the ones",
+    "they compete with, and know how a backup can substitute without adding noise.",
+    "",
+    "substitution: 'union' means a backup may be averaged or swapped INTO THE SAME COLUMN, which is only",
+    "legitimate for a spatially smooth field (pressure, temperature). 'separate' means it must be its own",
+    "column, because the raw level differs between sources and a union would encode SOURCE IDENTITY. That",
+    "is not theoretical here: the 12-20 offshore-SST test found a union of two buoys was substantially a",
+    "buoy-identity indicator, and buoy identity encodes the YEAR.",
+    "",
+    "Any substitution must also carry a 'which source filled this' flag, or the model can learn the",
+    "substitution pattern itself as a year signal. Flagged, it is just another column; unflagged, it is",
+    "the 46012-outage confound wearing a new coat."
+  ],
+  "inputs": [
+    {"id": "hrrr_wind", "quantity": "10 m wind, 13 grid points", "provider": "NOAA HRRR",
+     "used_by": ["WWF-NDF-2", "summer_ml"], "live": true, "history": "2021-2026",
+     "backups": ["RRFS (untested, HRRR's designated successor)", "GFS via Open-Meteo"],
+     "substitution": "separate", "status": "shipped",
+     "risk": "HRRR is listed as discontinuing with the RRFSv2 release; NDF-2 is 100% HRRR. Queue 10a."},
+
+    {"id": "hrrr_mslp", "quantity": "mean sea level pressure, 13 points", "provider": "NOAA HRRR",
+     "used_by": ["WWF-NDF-2", "summer_ml"], "live": true, "history": "2021-2026",
+     "backups": ["GFS via Open-Meteo", "ASOS station pressure"],
+     "substitution": "union", "status": "shipped",
+     "note": "Pressure is smooth, so a substitute may enter the same column."},
+
+    {"id": "buoy_46012", "quantity": "wind and waves, Half Moon Bay", "provider": "NDBC",
+     "used_by": ["summer_ml", "WWF-WFM-2"], "live": true, "history": "2021-22, 2026 (offline 2023-25)",
+     "backups": ["buoy 46114 (untested)", "KHAF ASOS", "HRRR at b46012 gridpoint"],
+     "substitution": "separate", "status": "shipped",
+     "risk": "Stale since 2026-12-15. Its missingness is perfectly year-determined, so any feature built on its presence encodes the year (12-19 anatomy)."},
+
+    {"id": "buoy_46042", "quantity": "wind and waves, Monterey Bay", "provider": "NDBC",
+     "used_by": ["summer_ml", "eddy flag"], "live": true, "history": "empty 2024-25 on the data branch",
+     "backups": ["KHAF southerly", "HRRR at b46042 gridpoint"],
+     "substitution": "separate", "status": "shipped"},
+
+    {"id": "marine_layer_ft", "quantity": "marine layer depth", "provider": "Oakland balloon",
+     "used_by": ["summer_ml"], "live": true, "history": "no export workflow",
+     "backups": ["hrrr_pbl (candidate, this is the point of testing it)"],
+     "substitution": "separate", "status": "shipped",
+     "risk": "Cannot be rebuilt from scratch: no export exists, so a fresh table silently drops it."},
+
+    {"id": "hrrr_pbl", "quantity": "boundary layer height, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026",
+     "backups": [], "substitution": "separate", "status": "candidate",
+     "note": "Marine-layer depth on a grid. The scoreboard has said since 12-14 that a future fog idea needs DEPTH rather than cover. Also a possible successor to marine_layer_ft, which would remove the balloon fragility."},
+
+    {"id": "hrrr_cloud", "quantity": "total/low/mid/high cloud cover, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026",
+     "backups": ["GOES fog grid (already used)"], "substitution": "separate", "status": "candidate",
+     "note": "Expect it to underperform the pressure fields: coastal stratus is where models are weakest."},
+
+    {"id": "hrrr_humid", "quantity": "2 m RH and dewpoint, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026",
+     "backups": ["ASOS dewpoint (dwp_valley, already shipped)"], "substitution": "separate", "status": "candidate",
+     "note": "Competes directly with dwp_valley, which is shipped and whose gain needs all five stations. A gridded version could be the more robust form of the same signal -- exactly the kind of head-to-head the ledger is for."},
+
+    {"id": "hrrr_gust", "quantity": "surface wind gust, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026", "backups": [],
+     "substitution": "separate", "status": "candidate"},
+
+    {"id": "hrrr_vis", "quantity": "surface visibility, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026", "backups": [],
+     "substitution": "separate", "status": "candidate", "note": "A fog proxy independent of the GOES grid."},
+
+    {"id": "hrrr_solar", "quantity": "downward shortwave radiation, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026", "backups": [],
+     "substitution": "separate", "status": "candidate", "note": "Burn-off energy: how hard the sun is working on the marine layer."},
+
+    {"id": "hrrr_psfc", "quantity": "surface pressure, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026",
+     "backups": [], "substitution": "union", "status": "candidate"},
+
+    {"id": "hrrr_precip", "quantity": "precipitation rate, 13 points", "provider": "NOAA HRRR",
+     "used_by": [], "live": false, "history": "fetchable 2021-2026", "backups": [],
+     "substitution": "separate", "status": "candidate", "note": "Rare Apr-Sep; low expectations."},
+
+    {"id": "synoptic", "quantity": "ridge station fallback", "provider": "Synoptic Data",
+     "used_by": ["sources.ridge_fallback"], "live": true, "history": "n/a",
+     "backups": [], "substitution": "separate", "status": "shipped",
+     "risk": "Synoptic is NO LONGER FREE (14-day trial as of 2026-12-22). A live path depends on a token whose terms have changed; check before April."}
+  ],
+  "blocked": [
+    {"id": "hrrr_apcp", "why": "APCP:surface matches two .idx records, both decoding to shortName 'tp'. Needs disambiguation by accumulation window, not a better string. Probe, 2026-12-22."}
+  ]
+}

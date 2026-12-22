@@ -19,6 +19,10 @@ on:
         description: Read the pressure-level file (925/850/700/500 mb) instead of the surface one
         type: boolean
         default: false
+      extra:
+        description: Also pull the verified extra surface fields (PBL height, cloud, humidity, gust, visibility, solar, surface pressure, precip rate) -> _x file
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -35,7 +39,7 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Pull HRRR values
         working-directory: backend
-        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }} ${{ inputs.levels && '--levels' || '' }}
+        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }} ${{ inputs.levels && '--levels' || '' }} ${{ inputs.extra && '--extra' || '' }}
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}
