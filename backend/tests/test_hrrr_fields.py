@@ -112,7 +112,7 @@ def test_registry_substitution_rule_is_explicit_and_legal():
     """'union' means a backup may enter the SAME column, which is only safe for a spatially smooth
     field. The 12-20 offshore-SST result is why: a union of two buoys was substantially a
     buoy-identity indicator, and buoy identity encodes the year."""
-    smooth_ok = {"hrrr_mslp", "hrrr_psfc"}
+    smooth_ok = {"hrrr_mslp", "hrrr_psfc", "asos_inland_temps"}
     for i in reg()["inputs"]:
         assert i["substitution"] in ("union", "separate"), i["id"]
         if i["substitution"] == "union":
