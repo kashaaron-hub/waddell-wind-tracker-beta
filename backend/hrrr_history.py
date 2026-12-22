@@ -223,7 +223,14 @@ def day_jobs(d, lag=0):
 
 def job(j):
     d, kind, run, fh, levels, extra = j
-    blob = fetch(run, fh, levels, extra)
+    # fetch() used to sit OUTSIDE this try. ranges_for can now raise on an ambiguous field, and HRRR
+    # has changed version repeatedly across 2021-26, so one odd archived file could have killed an
+    # entire six-season backfill hours in. One bad file should cost that file, not the run.
+    try:
+        blob = fetch(run, fh, levels, extra)
+    except Exception as e:
+        print(f"fetch {run:%Y%m%d%H} f{fh}: {type(e).__name__}: {e}", file=sys.stderr)
+        return []
     if not blob:
         return []
     try:
