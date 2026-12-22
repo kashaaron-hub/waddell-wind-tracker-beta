@@ -6,7 +6,9 @@ leave-one-year-out test (each year predicted by a model trained on the other yea
 Reported, in priority order:
   1. red misses (share of good days called red; target <= 5%)
   2. green right (target >= 90%)
-  3. decided (share of days called red or green; higher = fewer yellows)
+  3. decided (share of days called red or green; higher = fewer yellows). A TIEBREAK-ish gate
+     since 2026-12-22: it only fails a candidate past DECIDED_MARGIN, because its own noise floor
+     is wider than the margins it used to reject on.
   4. right at 50% and log loss (tiebreak)
 Broken down overall, by day type, and by year. A small overall gain only counts if it
 holds in most years and no day type gets worse.
@@ -33,6 +35,16 @@ BAND = ["band_ratio", "band_diff"]
 # PARAMS must describe WHAT SHIPS; test_shipped_params.py compares it with the bundle.
 PARAMS = dict(max_depth=4, learning_rate=0.05, max_iter=300,
               l2_regularization=1.0, min_samples_leaf=25)
+# How far "decided" may fall before a candidate FAILS on it. Widened from 0 by the user,
+# 2026-12-22, and the reason is measurement rather than taste: one column of pure random numbers
+# moves this figure by up to +/-1.7 points (null_check.py, 12-16 and re-measured 12-22), so a gate
+# at zero rejects on a dice roll. Froude failed it by -1.7 and the fog-field PCA by -1.0, both
+# inside that spread. At 2 points the gate still catches a candidate that genuinely wrecks
+# decisiveness and no longer rejects noise.
+# KEPT UNDER REVIEW at the user's request: verdict() reports on_decided_margin=True whenever a
+# candidate passes ONLY because of this widening, so anything shipped on the strength of it is
+# visible rather than silent. Froude is NOT revived by this -- it died on the perturbation test.
+DECIDED_MARGIN = 0.02
 
 
 def base_features(df, exclude=()):
@@ -151,12 +163,14 @@ def verdict(out, miss=0.05, green=0.90):
     ok_miss = o.loc["new", "red_miss"] <= max(miss, o.loc["old", "red_miss"]) + 1e-9
     ok_green = o.loc["new", "green_right"] >= min(green, o.loc["old", "green_right"]) - 1e-9
     better = o.loc["new", "decided"] - o.loc["old", "decided"]
+    on_margin = -DECIDED_MARGIN <= better < 0
     years = out[out.group.str.startswith("year")].pivot(index="group", columns="model", values="right")
     held = (years["new"] >= years["old"] - 1e-9).mean()
     types = out[~out.group.str.startswith(("year", "overall"))].pivot(index="group", columns="model", values="right")
     worse = list(types.index[types["new"] < types["old"] - 0.01])
-    passed = ok_miss and ok_green and better >= 0 and held >= 0.6 and not worse
+    passed = ok_miss and ok_green and better >= -DECIDED_MARGIN and held >= 0.6 and not worse
     return passed, dict(red_ok=ok_miss, green_ok=ok_green, decided_change=better,
+                        on_decided_margin=bool(on_margin),
                         years_held=held, day_types_worse=worse)
 
 
