@@ -1,0 +1,33 @@
+name: HRRR Fields Probe (verify .idx strings)
+
+# Verifies candidate HRRR surface fields against a real .idx before any of them reach FIELDS.
+# Needed because the .idx is served as binary/octet-stream and the dev sandbox cannot reach the
+# bucket, so the strings cannot be checked anywhere else. Prints the matching records and fails if
+# any candidate matches zero or several, or if two would collide on decode()'s shortName key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Run date, YYYYMMDD (a past date the archive still holds)
+        default: '20261220'
+      run:
+        description: Run hour, UTC
+        default: '00'
+      fh:
+        description: Forecast hour
+        default: '14'
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - name: Probe the fields
+        working-directory: backend
+        run: python hrrr_fields.py --date ${{ inputs.date }} --run ${{ inputs.run }} --fh ${{ inputs.fh }}
