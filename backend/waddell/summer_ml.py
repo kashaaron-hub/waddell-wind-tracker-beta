@@ -515,7 +515,7 @@ def run(now_pt, raw=None, sounding=None, state=None, history_dir=None):
     have = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
     res = {"date": str(d), "v": RUN_VERSION, "as_of": "09:00", "hrrr_run": inp.get("hrrr_run"), "features_present": have,
            "features_total": len(feats), "models": pred, "input_warnings": input_warnings(feats),
-           "features": {k: (None if isinstance(v, float) and np.isnan(v) else round(float(v), 3)) for k, v in feats.items()}}
+           "features": {k: (None if isinstance(v, float) and np.isnan(v) else float(v)) for k, v in feats.items()}}
     if state is not None:
         state["summer_ml"] = res
     return res

@@ -156,7 +156,7 @@ def test_figures(variant=None):
 
 
 # ---------------------------------------------------------------- live fetch and daily run
-RUN_VERSION = 3
+RUN_VERSION = 4
 PT = ZoneInfo("America/Los_Angeles")
 
 
@@ -206,6 +206,17 @@ def _call(now_pt, d, issued, variant, key, state, also=()):
     res["features_present"] = sum(1 for v in feats.values() if isinstance(v, (int, float)) and not np.isnan(v))
     res["features_total"] = len(feats)
     res["model"] = predict(feats, variant)
+    clean = lambda f: {k: (None if v is None or v != v else float(v)) for k, v in f.items()}
+    res["features"] = clean(feats)                         # the 9am hybrid reads these
+    from . import config as C, hybrid
+    try:                                                   # a better percentage, and a better early model
+        last = (state or {}).get("last_night") or {}
+        last = last.get("features") if last.get("date") == str(d) else None
+        res["model"] = hybrid.refine("early" if variant == "early" else "evening", res["model"], feats, last)
+        if C.season(d.month, d.day) == "winter":
+            res["winter"] = clean(hybrid.winter_block({(vt, p): r for (_, vt, p), r in hrrr.items()}, "w0_"))
+    except Exception as e:
+        print(f"Hybrid refine failed ({key}): {type(e).__name__}: {e}")
     res["challengers"] = {k: [c.get("chance"), c.get("status")] for k in also if (c := predict(feats, k))}
     if state is not None and res["complete"]:
         state[key] = res
@@ -220,8 +231,7 @@ def run(now_pt, target=None, state=None):
 
 def run_early(now_pt, state=None):
     """Today's call from the 5am run, before any 9am reading exists. Leads the page until the 9:15 call
-    (user, 2026-12-22). Held out it decides 88% of days with 94.6% of greens right; of 417 early greens on
-    past days the 9:15 call kept 377, made 37 undecided and turned 3 red."""
+    (user, 2026-12-22). Held out it decides 90% of days with 94.5% of greens right (hybrid.py, 2026-12-22)."""
     d = now_pt.date()
     issued = datetime(d.year, d.month, d.day, 9, tzinfo=PT).astimezone(timezone.utc) - timedelta(hours=4)
     return _call(now_pt, d, issued, "early", "early", state)
@@ -235,6 +245,8 @@ def run_last_night(now_pt, state=None):
 
 def before_nine(now_pt, state=None):
     """(source, result) for today's call before 9:15: the early call, else last night's, else (None, early)."""
+    if (now_pt.hour, now_pt.minute) < (12, 30):       # first: the early call's percentage reads it (hybrid.py)
+        run_last_night(now_pt, state=state)
     early = run_early(now_pt, state=state)
     called = (early.get("model") or {}).get("status")
     if (now_pt.hour, now_pt.minute) >= (12, 30):      # nothing reads it after midday; do not keep fetching
@@ -246,9 +258,31 @@ def before_nine(now_pt, state=None):
     return ("last_night", last) if (last.get("model") or {}).get("status") else (None, early)
 
 
+def run_nine_winter(now_pt, state=None):
+    """winter_block of today's 9am run (out by about 10:15), or None until it is complete."""
+    from . import hybrid
+    d = now_pt.date()
+    c = (state or {}).get("winter9")
+    if c and c.get("date") == str(d):
+        return c["block"]
+    issued = datetime(d.year, d.month, d.day, 9, tzinfo=PT).astimezone(timezone.utc)
+    if now_pt.hour >= 16 or now_pt.astimezone(timezone.utc) - issued < LAND_AFTER:
+        return None
+    h = fetch_run(d, issued)
+    if any((h.get((str(d), vt, p)) or {}).get("spd_kt") is None for vt in VTS for p in ("waddell", "waddell_off")):
+        return None
+    b = {k: (None if v != v else float(v)) for k, v in hybrid.winter_block({(vt, p): r for (_, vt, p), r in h.items()}, "w9_").items()}
+    if state is not None:
+        state["winter9"] = {"date": str(d), "block": b}
+    return b
+
+
 def record(variant):
     """Held-out track record in one sentence, in the same words as accuracy.line()."""
     f = (((_bundle() or {}).get("variants") or {}).get(variant) or {}).get("test")
+    if variant == "early+":
+        from . import hybrid
+        f = (hybrid.bundle().get("early") or {}).get("test")
     if not f:
         return None
     return (f"6 seasons, all days: {f['green_right'] * 100:.0f}% of greens were right · misses "

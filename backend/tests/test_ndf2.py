@@ -281,7 +281,7 @@ def test_the_early_call_uses_the_5am_run_for_today(monkeypatch):
     assert ndf2.run_early(datetime.datetime(2026, 7, 14, 4, 0, tzinfo=PT), state=state)["model"] is None
     r = ndf2.run_early(datetime.datetime(2026, 7, 14, 6, 30, tzinfo=PT), state=state)
     assert seen["d"] == datetime.date(2026, 7, 14) and seen["issued"].hour == 12
-    assert r["model"]["variant"] == "early" and state["early"]["complete"]
+    assert r["model"]["variant"] == "early+" and state["early"]["complete"]
     # before it lands, last night's run for the same day answers
     src, r = ndf2.before_nine(datetime.datetime(2026, 7, 14, 1, 0, tzinfo=PT), state={})
     assert src == "last_night" and r["date"] == "2026-07-14" and seen["issued"].hour == 0

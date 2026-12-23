@@ -201,7 +201,7 @@ def wfm2_winter(raw, now_pt):
     ]
     reason = None
     if now_pt >= sunset:
-        status, headline = "red", "After sunset: see WWF-NDF-1 for tomorrow"
+        status, headline = "red", "After sunset: see tomorrow's forecast"
     elif spd is None:
         status, headline = "orange", "No buoy reading: can't call it"
     elif in_sector(d, *SW_DIR) and spd >= SW_GO_KT:

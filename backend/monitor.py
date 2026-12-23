@@ -97,7 +97,7 @@ def alerts_wfm2(s, state, now_pt):
         if m["engine"] == "later" and m["status"] == "red" and state["stage1_fired"] and not blowing \
                 and not state["stage2_fired"] and not state["stage2b_fired"]:
             return "stage2b_fired", f"👎 *Waddell update*: {m['headline']}. Hold off for now."
-        if m["engine"] not in ("early", "last_night", "later") and h < 11 and likely and not blowing and not state["stage1_fired"]:
+        if m["engine"] not in ("early", "last_night", "later", "winter") and h < 11 and likely and not blowing and not state["stage1_fired"]:
             return "stage1_fired", ("🪙 *Waddell: load the car* (WWF-WFM-2)\n"
                                     f"{m.get('chance_pct')}% chance of a session today: {m.get('chance_basis', '')}.\n"
                                     f"Bluff estimate now ≈ {mph(est.get('kt'))}. Watch for the go alert.")
@@ -201,7 +201,8 @@ def history_record(s, now_pt):
             "early": ({"date": ea.get("date"), "hrrr_run": ea.get("hrrr_run"), "present": ea.get("features_present"),
                        "chance": (ea.get("model") or {}).get("chance"), "status": (ea.get("model") or {}).get("status")}
                       if (ea := s.get("early")) else None),
-            "later": s.get("later"),
+            "later": s.get("later"), "winter_today": s.get("winter_today"), "winter_next": s.get("winter_next"),
+            "second": ((((s.get("summer_ml") or {}).get("models") or {}).get("hybrid") or {}).get("second") or {}).get("raw"),
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
@@ -246,6 +247,22 @@ def main():
         s["early"] = state.get("early") or s["before_nine"][1]
     except Exception as e:
         print(f"Evening model (NDF-2) failed, NDF-1 keeps the evening: {type(e).__name__}: {e}")
+    try:                     # the hybrid 9am call and the winter calls (waddell/hybrid.py)
+        from waddell import hybrid as HY, ndf2 as ND2
+        sm = s.get("summer_ml") or {}
+        today = str(now_pt.date())
+        feats = lambda k: (state.get(k) or {}).get("features") if (state.get(k) or {}).get("date") == today else None
+        if (sm.get("models") or {}).get("base"):
+            sm["models"]["hybrid"] = HY.nine(sm["models"]["base"], sm.get("features") or {}, feats("early"), feats("last_night"))
+        if s.get("mode") == "winter":
+            eve = state.get("last_night") or {}
+            if eve.get("date") == today and eve.get("winter"):
+                s["winter_today"] = HY.winter(now_pt.date(), eve["winter"], ND2.run_nine_winter(now_pt, state=state))
+            nx = s.get("ndf2") or {}
+            if nx.get("winter"):
+                s["winter_next"] = {**(HY.winter(datetime.fromisoformat(nx["date"]).date(), nx["winter"]) or {}), "date": nx["date"]}
+    except Exception as e:
+        print(f"Hybrid failed (the single models stay in charge): {type(e).__name__}: {e}")
     try:
         from waddell import engines as ENG2
         ENG2.apply_ndf2(s, now_pt, s.get("ndf2"))

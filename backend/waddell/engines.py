@@ -2,6 +2,7 @@
 
 Engines (all run on every update and are logged, so they can be compared on real days):
     rules      the live WFM-2 station rules (default)
+    ml_hybrid  ml_base plus a second opinion on hard days (hybrid.py); falls back to ml_base
     ml_base    trained summer model, 9am call
     ml_band    trained summer model + band closeness
     ml_plain   the 9am model before marine-layer depth, sunlight and visibility were added (2026-12-22)
@@ -26,11 +27,11 @@ days stay with the rules.
 """
 import os
 
-from . import accuracy, later, models, ndf2, watch
+from . import accuracy, hybrid, later, models, ndf2, watch
 from . import zones as Z
 
-ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
-ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog", "ml_plain": "plain"}
+ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_hybrid")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
+ML_ENGINES = {"ml_hybrid": "hybrid", "ml_base": "base", "ml_band": "band", "ml_analog": "analog", "ml_plain": "plain"}
 HEADLINE = {"green": "Likely on today", "orange": "Could go either way", "red": "Unlikely today"}
 
 
@@ -102,6 +103,47 @@ def _early(s, now_pt, w2):
     return src
 
 
+WINTER = os.environ.get("WADDELL_WINTER", "on")        # "off" goes back to the winter station rules and NDF-1
+WINTER_NOTE = "Winter model is new: tested on five past winters, not yet on live days."
+WINTER_WORDS = {"green": "Clearing wind likely today", "orange": "Clearing wind possible today", "red": "Unlikely today"}
+
+
+def _winter(s, now_pt, w2):
+    """Winter: the trained winter call from midnight to 3pm, then the station rules as before.
+
+    The station rules' own green at 9 and 11am was good on only 5 of 14 days the model called undecided, so before
+    1pm it does not overrule the model. From 1pm, when the wind is due, a live green leads unless the model is red;
+    then the two disagree and the day shows as undecided."""
+    r = s.get("winter_today")
+    if WINTER != "on" or not (r or {}).get("status") or now_pt.hour >= 15:
+        return "rules"
+    live, rule = w2.get("status") == "green", w2.get("headline")
+    if live and now_pt.hour >= 13 and r["status"] != "red":
+        return "rules"
+    clash = live and r["status"] == "red"
+    w2.update(status="orange" if clash else r["status"], chance_pct=r["chance"], engine="winter", go_met=live and r["status"] == "green",
+              headline=("Stations look good, forecast disagrees" if clash else WINTER_WORDS[r["status"]]) + f" · {r['chance']}% chance",
+              chance_basis="trained on five winters", kind="Trained winter model",
+              summary=f"Chance of 2+ rideable hours of northwest clearing wind today, from the {'9am' if r['kind'] == 'day' else 'last evening'} forecast run.",
+              call_note=f"Stations right now: {rule}.", accuracy=hybrid.winter_record(r["kind"]), untested=WINTER_NOTE)
+    if (w2.get("if_condition") or "").startswith("Turns green"):      # the rules' own trigger, not this call's
+        w2.pop("if_condition")
+    if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
+        s["status"], s["headline"] = w2["status"], w2["headline"]
+    s["active_engine"] = "winter"
+    return "winter"
+
+
+def _winter_card(card, w):
+    """Turn NDF-2's card into the winter model's call. Its summer figures do not apply, so they all go."""
+    word = {"green": "clearing wind likely", "orange": "clearing wind possible", "red": "probably not"}[w["status"]]
+    lbl = card["headline"].split(":")[0]
+    card.update(winter=True, status=w["status"], chance_pct=w["chance"], headline=f"{lbl}: {word} · {w['chance']}% chance",
+                kind="Next-day forecast (evening), winter model", chance_basis="trained on five winters",
+                summary=f"{w['chance']}% chance of 2+ rideable hours of northwest clearing wind {lbl.lower()}, from this afternoon's forecast run.",
+                checks=[c for c in card.get("checks") or [] if c.get("id") == "forecast"], calibration=hybrid.winter_record("evening"), check_back="10:30 AM", untested=WINTER_NOTE)
+
+
 def _later(s, now_pt, w2):
     """From 12:30 until an hour before sunset, when it is not blowing: will it still turn on? (later.py)"""
     r = s.get("later")
@@ -165,8 +207,12 @@ def _apply(s, now_pt, engine=None):
         return "rules"
     w2 = (s.get("models") or {}).get("WWF-WFM-2")
     r = ((s.get("summer_ml") or {}).get("models") or {}).get(ML_ENGINES[engine])
-    if not w2 or w2.get("mode") == "winter":
+    if engine == "ml_hybrid" and not r:
+        r = ((s.get("summer_ml") or {}).get("models") or {}).get("base")
+    if not w2:
         return "rules"
+    if w2.get("mode") == "winter":
+        return _winter(s, now_pt, w2)
     mins = now_pt.hour * 60 + now_pt.minute
     if mins < 9 * 60 + 15 or (not r and mins < 12 * 60 + 30):
         return _early(s, now_pt, w2)
@@ -179,6 +225,9 @@ def _apply(s, now_pt, engine=None):
     # The rules' own notes said "Not called yet" and, on a Half Moon Bay southerly, "14% of such days":
     # neither belongs under a call that has been made.
     w2["call_note"] = "Called at 9:15 from live readings and the latest forecast. From 12:30 the page follows the live wind."
+    if r.get("second") and r.get("main_status") != status:
+        w2["call_note"] = ("A second set of models " + ("is confident on a day the main model could not call. " if status == "green"
+                           else "says the opposite of the main model, so this stays undecided. ")) + w2["call_note"]
     if not r.get("eddy"):
         w2.pop("if_condition", None)
     # The station-rule path set `backtest_2026_may_aug` on this same dict. Leaving it there
@@ -212,10 +261,9 @@ def apply_ndf2(s, now_pt, res, engine=None):
       * It does not remove or alter WWF-NDF-1. Both cards are served and both keep logging, so they
         can be compared on live evenings through the beta season. The three-version rule was dropped
         by the user the same day, so there is no cap on challengers running alongside.
-      * It does not lead in WINTER. NDF-2 is trained on Apr-Sep days only; putting it in charge of a
-        December evening would be an out-of-season model making a rider-facing call. In winter its
-        card is still added and still logged -- so the comparison data accumulates -- but NDF-1
-        keeps the default, exactly as the trained 9am engines leave winter to the rules.
+      * Its SUMMER model does not lead in winter. There the card carries the winter model (hybrid.winter),
+        which missed 3 of 54 good winter days against NDF-1's 9 and can call a green. With no winter
+        result, NDF-1 keeps the default.
     """
     engine = engine or NDF2_ENGINE
     s["ndf_engine"] = "ndf1"
@@ -223,11 +271,15 @@ def apply_ndf2(s, now_pt, res, engine=None):
     if not card:
         return "ndf1"
     if s.get("mode") == "winter":
-        card["untested"] = "Trained on April to September only. Its winter calls have not been checked."
+        w = s.get("winter_next") or {}
+        if WINTER == "on" and w.get("status") and w.get("date") == card.get("forecast_date"):
+            _winter_card(card, w)
+        else:
+            card["untested"] = "Trained on April to September only. Its winter calls have not been checked."
     s.setdefault("models", {})[card["id"]] = card
     s["engines"] = {**(s.get("engines") or {}),
                     "ndf2": {"status": card["status"], "chance": card["chance_pct"]}}
-    if engine != "ndf2" or (s.get("mode") == "winter"):
+    if engine != "ndf2" or (s.get("mode") == "winter" and not card.get("winter")):
         return "ndf1"
     s["ndf_engine"] = "ndf2"
     if now_pt >= models.sunset_pt(now_pt.date()):

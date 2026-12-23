@@ -89,6 +89,9 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
   background:transparent;color:var(--sub);font:600 16px Barlow,sans-serif;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 -2px 0 var(--sea) inset}
 .tabs button:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.surfwarn{background:#fff;color:#1d2a30;border-left:8px solid #f2a900;border-radius:6px;padding:10px 14px;margin:0 0 14px;font-weight:700;font-size:17px;line-height:1.35}
+.surfwarn.danger{border-left-color:#d0021b;color:#8a0012}
+.surfwarn::before{content:"⚠ ";font-size:20px}
 </style>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="blocks.css">
@@ -104,7 +107,7 @@ button:focus-visible,.lbtn:focus-visible{outline:3px solid #7fd3e6;outline-offse
 
 <div id="panelToday" role="tabpanel" aria-labelledby="tabToday">
 <section class="flag" id="flag"><div class="wrap">
-  <div><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
+  <div><div class="surfwarn" id="surfWarn" role="alert" hidden></div><h2 id="headline">Loading…</h2><ul id="reasons"></ul><div class="meta" id="meta"></div></div>
   <svg class="compass" id="compass" viewBox="0 0 200 200" role="img" aria-label="Buoy wind direction"></svg>
 </div></section>
 
@@ -222,10 +225,13 @@ function trajectory(s) {
 function render(s, source) {
   $("flag").className = "flag " + s.status;
   $("headline").textContent = s.headline;
+  const surfW = s.surf_warning;                 // safety: shown above every call, as on the classic page
+  $("surfWarn").hidden = !surfW;
+  if (surfW) { $("surfWarn").className = "surfwarn " + surfW.level; $("surfWarn").textContent = surfW.text; }
   const nxt = s.go_met ? "All go-time checks pass" : s.standby_met ? "Standby checks pass, waiting on go-time checks"
             : ((s.checks || []).filter(c => !c.passes).map(c => c.label).join(" · ") || "");
   const call = (s.models || {})[s.default_model] || {};
-  $("reasons").replaceChildren(...[call.engine ? call.call_note : "", `${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt]
+  $("reasons").replaceChildren(...[call.engine ? call.call_note : "", call.engine && call.untested ? "\u26a0 " + call.untested : "", ...(call.engine === "winter" ? [] : [`${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt])]
     .filter(Boolean).map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
   const stale = Date.now() - new Date(s.generated_at) > 45 * 60000;
   $("meta").textContent = source === "cache" ? "Offline — last reading " + ago(s.generated_at) : "Updated " + ago(s.generated_at);

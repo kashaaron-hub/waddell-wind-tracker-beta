@@ -27,15 +27,15 @@
    "green_coverage": 0.0,
    "green_days": 0,
    "greens_right": null,
-   "red_miss": 25.9
+   "red_miss": 22.2
   },
   "overall": {
    "days": 975,
    "good_rate": 49.6,
-   "green_coverage": 82.4,
-   "green_days": 418,
-   "greens_right": 95.5,
-   "red_miss": 5.0
+   "green_coverage": 82.9,
+   "green_days": 419,
+   "greens_right": 95.7,
+   "red_miss": 4.5
   },
   "spring clearing": {
    "days": 402,
@@ -43,15 +43,15 @@
    "green_coverage": 86.5,
    "green_days": 204,
    "greens_right": 97.1,
-   "red_miss": 3.5
+   "red_miss": 3.1
   },
   "summer thermal": {
    "days": 573,
    "good_rate": 44.5,
-   "green_coverage": 78.8,
-   "green_days": 214,
-   "greens_right": 93.9,
-   "red_miss": 6.3
+   "green_coverage": 79.6,
+   "green_days": 215,
+   "greens_right": 94.4,
+   "red_miss": 5.9
   }
  }
 }

@@ -29,7 +29,7 @@ MIN_GREENS = 20          # below this a greens-right figure is noise; show nothi
 RED_TARGET, GREEN_TARGET = 0.06, 0.94
 
 
-def figures(df, pr, red, grn, good):
+def figures(df, pr, red, grn, good, status=None):
     """Figures as the rider experiences them, which means the live rules apply.
 
     The scoreboard model has no never-green-on-eddy rule -- that lives in
@@ -41,6 +41,8 @@ def figures(df, pr, red, grn, good):
     for name, m in {"overall": np.ones(len(df), bool), **S.day_types(df)}.items():
         g = (pr >= grn) & m & ~eddy
         r = (pr < red) & m
+        if status is not None:            # the hybrid's held-out calls, eddy rule already in them
+            g, r = (status == "green") & m, (status == "red") & m
         isgood = (good == 1) & m
         out[name] = {
             "days": int(m.sum()),
@@ -57,6 +59,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--status", help="held-out hybrid calls from train_hybrid.py; the live engine since 2026-12-22")
     a = ap.parse_args()
     df = pd.read_pickle(a.table)
     df = df[pd.to_datetime(df.date).dt.month.between(4, 9)].reset_index(drop=True)
@@ -64,6 +67,11 @@ def main():
     # the DEPLOYED inputs only: until 2026-12-21 this also fed inv_9am and others riders never get
     cols = S.base_features(df, exclude=S.NOT_LIVE + S.BAND)
     S.check_live_inputs(cols, strict=True)
+    st = None
+    if a.status:
+        h = pd.read_pickle(a.status); h["date"] = h.date.astype(str)
+        st = df.assign(date=df.date.astype(str)).merge(h[["date", "status"]], on="date", how="left").status.values
+        assert len(st) == len(df) and not pd.isna(st).any(), "hybrid calls do not cover this table"
     pr = S.loyo(df, cols)
     red, grn = S.loyo_cutoffs(df, cols, RED_TARGET, GREEN_TARGET)
     doc = {
@@ -74,7 +82,7 @@ def main():
         "l2": S.PARAMS["l2_regularization"],
         "note": "Each season predicted by a model trained only on the other five; cutoffs from "
                 "the other five only. Figures regenerate with the model -- do not hand-edit.",
-        "trained_model": figures(df, pr, red, grn, good),
+        "trained_model": figures(df, pr, red, grn, good, st),
         # The station rules have no probability cutoffs, so the 2026-12-13 cutoff-setting fix
         # never flattered them. These come from running the engine itself against corrected
         # truth on 2026-12-11; a reconstruction of the rule from table columns did NOT
