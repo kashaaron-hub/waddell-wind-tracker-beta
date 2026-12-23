@@ -292,18 +292,37 @@ def eddy_card(raw, wind_obs, eddy_on, eddy_src):
             "source": eddy_src, "stations": rows}
 
 
+def fresh_rows(rows, now, max_h=C.STALE_BUOY_H):
+    """Buoy rows recent enough to act on. NDBC serves a dead buoy's last row for ever."""
+    out = []
+    for r in rows or []:
+        try:
+            age = (now - datetime.fromisoformat(str(r["observed_at"]).replace("Z", "+00:00"))).total_seconds() / 3600
+        except (KeyError, ValueError):
+            continue
+        if age <= max_h:
+            out.append(r)
+    return out
+
+
 def build_status(now=None, raw=None, prior_good=None):
     """raw lets tests inject data instead of fetching. prior_good: was the most recent session day good?"""
     now = now or datetime.now(timezone.utc)
     now_pt = now.astimezone(PT)
     raw = raw if raw is not None else fetch_raw(now_pt)
+    # Drop stale buoy rows once, here, before any model sees them. The 2026-12-19 fix blanked them inside
+    # evaluate() only, so the buoy card said "stale" while WWF-WFM-2 went on calling "Maybe" off 46012's last
+    # reading (13.6 kt at 330 deg, 2026-12-15) for a week. evaluate() still gets 46012's old rows, because it
+    # reports how old they are; the models get only what is current.
+    raw = {**raw, **{k: fresh_rows(raw.get(k), now) for k in ("buoy_46042", "buoy_46026") if k in raw}}
+    live = {**raw, "buoy": fresh_rows(raw.get("buoy"), now)}
     auto_winter = C.season(now_pt.month, now_pt.day) == "winter"
 
     def model_set(winter):
         season = None if winter == auto_winter else ("winter" if winter else "spring")
         ev = evaluate(raw, now, season)
-        ms = {m["id"]: m for m in (M.wfm1(ev, now_pt), M.wfm2(raw, ev, now_pt, winter=winter),
-                                     M.ndf1(raw, ev, now_pt, prior_good, winter=winter))}
+        ms = {m["id"]: m for m in (M.wfm1(ev, now_pt), M.wfm2(live, ev, now_pt, winter=winter),
+                                     M.ndf1(live, ev, now_pt, prior_good, winter=winter))}
         return ev, ms
 
     out, models = model_set(auto_winter)

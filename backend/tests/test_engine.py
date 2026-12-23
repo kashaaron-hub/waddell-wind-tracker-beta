@@ -489,3 +489,23 @@ def test_stale_buoy_is_treated_as_missing():
     assert s["buoy"]["age_h"] > 24
     # a dead buoy must never leave a green standing
     assert s["rules_status"] != "green"
+
+
+def test_a_frozen_buoy_never_reaches_the_call():
+    """The 12-19 fix covered the buoy card and WFM-1 only. WFM-2, the call riders see, kept reading 46012's
+    2026-12-15 row for a week. Found when the user sent the real December wind."""
+    when = at(2026, 12, 22, 13)
+    stamp = lambda h: (when - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    row = lambda h, spd, d: [{"observed_at": stamp(h), "speed_kt": spd, "direction_deg": d, "gust_kt": spd + 2}]
+    r = {**raw(), "buoy": row(170, 25.0, 310), "buoy_46042": row(1, 17.5, 340), "buoy_46026": row(1, 6.0, 320)}
+    s = build_status(when, r)
+    m = s["models"]["WWF-WFM-2"]
+    assert m["status"] != "green" and "46026 6.0 kt" in m["checks"][0]["detail"]       # the next live buoy answers
+    r["buoy_46026"] = row(170, 25.0, 310)
+    s = build_status(when, r)
+    assert s["models"]["WWF-WFM-2"]["headline"] == "No buoy reading: can't call it"
+    r["buoy_46042"] = row(170, 25.0, 170)
+    assert next(x for x in build_status(when, r)["eddy"]["stations"] if x["id"] == "46042")["speed_kt"] is None
+    # summer rules read the same list
+    s = build_status(at(2026, 7, 22, 9, 0), {**raw(), "buoy": [{"observed_at": "2026-07-15T16:00:00Z", "speed_kt": 25.0, "direction_deg": 310, "gust_kt": 27}]})
+    assert next(c for c in s["models"]["WWF-WFM-2"]["checks"] if c["id"] == "buoy_nw")["ok"] is None
