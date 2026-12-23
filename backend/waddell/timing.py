@@ -92,5 +92,6 @@ def south_info(r):
     P, T = bundle()["south_past"], bundle()["south_" + r["kind"]]["test"]
     fc = "" if r["dir_deg"] is None or r["mph"] is None else f"Forecast for 1–4pm: about {r['mph']} mph from the {PTS[round(r['dir_deg'] / 22.5) % 16]}. "
     return (fc + f"On {P['days']} past south days the Bluff was usually windy by {clock(round(P['start'] * 2) / 2)}, for about {P['hours']:.0f} hours, "
-            f"peaking near {P['peak']:.0f} mph. That is wind speed only: it does not say the day was rideable.",
+            f"peaking near {P['peak']:.0f} mph. The offshore buoy read 10 ft or more on {P['wave_10']} of {P['wave_days']} with a reading, and on {P['swing']} of {P['days']} the wind "
+            f"swung west to northwest later that day, usually around {clock(round(P['swing_h']))}. That is wind speed only: it does not say the day was rideable.",
             f"5 winters: {T['right']} of {T['likely']} south calls right · missed {T['missed']} of {T['days']} south days.")

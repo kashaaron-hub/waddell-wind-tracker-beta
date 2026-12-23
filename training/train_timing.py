@@ -61,5 +61,7 @@ if __name__ == "__main__":
         v = J.get(day) or {}
         if "mph" not in v: continue
         q = np.array(v["mph"], float); h = np.arange(len(q)) * 24 / len(q); u = (h >= 10) & (h < 19) & (q >= 16.7); P.append((h[u].min(), u.sum() * 24 / len(q), q[(h >= 10) & (h < 19)].max()))
-    P = np.array(P); B["south_past"] = {"days": len(P), "start": float(np.median(P[:, 0])), "hours": float(np.median(P[:, 1])), "peak": float(np.median(P[:, 2]))}; print("past south days", B["south_past"])
+    P = np.array(P); B["south_past"] = {"days": len(P), "start": float(np.median(P[:, 0])), "hours": float(np.median(P[:, 1])), "peak": float(np.median(P[:, 2])),
+                       **json.load(open("/tmp/ml/south_extra.json"))}       # run south_notes.py first
+    print("past south days", B["south_past"])
     joblib.dump(B, OUT, compress=3); print(os.path.getsize(OUT) // 1024, "KB")

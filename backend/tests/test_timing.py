@@ -74,7 +74,7 @@ def test_the_south_model_knows_its_direction():
 def test_a_likely_south_day_is_experts_only_never_green_and_sends_no_alert():
     s = _w("red", 2, headline="Southerly: Waddell's off."); s["south_today"] = SOUTH
     assert ENG.apply(s, at(9)) == "winter" and s["status"] == "orange" and s["headline"] == "Experts only: south storm wind · 88% chance"
-    m = s["models"]["WWF-WFM-2"]; assert "SSE" in m["timing"] and "self-rescuing" in m["if_condition"] and "does not say the day was rideable" in m["timing"] and not m["go_met"]
+    m = s["models"]["WWF-WFM-2"]; assert "SSE" in m["timing"] and "10 ft or more" in m["timing"] and "self-rescuing" in m["if_condition"] and "does not say the day was rideable" in m["timing"] and not m["go_met"]
     assert monitor.alerts_wfm2(s, {"stage1_fired": False, "stage2_fired": False, "stage2b_fired": False}, at(9)) is None
 
 
