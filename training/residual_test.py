@@ -48,6 +48,24 @@ def wide():
             "inland lows": D({"bak_sto": S.bakersfield - S.stockton, "nap_sto": S.napa - S.stockton, "veg_sac": S.vegas - S.sac})}
 
 
+def late_cols():
+    """5-7pm from the 7am run, next to the 1-4pm hours the live model already reads."""
+    f = lambda sfx, k: load(DAT, sfx, k)
+    r, e = f("lag2_hrrr_x_late", "late"), f("lag2_hrrr_x", "run9")
+    out = {}
+    for x in (r, e): x["date"] = x.date.astype(str); x["nw"] = -(x.u_kt * np.sin(np.radians(315)) + x.v_kt * np.cos(np.radians(315)))
+    g = lambda x, p, c, how="mean": x[x.point == p].groupby("date")[c].agg(how)
+    for p, n in (("waddell_off", "off"), ("waddell", "beach"), ("b46012", "b12")):
+        out[f"lt_{n}"] = g(r, p, "nw"); out[f"lt_{n}_build"] = g(r, p, "nw") - g(e, p, "nw")
+    out["lt_max"] = np.maximum(g(r, "waddell_off", "nw", "max"), g(e, "waddell_off", "nw", "max"))
+    out["lt_grad"] = g(r, "waddell_off", "mslp_mb") - g(r, "sac", "mslp_mb")
+    return pd.DataFrame(out)
+
+
+def late():
+    d = late_cols(); return {"5-7pm wind": d[["lt_off", "lt_beach", "lt_b12"]], "still building after 4pm": d[["lt_off_build", "lt_beach_build", "lt_b12_build"]], "all evening hours": d}
+
+
 def lr(): return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(C=.3, max_iter=500))
 def tree(): return HistGradientBoostingClassifier(max_depth=2, learning_rate=.04, max_iter=60, min_samples_leaf=30, l2_regularization=20.)
 

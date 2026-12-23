@@ -130,3 +130,9 @@ def test_the_workflow_does_not_switch_the_hybrid_off():
     p = os.path.join(os.path.dirname(__file__), "..", "..", ".github", "workflows", "run_tracker.yml")
     assert "WADDELL_ENGINE || 'ml_hybrid'" in open(p).read()
     assert ENG.ACTIVE_ENGINE in ENG.ML_ENGINES
+
+
+def test_the_winter_model_never_hides_the_experts_only_south_wind_call():
+    head = "Experts only: SSW/SW frontal wind at Waddell"
+    s = _w("red", 2, "orange", head)
+    assert ENG.apply(s, at(10)) == "rules" and s["status"] == "orange" and s["models"]["WWF-WFM-2"]["headline"] == head

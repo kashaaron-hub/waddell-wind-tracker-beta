@@ -118,6 +118,8 @@ def _winter(s, now_pt, w2):
     if WINTER != "on" or not (r or {}).get("status") or now_pt.hour >= 15:
         return "rules"
     live, rule = w2.get("status") == "green", w2.get("headline")
+    if (rule or "").startswith("Experts only"):         # SSW/SW frontal wind: this model only knows northwest days
+        return "rules"
     if live and now_pt.hour >= 13 and r["status"] != "red":
         return "rules"
     clash = live and r["status"] == "red"
