@@ -55,6 +55,14 @@ POINTS = {                       # name: (lat, lon)
     "modesto":      (37.624, -120.954),
     "ridge":        (37.170, -122.140),   # Santa Cruz Mtns crest above Big Basin
 }
+# --wide (history tests only, never the live tracker): the large-scale pattern the 13 local points cannot see.
+# Heights and temperatures aloft, and sea-level pressure, from the open ocean to Utah and Oregon to the SoCal bight.
+WIDE = {"off_w": (37.0, -127.5), "off_nw": (41.0, -127.0), "eureka": (40.8, -124.3), "oregon": (43.5, -124.0), "redding": (40.5, -122.3),
+        "napa": (38.2, -122.3), "stockton": (37.9, -121.3), "reno": (39.5, -119.8), "tonopah": (38.1, -117.1), "vegas": (36.1, -115.2),
+        "bakersfield": (35.4, -119.0), "conception": (34.4, -121.0), "bight": (33.0, -119.0), "slc": (40.8, -112.0),
+        "waddell_off": POINTS["waddell_off"], "ridge": POINTS["ridge"], "sac": POINTS["sac"], "b46012": POINTS["b46012"], "modesto": POINTS["modesto"]}
+WIDE_LEVELS = [925, 850, 700, 500]
+WIDE_FIELDS = [f"{v}:{mb} mb" for mb in WIDE_LEVELS for v in ("UGRD", "VGRD", "HGT", "TMP")] + ["MSLMA:mean sea level"]
 DECODE = threading.Lock()
 _IDX = {}
 
@@ -100,7 +108,7 @@ def fetch(run_utc, fh, levels=False, extra=False):
             blob = b""
             # extra: True = every verified field (history export); a list = just those (the live models)
             more = [] if not extra else extra_fields() if extra is True else list(extra)
-            want = PRS_FIELDS if levels else FIELDS + more
+            want = WIDE_FIELDS if levels == "wide" else PRS_FIELDS if levels else FIELDS + more
             for name, a, b in ranges_for(idx.text, want):
                 r = requests.get(base, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
                 r.raise_for_status()
@@ -125,6 +133,9 @@ def decode(blob):
                     _IDX["grid"] = {p: np.unravel_index(np.argmin((lats - la) ** 2 + ((lons - lo) * math.cos(math.radians(la))) ** 2), lats.shape)
                                     for p, (la, lo) in POINTS.items()}
                 arr = msg.values
+                    for p, ij in _IDX["grid"].items():
+                        off = math.hypot(lats[ij] - POINTS[p][0], (lons[ij] - POINTS[p][1]) * math.cos(math.radians(POINTS[p][0]))) * 111
+                        if off > 5: print(f"WARNING {p} is {off:.0f} km from the nearest grid cell", flush=True)
                 key = msg.shortName if msg.typeOfLevel != "isobaricInhPa" else (msg.shortName, int(msg.level))
                 vals[key] = {p: float(arr[ij]) for p, ij in _IDX["grid"].items()}
             g.close()
@@ -155,6 +166,14 @@ def prs_rows_for(vals, d, kind, valid_utc):
                         "hgt_m": None if hgt is None else round(hgt),
                         "t_f": None if t is None else round((t - 273.15) * 9 / 5 + 32, 1)})
     return out
+
+
+def wide_rows_for(vals, d, kind, valid_utc):
+    rows = prs_rows_for(vals, d, kind, valid_utc)
+    msl = vals.get("mslma", vals.get("prmsl", {}))
+    for r in rows:
+        r["mslp_mb"] = None if msl.get(r["point"]) is None else round(msl[r["point"]] / 100, 1)
+    return rows
 
 
 def rows_for(vals, d, kind, valid_utc):
@@ -236,7 +255,7 @@ def job(j):
     if not blob:
         return []
     try:
-        shape = prs_rows_for if levels else rows_for
+        shape = wide_rows_for if levels == "wide" else prs_rows_for if levels else rows_for
         return shape(decode(blob), d, kind, run + timedelta(hours=fh))
     except Exception as e:
         print(f"decode {run:%Y%m%d%H} f{fh}: {e}", file=sys.stderr)
@@ -256,11 +275,14 @@ def main():
                          "boundary layer height, cloud, humidity, gust, visibility, solar, surface "
                          "pressure, precip rate. Writes a _x file so the existing export is kept "
                          "for the four-field regression check.")
+    ap.add_argument("--wide", action="store_true", help="heights, temperatures and winds aloft at the WIDE points -> _wide file")
     a = ap.parse_args()
+    if a.wide:
+        a.levels = "wide"; POINTS.clear(); POINTS.update(WIDE); LEVELS[:] = WIDE_LEVELS
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     jobs, d = [], d0
     while d <= d1:
-        jobs += [j + (a.levels, a.extra) for j in day_jobs(d, a.lag)]; d += timedelta(days=1)
+        jobs += [j + (a.levels, a.extra) for j in day_jobs(d, a.lag) if not a.wide or j[3] - a.lag in (0, 4, 7)]; d += timedelta(days=1)
     rows = []
     with ThreadPoolExecutor(max_workers=12) as ex:
         for i, r in enumerate(ex.map(job, jobs)):
@@ -269,7 +291,7 @@ def main():
                 print(f"{i}/{len(jobs)} files, {len(rows)} rows", flush=True)
     os.makedirs("export", exist_ok=True)
     rows.sort(key=lambda r: (r["date"], r["kind"], r["valid_pt"], r["point"]))
-    name = f"export/{a.year}{a.tag}_hrrr{'_prs' if a.levels else ''}{'_x' if a.extra else ''}.csv"
+    name = f"export/{a.year}{a.tag}_hrrr{'_wide' if a.wide else '_prs' if a.levels else ''}{'_x' if a.extra else ''}.csv"
     with open(name, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["date"]); w.writeheader(); w.writerows(rows)
     print(f"wrote {len(rows)} rows to {name}")
