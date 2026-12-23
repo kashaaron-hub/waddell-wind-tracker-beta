@@ -132,10 +132,10 @@ def decode(blob):
                     lats, lons = msg.latlons()
                     _IDX["grid"] = {p: np.unravel_index(np.argmin((lats - la) ** 2 + ((lons - lo) * math.cos(math.radians(la))) ** 2), lats.shape)
                                     for p, (la, lo) in POINTS.items()}
-                arr = msg.values
                     for p, ij in _IDX["grid"].items():
                         off = math.hypot(lats[ij] - POINTS[p][0], (lons[ij] - POINTS[p][1]) * math.cos(math.radians(POINTS[p][0]))) * 111
                         if off > 5: print(f"WARNING {p} is {off:.0f} km from the nearest grid cell", flush=True)
+                arr = msg.values
                 key = msg.shortName if msg.typeOfLevel != "isobaricInhPa" else (msg.shortName, int(msg.level))
                 vals[key] = {p: float(arr[ij]) for p, ij in _IDX["grid"].items()}
             g.close()
