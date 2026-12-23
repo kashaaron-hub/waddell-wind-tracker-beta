@@ -98,7 +98,7 @@ def nine(main, feats9, early, last):
             status = "green"
     elif {status, says} == {"red", "green"}:
         status = "orange"
-    return {**out, "status": status, "main_status": main["status"], "chance": _chance(B, row, status, main["chance"]),
+    return {**out, "status": status, "main_status": main["status"], "chance": _chance(B, row, status, main["chance"]), "avg": round(_avg(B["chance"], row), 4),
             "second": {"says": says, "raw": round(p * 100, 1)}}
 
 
@@ -117,7 +117,7 @@ def refine(kind, pred, feats, last=None):
         if not _has(last):
             return pred
         row.update(run_row("ev_", last))
-    return {**pred, "chance": _chance(B, row, pred["status"], pred["chance"])}
+    return {**pred, "chance": _chance(B, row, pred["status"], pred["chance"]), "avg": round(_avg(B["chance"], row), 4)}
 
 
 # ---------------------------------------------------------------- winter

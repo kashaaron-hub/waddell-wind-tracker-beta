@@ -27,7 +27,7 @@ days stay with the rules.
 """
 import os
 
-from . import accuracy, hybrid, later, models, ndf2, watch
+from . import accuracy, hybrid, later, models, ndf2, timing, watch
 from . import zones as Z
 
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_hybrid")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
@@ -93,6 +93,7 @@ def _early(s, now_pt, w2):
         note = f"{said} {note}" if said else note
     for k in ("backtest_2026_may_aug", "if_condition"):
         w2.pop(k, None)
+    w2["timing"] = _timing(s, now_pt, "before")
     w2.update(status=m["status"], chance_pct=m["chance"], engine=src, call_note=note,
               headline=f"{label}: {words[0].lower()}{words[1:]} · {m['chance']}% chance",
               chance_basis="trained on 6 summers, checked against real outcomes",
@@ -101,6 +102,38 @@ def _early(s, now_pt, w2):
         s["status"], s["headline"] = w2["status"], w2["headline"]
     s["active_engine"] = src
     return src
+
+
+def _timing(s, now_pt, key):
+    t = s.get("timing") or {}
+    return (t.get(key) or {}).get("text") if t.get("date") == str(now_pt.date()) else None
+
+
+SOUTH_HEAD = "Experts only: south storm wind"
+
+
+def _south(s, now_pt, w2):
+    """A likely south-wind day in winter: its own call, never green, with the safety text (user, 2026-12-23: "good to
+    know + extra info"). It gives way to a northwest green and to the live SW call, and after 3pm it stays only while
+    the stations still read southerly. Returns True if it took the page."""
+    r, nw, rule = s.get("south_today") or {}, s.get("winter_today") or {}, w2.get("headline") or ""
+    if WINTER != "on" or r.get("status") != "green" or nw.get("status") == "green" or w2.get("status") == "green" or rule.startswith("Experts only") \
+            or now_pt >= models.sunset_pt(now_pt.date()) or (now_pt.hour >= 15 and not rule.startswith("Southerly")):
+        return False
+    info, rec = timing.south_info(r)
+    w2.update(status="orange", chance_pct=r["chance"], engine="winter", go_met=False, headline=f"{SOUTH_HEAD} · {r['chance']}% chance",
+              chance_basis="trained on five winters", kind="Trained winter model, south wind", summary=info, timing=info,
+              if_condition=timing.SOUTH_SAFETY, call_note=f"Stations right now: {rule}.", accuracy=rec, untested=WINTER_NOTE)
+    if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
+        s["status"], s["headline"] = w2["status"], w2["headline"]
+    s["active_engine"] = "winter"
+    return True
+
+
+def _south_note(r):
+    if (r or {}).get("status") not in ("green", "orange"):
+        return None
+    return f"South storm wind is also {'likely' if r['status'] == 'green' else 'possible'} ({r['chance']}% chance): experts only."
 
 
 WINTER = os.environ.get("WADDELL_WINTER", "on")        # "off" goes back to the winter station rules and NDF-1
@@ -114,6 +147,8 @@ def _winter(s, now_pt, w2):
     The station rules' own green at 9 and 11am was good on only 5 of 14 days the model called undecided, so before
     1pm it does not overrule the model. From 1pm, when the wind is due, a live green leads unless the model is red;
     then the two disagree and the day shows as undecided."""
+    if _south(s, now_pt, w2):
+        return "winter"
     r = s.get("winter_today")
     if WINTER != "on" or not (r or {}).get("status") or now_pt.hour >= 15:
         return "rules"
@@ -127,13 +162,24 @@ def _winter(s, now_pt, w2):
               headline=("Stations look good, forecast disagrees" if clash else WINTER_WORDS[r["status"]]) + f" · {r['chance']}% chance",
               chance_basis="trained on five winters", kind="Trained winter model",
               summary=f"Chance of 2+ rideable hours of northwest clearing wind today, from the {'9am' if r['kind'] == 'day' else 'last evening'} forecast run.",
-              call_note=f"Stations right now: {rule}.", accuracy=hybrid.winter_record(r["kind"]), untested=WINTER_NOTE)
+              call_note=f"Stations right now: {rule}.", accuracy=hybrid.winter_record(r["kind"]), untested=WINTER_NOTE, timing=_south_note(s.get("south_today")))
     if (w2.get("if_condition") or "").startswith("Turns green"):      # the rules' own trigger, not this call's
         w2.pop("if_condition")
     if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
         s["status"], s["headline"] = w2["status"], w2["headline"]
     s["active_engine"] = "winter"
     return "winter"
+
+
+def _south_card(card, w, r):
+    """The south call or note on tomorrow's winter card."""
+    lbl = card["headline"].split(":")[0]
+    if r.get("status") == "green" and w["status"] != "green":
+        info, rec = timing.south_info(r)
+        card.update(status="orange", chance_pct=r["chance"], headline=f"{lbl}: experts only, south storm wind · {r['chance']}% chance",
+                    summary=info, if_condition=timing.SOUTH_SAFETY, calibration=rec, timing=None)
+    else:
+        card["timing"] = _south_note(r)
 
 
 def _winter_card(card, w):
@@ -154,6 +200,7 @@ def _later(s, now_pt, w2):
     if LATER != "on" or not r or w2.get("go_met") or hour > 18.5 or left < 1:
         return "rules"
     w2.pop("if_condition", None)
+    w2["timing"] = timing.still_ahead((s.get("timing") or {}).get("nine"), hour) if (s.get("timing") or {}).get("date") == str(now_pt.date()) and r["status"] != "red" else None
     w2.update(status=r["status"], chance_pct=r["chance"], engine="later",
               headline=f"Quiet now: {later.WORDS[r['status']]} · {r['chance']}% chance",
               chance_basis="from six summers at this time of day",
@@ -226,6 +273,7 @@ def _apply(s, now_pt, engine=None):
               chance_basis="trained model (6 summers), chance checked against real outcomes", engine=engine)
     # The rules' own notes said "Not called yet" and, on a Half Moon Bay southerly, "14% of such days":
     # neither belongs under a call that has been made.
+    w2["timing"] = _timing(s, now_pt, "nine")
     w2["call_note"] = "Called at 9:15 from live readings and the latest forecast. From 12:30 the page follows the live wind."
     if r.get("second") and r.get("main_status") != status:
         w2["call_note"] = ("A second set of models " + ("is confident on a day the main model could not call. " if status == "green"
@@ -276,8 +324,13 @@ def apply_ndf2(s, now_pt, res, engine=None):
         w = s.get("winter_next") or {}
         if WINTER == "on" and w.get("status") and w.get("date") == card.get("forecast_date"):
             _winter_card(card, w)
+            r = s.get("south_next") or {}
+            if r.get("date") == w["date"]:
+                _south_card(card, w, r)
         else:
             card["untested"] = "Trained on April to September only. Its winter calls have not been checked."
+    elif res.get("date") == card.get("forecast_date"):
+        card["timing"] = ((s.get("timing") or {}).get("next") or {}).get("text")
     s.setdefault("models", {})[card["id"]] = card
     s["engines"] = {**(s.get("engines") or {}),
                     "ndf2": {"status": card["status"], "chance": card["chance_pct"]}}

@@ -202,6 +202,7 @@ def history_record(s, now_pt):
                        "chance": (ea.get("model") or {}).get("chance"), "status": (ea.get("model") or {}).get("status")}
                       if (ea := s.get("early")) else None),
             "later": s.get("later"), "winter_today": s.get("winter_today"), "winter_next": s.get("winter_next"),
+            "timing": s.get("timing"), "south_today": s.get("south_today"), "south_next": s.get("south_next"),
             "second": ((((s.get("summer_ml") or {}).get("models") or {}).get("hybrid") or {}).get("second") or {}).get("raw"),
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
@@ -217,6 +218,37 @@ def append_history(s, now_pt):
             f.write(json.dumps(history_record(s, now_pt), separators=(",", ":"), default=str) + "\n")
     except Exception as e:
         print(f"History append failed: {e}")
+
+
+def attach_hybrid(s, state, now_pt):
+    """Hybrid 9am call, start times, winter and south wind, from what this run already fetched. Shared with training/replay_page.py."""
+    try:                     # the hybrid 9am call and the winter calls (waddell/hybrid.py)
+        from waddell import hybrid as HY, ndf2 as ND2
+        sm = s.get("summer_ml") or {}
+        today = str(now_pt.date())
+        feats = lambda k: (state.get(k) or {}).get("features") if (state.get(k) or {}).get("date") == today else None
+        if (sm.get("models") or {}).get("base"):
+            sm["models"]["hybrid"] = HY.nine(sm["models"]["base"], sm.get("features") or {}, feats("early"), feats("last_night"))
+        from waddell import timing as TM
+        if s.get("mode") != "winter":      # when it starts, beside whichever call is showing (timing.py)
+            hy = (sm.get("models") or {}).get("hybrid") or {}
+            nx, (src, bn) = s.get("ndf2") or {}, s.get("before_nine") or (None, None)
+            s["timing"] = {"date": today, "nine": TM.start("nine", sm.get("features") or {}, hy.get("status"), hy.get("avg")) if hy else None}
+            for k, kind, r in (("before", "early" if src == "early" else "evening", bn if src else None), ("next", "evening", nx)):
+                m = (r or {}).get("model") or {}
+                s["timing"][k] = TM.start(kind, r.get("features") or {}, m.get("status"), m.get("avg")) if m.get("status") else None
+        if s.get("mode") == "winter":
+            eve = state.get("last_night") or {}
+            if eve.get("date") == today and eve.get("winter"):
+                run9 = ND2.run_nine_winter(now_pt, state=state)
+                s["winter_today"] = HY.winter(now_pt.date(), eve["winter"], run9)
+                s["south_today"] = TM.south(now_pt.date(), eve["winter"], run9)
+            nx = s.get("ndf2") or {}
+            if nx.get("winter"):
+                s["winter_next"] = {**(HY.winter(datetime.fromisoformat(nx["date"]).date(), nx["winter"]) or {}), "date": nx["date"]}
+                s["south_next"] = {**(TM.south(datetime.fromisoformat(nx["date"]).date(), nx["winter"]) or {}), "date": nx["date"]}
+    except Exception as e:
+        print(f"Hybrid failed (the single models stay in charge): {type(e).__name__}: {e}")
 
 
 def main():
@@ -247,22 +279,7 @@ def main():
         s["early"] = state.get("early") or s["before_nine"][1]
     except Exception as e:
         print(f"Evening model (NDF-2) failed, NDF-1 keeps the evening: {type(e).__name__}: {e}")
-    try:                     # the hybrid 9am call and the winter calls (waddell/hybrid.py)
-        from waddell import hybrid as HY, ndf2 as ND2
-        sm = s.get("summer_ml") or {}
-        today = str(now_pt.date())
-        feats = lambda k: (state.get(k) or {}).get("features") if (state.get(k) or {}).get("date") == today else None
-        if (sm.get("models") or {}).get("base"):
-            sm["models"]["hybrid"] = HY.nine(sm["models"]["base"], sm.get("features") or {}, feats("early"), feats("last_night"))
-        if s.get("mode") == "winter":
-            eve = state.get("last_night") or {}
-            if eve.get("date") == today and eve.get("winter"):
-                s["winter_today"] = HY.winter(now_pt.date(), eve["winter"], ND2.run_nine_winter(now_pt, state=state))
-            nx = s.get("ndf2") or {}
-            if nx.get("winter"):
-                s["winter_next"] = {**(HY.winter(datetime.fromisoformat(nx["date"]).date(), nx["winter"]) or {}), "date": nx["date"]}
-    except Exception as e:
-        print(f"Hybrid failed (the single models stay in charge): {type(e).__name__}: {e}")
+    attach_hybrid(s, state, now_pt)
     try:
         from waddell import engines as ENG2
         ENG2.apply_ndf2(s, now_pt, s.get("ndf2"))

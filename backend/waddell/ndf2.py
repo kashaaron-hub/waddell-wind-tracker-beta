@@ -166,7 +166,7 @@ def test_figures(variant=None):
 
 
 # ---------------------------------------------------------------- live fetch and daily run
-RUN_VERSION = 4
+RUN_VERSION = 5
 PT = ZoneInfo("America/Los_Angeles")
 
 

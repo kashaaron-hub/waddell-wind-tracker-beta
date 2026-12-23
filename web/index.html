@@ -231,7 +231,7 @@ function render(s, source) {
   const nxt = s.go_met ? "All go-time checks pass" : s.standby_met ? "Standby checks pass, waiting on go-time checks"
             : ((s.checks || []).filter(c => !c.passes).map(c => c.label).join(" · ") || "");
   const call = (s.models || {})[s.default_model] || {};
-  $("reasons").replaceChildren(...[call.engine ? call.call_note : "", call.engine && call.untested ? "\u26a0 " + call.untested : "", ...(call.engine === "winter" ? [] : [`${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt])]
+  $("reasons").replaceChildren(...[call.timing || "", call.engine && /^Experts only/.test(call.headline || "") ? call.if_condition : "", call.engine ? call.call_note : "", call.engine && call.untested ? "\u26a0 " + call.untested : "", ...(call.engine === "winter" ? [] : [`${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt])]
     .filter(Boolean).map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
   const stale = Date.now() - new Date(s.generated_at) > 45 * 60000;
   $("meta").textContent = source === "cache" ? "Offline — last reading " + ago(s.generated_at) : "Updated " + ago(s.generated_at);
@@ -350,6 +350,7 @@ function renderTomorrow(s, models) {
     : "Tomorrow";
   $("theadline").textContent = nd ? nd.headline.replace(/^Tomorrow: /, "Tomorrow \u2014 ") : "Tomorrow";
   const bits = [when];
+  if (nd && nd.timing) bits.push(nd.timing);
   if (fc && fc.window) bits.push(`Rideable hours ${h12(fc.window.start_hour)}\u2013${h12(fc.window.end_hour)}`);
   else if (fc) bits.push("No rideable window in the forecast");
   if (nd && nd.check_back) bits.push("The morning model settles it after " + nd.check_back);

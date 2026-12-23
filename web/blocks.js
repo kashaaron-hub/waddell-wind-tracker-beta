@@ -190,7 +190,7 @@ const WB = (() => {
       ok($("tmOk"), nd.status === "green", nd.name);
       $("tmNote").textContent = (nd.windows && nd.windows.length
         ? "By window: " + nd.windows.map(w => `${w.label} ${w.zone_label}${w.zone !== "none" ? " ~" + w.avg_mph + " mph" + (w.kite ? " \u00b7 " + w.kite.text : "") : ""}`).join(" \u00b7 ") + ". "
-        : "") + nd.summary + (nd.if_condition ? " " + nd.if_condition : "") + (nd.untested ? " (" + nd.untested + ")" : "");
+        : "") + nd.summary + (nd.timing ? " " + nd.timing : "") + (nd.if_condition ? " " + nd.if_condition : "") + (nd.untested ? " (" + nd.untested + ")" : "");
       const ch = s.alert_channel_url;
       $("tmNotify").hidden = !ch; if (ch) $("tmNotify").href = ch;
       $("tmNotifyNote").textContent = ch

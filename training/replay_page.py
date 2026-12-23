@@ -157,7 +157,14 @@ def inject_before_nine(s, d, now_pt):
         return {("eve", r["valid_pt"], r["point"]): {k: float(r[k]) if r[k] else None for k in keys}
                 for r in csv.DictReader(open("/tmp/dat/" + name)) if r["date"] == str(day) and r["kind"] == kind}
     ndf2.fetch_run = stored
-    s["before_nine"] = ndf2.before_nine(now_pt, state={})
+    state = {}
+    s["before_nine"] = ndf2.before_nine(now_pt, state=state)
+    if now_pt.hour >= 17:
+        s["ndf2"] = ndf2.run(now_pt, state=state)
+    import monitor
+    monitor.attach_hybrid(s, state, now_pt)                # the live wiring itself
+    if s.get("ndf2"):
+        ENG.apply_ndf2(s, now_pt, s["ndf2"])
     return s["before_nine"][0]
 
 

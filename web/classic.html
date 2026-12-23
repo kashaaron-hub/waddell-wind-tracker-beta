@@ -224,9 +224,9 @@ function render(s, source) {
   const surfW = s.surf_warning;
   $("surfWarn").hidden = !surfW;
   if (surfW) { $("surfWarn").className = "surfwarn " + surfW.level; $("surfWarn").textContent = surfW.text; }
-  const chanceLine = (m.chance_pct != null && !WB.isEve(m.id)) ? `${m.chance_pct}% chance of a session today · ${m.chance_basis}` : "";
+  const chanceLine = (m.chance_pct != null && !WB.isEve(m.id)) ? `${m.chance_pct}% chance of ${/^Experts only/.test(m.headline) ? "2+ windy hours" : "a session"} today · ${m.chance_basis}` : "";
   const winter = m.mode === "winter";
-  const items = [chanceLine, m.if_condition ? ["ifcond", m.if_condition] : "",
+  const items = [chanceLine, m.timing && m.timing !== m.summary ? m.timing : "", m.if_condition ? ["ifcond", m.if_condition] : "",
     (WB.isEve(m.id) || winter) ? m.summary : (s.notes && s.notes.summary && !chanceLine ? s.notes.summary : ""),
     m.call_note ? ["callnote", m.call_note] : "",
     m.untested ? ["untested", "⚠ " + m.untested] : ""].filter(Boolean);
