@@ -366,6 +366,10 @@ def build_status(now=None, raw=None, prior_good=None):
         out["now"] = NC.nowcast(raw.get("nowcast"), now_pt, M.sunset_pt(now_pt.date()))
     except Exception as e:                      # never let the live card break the status
         print(f"Nowcast failed: {e}"); out["now"] = None
+    try:                                        # the same live readings, for the rest-of-day call (later.py)
+        out["now_feats"] = NC.features(raw["nowcast"], now_pt)[0] if raw.get("nowcast") else None
+    except Exception as e:
+        print(f"Live features failed: {e}"); out["now_feats"] = None
     if out["now"] and auto_winter:
         out["now"]["caveat"] = "Trained on Apr–Sep wind; winter readings are rougher."
     # top-level flag follows the default model (older clients read these)

@@ -94,7 +94,10 @@ def alerts_wfm2(s, state, now_pt):
     blowing = m.get("go_met", m["status"] == "green")      # a green FORECAST is not wind
     if m.get("engine"):                                     # a trained call is showing
         likely = m["status"] == "green" or (m["status"] == "orange" and (m.get("chance_pct") or 0) >= 65)
-        if m["engine"] not in ("early", "last_night") and h < 11 and likely and not blowing and not state["stage1_fired"]:
+        if m["engine"] == "later" and m["status"] == "red" and state["stage1_fired"] and not blowing \
+                and not state["stage2_fired"] and not state["stage2b_fired"]:
+            return "stage2b_fired", f"👎 *Waddell update*: {m['headline']}. Hold off for now."
+        if m["engine"] not in ("early", "last_night", "later") and h < 11 and likely and not blowing and not state["stage1_fired"]:
             return "stage1_fired", ("🪙 *Waddell: load the car* (WWF-WFM-2)\n"
                                     f"{m.get('chance_pct')}% chance of a session today: {m.get('chance_basis', '')}.\n"
                                     f"Bluff estimate now ≈ {mph(est.get('kt'))}. Watch for the go alert.")
@@ -198,6 +201,7 @@ def history_record(s, now_pt):
             "early": ({"date": ea.get("date"), "hrrr_run": ea.get("hrrr_run"), "present": ea.get("features_present"),
                        "chance": (ea.get("model") or {}).get("chance"), "status": (ea.get("model") or {}).get("status")}
                       if (ea := s.get("early")) else None),
+            "later": s.get("later"),
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
@@ -247,6 +251,12 @@ def main():
         ENG2.apply_ndf2(s, now_pt, s.get("ndf2"))
     except Exception as e:
         print(f"Evening switch failed (NDF-1 stays in charge): {type(e).__name__}: {e}")
+    try:                     # after midday: will it still turn on? Logged from 12:00, leads from 12:30 when it is quiet
+        from waddell import later as LT
+        h = now_pt.hour + now_pt.minute / 60
+        s["later"] = LT.call(s.get("now_feats"), (s.get("summer_ml") or {}).get("features"), h) if 12 <= h <= 18.5 else None
+    except Exception as e:
+        print(f"Rest-of-day model failed (rules stay in charge): {type(e).__name__}: {e}")
     try:                     # engine switch: which engine drives the day call (default: the live rules)
         from waddell import engines as ENG
         ENG.apply(s, now_pt)

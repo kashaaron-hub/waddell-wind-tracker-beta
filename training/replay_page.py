@@ -203,6 +203,15 @@ def main():
     if note:
         print("9am model not injected (%s)" % note)
     print("before 9:15 source:", inject_before_nine(s, d, now_pt))
+    if now_pt.hour >= 12:                            # the afternoon call, from the stored half-hourly stations
+        from later import running
+        from waddell import later as LT
+        F = running(pd.read_pickle("/tmp/ml/F.pkl")); h = now_pt.hour + now_pt.minute / 60
+        row = F[(F.date.astype(str) == str(d)) & (F.h == round(h * 2) / 2)]
+        if len(row):
+            s["later"] = LT.call({k: float(v) for k, v in row.iloc[0].items() if isinstance(v, (int, float)) and k not in ("truth", "year")},
+                                 (s.get("summer_ml") or {}).get("features"), h)
+            print("rest of day:", s["later"], "| Bluff now", round(float(row.truth.iloc[0]), 1), "mph")
     print("engine driving the call:", ENG.apply(s, now_pt))
     from waddell import summaries as NOTES
     s["notes"] = NOTES.template_notes(s, s["day_phase"], None)

@@ -130,3 +130,67 @@ def test_the_early_call_says_whether_last_nights_forecast_still_holds():
     assert ENG.confirm({"status": "orange", "chance": 72}, {"status": "green", "chance": 70})[1].startswith("Updates last night's")
     assert ENG.confirm({"status": "orange", "chance": 60}, {"status": "green", "chance": 80})[1].startswith("Better than last night's")
     assert ENG.confirm({"status": "green", "chance": 80}, {"status": "orange", "chance": 60})[1].startswith("Weaker than last night's")
+
+
+# ---------------------------------------------------------------- after 12:30 (user, 2026-12-22)
+from waddell import later as LT  # noqa: E402
+
+
+def _pm(status="green", chance=84, **w2):
+    s = _s()
+    s["models"]["WWF-WFM-2"].update({"status": "red", "headline": "Red light: not enough wind", "go_met": False, **w2})
+    s["later"] = {"status": status, "chance": chance, "variant": "full"}
+    return s
+
+
+def test_after_1230_a_quiet_beach_gets_the_rest_of_day_call():
+    s = _pm()
+    assert ENG.apply(s, at(12, 30), "ml_base") == "later"
+    assert s["headline"] == "Quiet now: likely on later today · 84% chance" and s["status"] == "green"
+    assert "one more rideable hour" in s["models"]["WWF-WFM-2"]["call_note"]
+    s = _pm("red", 4); ENG.apply(s, at(16), "ml_base")
+    assert "unlikely for the rest of today" in s["headline"]
+
+
+def test_live_wind_late_hours_winter_and_no_data_stay_with_the_rules():
+    s = _pm(); s["models"]["WWF-WFM-2"].update(go_met=True, status="green", headline="Normal: ~21 mph")
+    assert ENG.apply(s, at(14), "ml_base") == "rules" and s["models"]["WWF-WFM-2"]["headline"] == "Normal: ~21 mph"
+    assert ENG.apply(_pm(), at(18, 45), "ml_base") == "rules"
+    s = _pm(); s["later"] = None
+    assert ENG.apply(s, at(14), "ml_base") == "rules"
+    assert ENG.apply(_pm(mode="winter"), at(14), "ml_base") == "rules"
+
+
+def test_a_quiet_green_after_1230_sends_no_wind_alert_but_a_red_sends_the_hold_off():
+    import monitor
+    st = {"stage1_fired": True, "stage2_fired": False, "stage2b_fired": False, "wfm2_green_runs": 0}
+    s = {**_pm(), "buoy": {"speed_kt": 9, "direction_deg": 310}}
+    ENG.apply(s, at(13), "ml_base")
+    assert monitor.alerts_wfm2(s, dict(st), at(13)) is None
+    s = {**_pm("red", 4), "buoy": {"speed_kt": 9, "direction_deg": 310}}
+    ENG.apply(s, at(13), "ml_base")
+    assert monitor.alerts_wfm2(s, dict(st), at(13))[0] == "stage2b_fired"
+
+
+def test_the_window_chips_come_from_the_trained_models_and_add_up():
+    s = _pm()
+    s["models"]["WWF-WFM-2"]["outlook"] = [{"window": "afternoon", "none": 60}]
+    s["summer_calls"] = {"date": "2026-07-01", "calls": {"midday": {"windows": {
+        w: {"rideable_pct": 80, "probs": {"none": 15, "light": 20, "normal": 60, "nuking": 5}} for w in ("midday", "afternoon", "evening")}}}}
+    ENG.apply(s, at(14, 30), "ml_base")
+    o = s["models"]["WWF-WFM-2"]["outlook"]
+    assert [x["window"] for x in o] == ["afternoon", "evening"] and o[0]["likely"] == "normal" and o[0]["none"] == 20
+    assert all(abs(x["none"] + x["light"] + x["normal"] + x["nuking"] - 100) <= 2 for x in o)
+    s = _pm(); s["models"]["WWF-WFM-2"]["outlook"] = [{"window": "afternoon", "none": 80}]
+    ENG.apply(s, at(14), "ml_base")
+    assert s["models"]["WWF-WFM-2"]["outlook"] == []           # no trained windows: nothing, not the rules' guess
+    e = _early(); e["models"]["WWF-WFM-2"]["outlook"] = [{"window": "afternoon", "none": 60}]
+    ENG.apply(e, at(7), "ml_base")
+    assert e["models"]["WWF-WFM-2"]["outlook"] == []
+
+
+def test_later_uses_the_stations_only_model_without_the_9am_inputs():
+    now = {"h": 14, "doy": 182, "46042_spd": 20.0, "46042_nw": 19.0, "46042_x": 1.0, "KHAF_spd": 12.0, "KHAF_nw": 11.0, "KHAF_x": 1.0}
+    assert LT.call(now, None, 14)["variant"] == "live" and LT.call(now, {"grad": 2.0}, 14)["variant"] == "live"
+    assert LT.call(now, {"me_waddell_off_nw_mean": 18.0}, 14)["variant"] == "full"
+    assert LT.call({"h": 14, "doy": 182}, {"me_waddell_off_nw_mean": 18.0}, 14) is None      # no live station: say nothing

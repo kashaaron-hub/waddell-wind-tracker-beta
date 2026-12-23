@@ -170,7 +170,7 @@ def template_notes(status, phase, review=None):
         watch = ["A southerly showing up at Half Moon Bay late in the day usually means the session is ending.",
                  f"Sunset {status.get('sunset', '')[11:16]}: the go window closes then."]
     if m2.get("engine") and phase != "tomorrow":       # a trained FORECAST is showing: never describe it as live wind
-        summary = (f"{m2['chance_pct']}% chance of a session today. "
+        summary = (f"{m2['chance_pct']}% chance " + ("it still turns on today. " if m2["engine"] == "later" else "of a session today. ")
                    + {"green": "The forecast favors it. This is a forecast, not live wind.",
                       "orange": "It could go either way.",
                       "red": "A session looks unlikely."}[m2["status"]] + " " + (m2.get("call_note") or ""))

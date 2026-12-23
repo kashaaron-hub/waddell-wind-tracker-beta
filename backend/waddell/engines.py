@@ -10,12 +10,14 @@ Engines (all run on every update and are logged, so they can be compared on real
 To switch: set ACTIVE_ENGINE below (or the WADDELL_ENGINE environment variable in the workflow). Nothing changes on
 riders' phones except the call itself.
 
-Scope today: a trained engine drives the morning call (9:15 until the 12:30 midday call) in season; the rest of the
-day stays on the rules until the window engines are wired the same way. Winter mode always uses the rules (the trained
+Scope: a trained engine drives the morning call (9:15 until 12:30) in season. Winter mode always uses the rules (the trained
 engines are summer models).
 
 BEFORE 9:15 today's call comes from the forecast alone (_early): the 5am run once it lands, last
 night's NDF-2 call until then (user, 2026-12-22).
+
+AFTER 12:30 live wind leads when it is blowing; when it is not, later.py says whether it still will
+(user's go-ahead, 2026-12-22).
 
 The EVENING call is switched separately, by WADDELL_NDF_ENGINE / apply_ndf2 below: WWF-NDF-2, the
 trained evening model, leads from sunset in season (user's approval, 2026-12-22), with WWF-NDF-1
@@ -24,7 +26,8 @@ days stay with the rules.
 """
 import os
 
-from . import accuracy, models, ndf2, watch
+from . import accuracy, later, models, ndf2, watch
+from . import zones as Z
 
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
 ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog", "ml_plain": "plain"}
@@ -46,6 +49,7 @@ def summary(s):
 
 
 EARLY = os.environ.get("WADDELL_EARLY", "on")          # "off" goes back to the station rules before 9:15
+LATER = os.environ.get("WADDELL_LATER", "on")          # "off" goes back to the station rules after 12:30
 EARLY_WORDS = {
     "early": ("Early call", "From the 5am forecast. The 9:15 call adds live wind, pressure and fog readings."),
     "last_night": ("Last night's call", "Last night's forecast for today. The early call updates it around 6:30am.")}
@@ -98,7 +102,60 @@ def _early(s, now_pt, w2):
     return src
 
 
+def _later(s, now_pt, w2):
+    """From 12:30 until an hour before sunset, when it is not blowing: will it still turn on? (later.py)"""
+    r = s.get("later")
+    hour = now_pt.hour + now_pt.minute / 60
+    left = (models.sunset_pt(now_pt.date()) - now_pt).total_seconds() / 3600
+    if LATER != "on" or not r or w2.get("go_met") or hour > 18.5 or left < 1:
+        return "rules"
+    w2.pop("if_condition", None)
+    w2.update(status=r["status"], chance_pct=r["chance"], engine="later",
+              headline=f"Quiet now: {later.WORDS[r['status']]} · {r['chance']}% chance",
+              chance_basis="from six summers at this time of day",
+              call_note="It is not blowing right now. This is the chance of at least one more rideable hour before 7:30pm, updated every 15 minutes.",
+              kind="Trained model, rest of today (6 summers of Bluff data)", accuracy=later.record(r["variant"]))
+    if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
+        s["status"], s["headline"] = w2["status"], w2["headline"]
+    s["active_engine"] = "later"
+    return "later"
+
+
+def _outlook(s, now_pt, w2):
+    """The "Rest of today" chips from the trained window models, so they agree with the call above them.
+    Before the 9:15 call those models have not run; show no chips rather than the station rules' guess."""
+    if w2.get("engine") in ("early", "last_night"):
+        w2["outlook"] = []
+        return
+    calls = (s.get("summer_calls") or {}).get("calls") or {}
+    last = next((calls[c] for c in ("evening", "afternoon", "midday", "morning") if calls.get(c)), None)
+    if not last or (s.get("summer_calls") or {}).get("date") != str(now_pt.date()):
+        if w2.get("engine"):                # a trained call is leading: no chips beats contradicting ones
+            w2["outlook"] = []
+        return
+    out = []
+    for wid, a, b, label in Z.WINDOWS:
+        v = (last["windows"] or {}).get(wid)
+        if not v or b <= now_pt.hour + now_pt.minute / 60:
+            continue
+        ride, raw = v["rideable_pct"], max(sum(v["probs"][k] for k in ("light", "normal", "nuking")), 1)
+        z = {k: round(v["probs"][k] / raw * ride) for k in ("light", "normal", "nuking")}      # split the checked chance
+        z["none"] = 100 - ride
+        likely = "none" if ride < 50 else max(("light", "normal", "nuking"), key=lambda k: z[k])
+        out.append({"window": wid, "label": label, **z, "rideable_pct": ride, "likely": likely, "likely_label": Z.ZONE_LABEL[likely]})
+    w2["outlook"] = out
+
+
 def apply(s, now_pt, engine=None):
+    """Put the right trained call on the page for this hour, then make the window chips match it."""
+    used = _apply(s, now_pt, engine)
+    w2 = (s.get("models") or {}).get("WWF-WFM-2") or {}
+    if (engine or ACTIVE_ENGINE) in ML_ENGINES and w2.get("mode") != "winter" and now_pt < models.sunset_pt(now_pt.date()):
+        _outlook(s, now_pt, w2)
+    return used
+
+
+def _apply(s, now_pt, engine=None):
     """If a trained engine is active and has today's call, it drives the WFM-2 day call in the morning window.
     Returns the engine actually used."""
     engine = engine or ACTIVE_ENGINE
@@ -113,17 +170,15 @@ def apply(s, now_pt, engine=None):
     mins = now_pt.hour * 60 + now_pt.minute
     if mins < 9 * 60 + 15 or (not r and mins < 12 * 60 + 30):
         return _early(s, now_pt, w2)
-    if not r:
-        return "rules"
-    if not (9 * 60 + 15 <= mins < 12 * 60 + 30):
-        return "rules"
+    if mins >= 12 * 60 + 30:
+        return _later(s, now_pt, w2)
     status = r["status"]
     head = HEADLINE[status] + (": eddy morning" if r.get("eddy") and status == "orange" else "")
     w2.update(status=status, chance_pct=r["chance"], headline=f"{head} · {r['chance']}% chance",
               chance_basis="trained model (6 summers), chance checked against real outcomes", engine=engine)
     # The rules' own notes said "Not called yet" and, on a Half Moon Bay southerly, "14% of such days":
     # neither belongs under a call that has been made.
-    w2["call_note"] = "Called at 9:15 from live readings and the latest forecast. Live wind takes over at 12:30."
+    w2["call_note"] = "Called at 9:15 from live readings and the latest forecast. From 12:30 the page follows the live wind."
     if not r.get("eddy"):
         w2.pop("if_condition", None)
     # The station-rule path set `backtest_2026_may_aug` on this same dict. Leaving it there

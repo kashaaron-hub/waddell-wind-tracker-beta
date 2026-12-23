@@ -219,7 +219,7 @@ function render(s, source) {
     return b;
   }));
   $("flag").className = "flag " + m.status;
-  $("phase").textContent = WB.isEve(m.id) ? PHASE.tomorrow : (PHASE[s.day_phase] || "");
+  $("phase").textContent = WB.isEve(m.id) ? PHASE.tomorrow : m.engine ? "Today's forecast" : (PHASE[s.day_phase] || "");
   $("headline").textContent = m.headline;
   const surfW = s.surf_warning;
   $("surfWarn").hidden = !surfW;
