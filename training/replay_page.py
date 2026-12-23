@@ -121,7 +121,7 @@ def oof_call(d):
 def inject_trained_call(s, d, now_pt):
     """The 9am trained model. Out-of-fold where we have it, per the replay-bench rule."""
     try:
-        t = pd.read_pickle("/tmp/ml/f9_lag2.pkl")
+        t = pd.read_pickle("/tmp/ml/f9_live.pkl")
         row = t[t.date == str(d)]
         if row.empty:
             return "no stored feature row for %s" % d
@@ -144,6 +144,21 @@ def inject_trained_call(s, d, now_pt):
         return None
     except Exception as e:
         return "%s: %s" % (type(e).__name__, e)
+
+
+def inject_before_nine(s, d, now_pt):
+    """The early / last-night call, through the live code with the download replaced by the stored exports.
+    IN-SAMPLE: the shipped model trained on these days, so use it to judge the layout, not the accuracy."""
+    import csv
+    from waddell import ndf2, summaries
+    def stored(day, issued):
+        name, kind = (f"{day.year}_hrrr_x.csv", "eve") if issued.hour == 0 else (f"{day.year}lag4_hrrr_x.csv", "run9")
+        keys = ("spd_kt", "dir_deg", "mslp_mb", "t_f", "pbl_ft", "solar_wm2", "vis_mi")
+        return {("eve", r["valid_pt"], r["point"]): {k: float(r[k]) if r[k] else None for k in keys}
+                for r in csv.DictReader(open("/tmp/dat/" + name)) if r["date"] == str(day) and r["kind"] == kind}
+    ndf2.fetch_run = stored
+    s["before_nine"] = ndf2.before_nine(now_pt, state={})
+    return s["before_nine"][0]
 
 
 def _clean(o):
@@ -183,11 +198,14 @@ def main():
     raw["nws"] = snapshot_full(nws, now)            # see snapshot_full: the archive is not uniform
     s = E.build_status(now, raw=raw)
     note = inject_trained_call(s, d, now_pt)
+    if now_pt.hour * 60 + now_pt.minute < 9 * 60 + 15:
+        s["summer_ml"] = None                       # it does not exist yet at this hour
     if note:
-        print("trained model not injected (%s) -- the rules drive the call" % note)
-    else:
-        used = ENG.apply(s, now_pt)
-        print("engine driving the call:", used)
+        print("9am model not injected (%s)" % note)
+    print("before 9:15 source:", inject_before_nine(s, d, now_pt))
+    print("engine driving the call:", ENG.apply(s, now_pt))
+    from waddell import summaries as NOTES
+    s["notes"] = NOTES.template_notes(s, s["day_phase"], None)
 
     s["replay"] = {"date": str(d), "at": now_pt.strftime("%H:%M"),
                    "note": "REPLAY of a stored day. Inputs historical, rules and rendering live."}

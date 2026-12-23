@@ -59,6 +59,7 @@ def facts(status, phase, review=None):
         "phase": phase, "generated_at": status["generated_at"], "sunset": status.get("sunset"),
         "season": status.get("season"),
         "morning_or_live_model": {k: m2.get(k) for k in ("status", "headline", "checks", "eddy", "chance_pct", "chance_basis")},
+        "call_is": "a forecast, NOT live wind; do not say it is blowing" if m2.get("engine") else "live wind",
         "next_day_model": {k: nd.get(k) for k in ("forecast_date", "chance_pct", "expected_peak_kt", "expected_start",
                                                     "fog_clear_estimate", "checks", "calibration")},
         "original_rules_model": {k: status["models"]["WWF-WFM-1"].get(k) for k in ("status", "headline")},
@@ -168,6 +169,11 @@ def template_notes(status, phase, review=None):
                 how.append(f"{c['label']}: {c['detail']}. " + LESSONS[cid])
         watch = ["A southerly showing up at Half Moon Bay late in the day usually means the session is ending.",
                  f"Sunset {status.get('sunset', '')[11:16]}: the go window closes then."]
+    if m2.get("engine") and phase != "tomorrow":       # a trained FORECAST is showing: never describe it as live wind
+        summary = (f"{m2['chance_pct']}% chance of a session today. "
+                   + {"green": "The forecast favors it. This is a forecast, not live wind.",
+                      "orange": "It could go either way.",
+                      "red": "A session looks unlikely."}[m2["status"]] + " " + (m2.get("call_note") or ""))
     fg = status.get("fog") or {}
     if fg.get("state") and fg["state"] != "unknown":
         how.insert(0, f"Satellite fog: {fg['text']} " + LESSONS["fog"])

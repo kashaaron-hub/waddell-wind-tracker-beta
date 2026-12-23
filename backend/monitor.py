@@ -91,11 +91,20 @@ def alerts_wfm2(s, state, now_pt):
     m = s["models"]["WWF-WFM-2"]; est = m.get("bluff_estimate") or {}
     h = now_pt.hour
     sunset = M.sunset_pt(now_pt.date())
+    blowing = m.get("go_met", m["status"] == "green")      # a green FORECAST is not wind
+    if m.get("engine"):                                     # a trained call is showing
+        likely = m["status"] == "green" or (m["status"] == "orange" and (m.get("chance_pct") or 0) >= 65)
+        if m["engine"] not in ("early", "last_night") and h < 11 and likely and not blowing and not state["stage1_fired"]:
+            return "stage1_fired", ("🪙 *Waddell: load the car* (WWF-WFM-2)\n"
+                                    f"{m.get('chance_pct')}% chance of a session today: {m.get('chance_basis', '')}.\n"
+                                    f"Bluff estimate now ≈ {mph(est.get('kt'))}. Watch for the go alert.")
+        if not blowing:
+            return None
     if 8 <= h < 11 and m["status"] == "orange" and (m.get("chance_pct") or 0) >= 65 and not state["stage1_fired"]:
         return "stage1_fired", ("🪙 *Waddell: load the car* (WWF-WFM-2)\n"
                                 f"Buoy set up NW, no southerly at Half Moon Bay. Bluff estimate now ≈ {mph(est.get('kt'))}.\n"
                                 f"{m.get('chance_pct')}% chance: {m.get('chance_basis', '')}. Watch for the go alert.")
-    if m["status"] == "green" and M.ALERT_QUIET_UNTIL <= h and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
+    if blowing and M.ALERT_QUIET_UNTIL <= h and now_pt < sunset and state.get("wfm2_green_runs", 0) >= 2 and not state["stage2_fired"]:
         return "stage2_fired", ("👍 *Waddell: wind is good, get out there* (WWF-WFM-2)\n"
                                 f"Bluff estimated ≈ {mph(est.get('kt'))} (± ~3) for 30+ min.\n"
                                 f"Buoy {mph(s['buoy']['speed_kt'])} @ {s['buoy']['direction_deg']}°. Head out!")
@@ -229,7 +238,8 @@ def main():
                              # NDF-1 keeps its card and its log line either way (user, 2026-12-22).
         from waddell import ndf2 as ND2
         s["ndf2"] = ND2.run(now_pt, state=state)
-        s["early"] = ND2.run_early(now_pt, state=state)      # background only: logged, not shown
+        s["before_nine"] = ND2.before_nine(now_pt, state=state)      # today's call until 9:15
+        s["early"] = state.get("early") or s["before_nine"][1]
     except Exception as e:
         print(f"Evening model (NDF-2) failed, NDF-1 keeps the evening: {type(e).__name__}: {e}")
     try:
@@ -251,7 +261,10 @@ def main():
 
     # track today's outcome for tomorrow's forecast: 2+ consecutive green runs of WWF-WFM-2 ≈ 30 min of go wind
     # a "good day" is 2 h of rideable wind between 10:00 and 19:00, so only that window counts toward the flag
-    green = s["models"]["WWF-WFM-2"]["status"] == "green" and 10 <= now_pt.hour < 19
+    # go_met is the station rules' reading of the wind. `status` may be a green FORECAST from the trained call,
+    # which until 2026-12-22 counted as wind here: it would have sent "get out there" and marked the day good.
+    w = s["models"]["WWF-WFM-2"]
+    green = bool(w.get("go_met", w["status"] == "green")) and 10 <= now_pt.hour < 19
     state["wfm2_green_runs"] = state.get("wfm2_green_runs", 0) + 1 if green else 0
     if state["wfm2_green_runs"] >= 4:                       # ~1 h+ estimated go wind
         state["today_good"] = True
@@ -263,7 +276,7 @@ def main():
     from waddell import fog as FG
     s["fog"] = FG.interpret([x for x in state["log"] if x.get("coast") is not None]) if s.get("fog_now") else None
     m2 = s["models"]["WWF-WFM-2"]
-    if s["day_phase"] == "morning" and now_pt.hour >= 9 and not state.get("morning_status"):
+    if s["day_phase"] == "morning" and (now_pt.hour, now_pt.minute) >= (9, 15) and not state.get("morning_status"):
         state["morning_status"], state["morning_headline"] = m2["status"], m2["headline"]
     review = None
     if s["day_phase"] == "tomorrow" and now_pt.hour >= 12:      # this evening: review today
@@ -278,7 +291,7 @@ def main():
         review = state.get("last_review")
     phase = "tomorrow" if s["day_phase"] == "tomorrow" else s["day_phase"]
     draft = NOTES.template_notes(s, phase, review)
-    key = f"{phase}|" + "|".join(v["status"] for v in s["models"].values())
+    key = f"{phase}|{s.get('active_engine')}|" + "|".join(v["status"] for v in s["models"].values())
     cached = state.get("ai_notes") or {}
     notes = draft
     if NOTES.API_KEY and s.get("mode") != "winter":      # winter: template notes until the winter model is tested

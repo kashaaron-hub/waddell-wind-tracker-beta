@@ -14,6 +14,9 @@ Scope today: a trained engine drives the morning call (9:15 until the 12:30 midd
 day stays on the rules until the window engines are wired the same way. Winter mode always uses the rules (the trained
 engines are summer models).
 
+BEFORE 9:15 today's call comes from the forecast alone (_early): the 5am run once it lands, last
+night's NDF-2 call until then (user, 2026-12-22).
+
 The EVENING call is switched separately, by WADDELL_NDF_ENGINE / apply_ndf2 below: WWF-NDF-2, the
 trained evening model, leads from sunset in season (user's approval, 2026-12-22), with WWF-NDF-1
 kept alongside as a card and in the log. Winter evenings stay with NDF-1 for the same reason winter
@@ -21,7 +24,7 @@ days stay with the rules.
 """
 import os
 
-from . import accuracy, models, watch
+from . import accuracy, models, ndf2, watch
 
 ACTIVE_ENGINE = os.environ.get("WADDELL_ENGINE", "ml_base")   # 2026-12-11: the trained model drives the morning call; "rules" = the station-rules fallback
 ML_ENGINES = {"ml_base": "base", "ml_band": "band", "ml_analog": "analog", "ml_plain": "plain"}
@@ -42,6 +45,34 @@ def summary(s):
     return out
 
 
+EARLY = os.environ.get("WADDELL_EARLY", "on")          # "off" goes back to the station rules before 9:15
+EARLY_WORDS = {
+    "early": ("Early call", "Early call from the 5am forecast. The 9:15 call adds live wind, pressure and fog readings."),
+    "last_night": ("Last night's call", "Last night's forecast for today. The early call updates it around 6:30am.")}
+
+
+def _early(s, now_pt, w2):
+    """Before the 9:15 call (or if it failed), today's call from the forecast alone. Returns the source used.
+
+    It never talks over live wind: if the station rules say it is already blowing, they keep the page."""
+    src, res = s.get("before_nine") or (None, None)
+    m = (res or {}).get("model") or {}
+    if EARLY != "on" or src not in EARLY_WORDS or not m.get("status") or res.get("date") != str(now_pt.date()) or w2.get("go_met"):
+        return "rules"
+    label, note = EARLY_WORDS[src]
+    words = HEADLINE[m["status"]]
+    for k in ("backtest_2026_may_aug", "if_condition"):
+        w2.pop(k, None)
+    w2.update(status=m["status"], chance_pct=m["chance"], engine=src, call_note=note,
+              headline=f"{label}: {words[0].lower()}{words[1:]} · {m['chance']}% chance",
+              chance_basis="trained on 6 summers, checked against real outcomes",
+              kind="Trained model, forecast only (6 summers of Bluff data)", accuracy=ndf2.record(m["variant"]))
+    if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":
+        s["status"], s["headline"] = w2["status"], w2["headline"]
+    s["active_engine"] = src
+    return src
+
+
 def apply(s, now_pt, engine=None):
     """If a trained engine is active and has today's call, it drives the WFM-2 day call in the morning window.
     Returns the engine actually used."""
@@ -52,15 +83,24 @@ def apply(s, now_pt, engine=None):
         return "rules"
     w2 = (s.get("models") or {}).get("WWF-WFM-2")
     r = ((s.get("summer_ml") or {}).get("models") or {}).get(ML_ENGINES[engine])
-    if not w2 or not r or w2.get("mode") == "winter":
+    if not w2 or w2.get("mode") == "winter":
         return "rules"
     mins = now_pt.hour * 60 + now_pt.minute
+    if mins < 9 * 60 + 15 or (not r and mins < 12 * 60 + 30):
+        return _early(s, now_pt, w2)
+    if not r:
+        return "rules"
     if not (9 * 60 + 15 <= mins < 12 * 60 + 30):
         return "rules"
     status = r["status"]
     head = HEADLINE[status] + (": eddy morning" if r.get("eddy") and status == "orange" else "")
     w2.update(status=status, chance_pct=r["chance"], headline=f"{head} · {r['chance']}% chance",
               chance_basis="trained model (6 summers), chance checked against real outcomes", engine=engine)
+    # The rules' own notes said "Not called yet" and, on a Half Moon Bay southerly, "14% of such days":
+    # neither belongs under a call that has been made.
+    w2["call_note"] = "Called at 9:15 from live readings and the latest forecast. Live wind takes over at 12:30."
+    if not r.get("eddy"):
+        w2.pop("if_condition", None)
     # The station-rule path set `backtest_2026_may_aug` on this same dict. Leaving it there
     # showed the fallback's 2026 figure under the trained model's call, attributed to the
     # wrong engine. Replace it with this engine's own generated figure.

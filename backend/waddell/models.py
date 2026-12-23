@@ -517,9 +517,9 @@ def ndf1(raw, base, now_pt, today_good, winter=False):
 
 
 def day_phase(now_pt):
-    """tomorrow: sunset → 7am (next-day forecast) · morning: 7–11am (prediction) · today: 11am → sunset (live)."""
-    sunset = sunset_pt(now_pt.date())
-    if now_pt >= sunset or now_pt.hour < 7:
+    """tomorrow: sunset → midnight (next-day forecast) · morning: midnight–11am (today's prediction) · today: 11am →
+    sunset (live). Until 2026-12-22 "tomorrow" ran to 7am, so the notes described the day after the one coming."""
+    if now_pt >= sunset_pt(now_pt.date()):
         return "tomorrow"
     return "morning" if now_pt.hour < 11 else "today"
 
@@ -527,7 +527,7 @@ def day_phase(now_pt):
 def default_model(now_pt):
     """NDF-1 leads from sunset to midnight only.
 
-    day_phase is "tomorrow" from sunset right through to 7am, which was fine while NDF-1 targeted
+    Until 2026-12-22 day_phase was "tomorrow" through to 7am, which was fine while NDF-1 targeted
     the upcoming session. Since 2026-12-21 it always targets tomorrow, so after midnight it is
     describing the day AFTER the one a rider is waking up for. From midnight the upcoming session
     is today, and today's model leads.

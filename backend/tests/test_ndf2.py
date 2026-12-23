@@ -274,7 +274,7 @@ def test_the_blend_is_the_average_and_steps_aside_without_visibility():
 
 
 @pytest.mark.skipif(ndf2._bundle() is None, reason="no bundle")
-def test_the_early_call_uses_the_5am_run_for_today_and_is_never_shown(monkeypatch):
+def test_the_early_call_uses_the_5am_run_for_today(monkeypatch):
     seen = {}
     monkeypatch.setattr(ndf2, "fetch_run", lambda d, issued: (seen.update(d=d, issued=issued), eve())[1])
     state = {}
@@ -282,5 +282,7 @@ def test_the_early_call_uses_the_5am_run_for_today_and_is_never_shown(monkeypatc
     r = ndf2.run_early(datetime.datetime(2026, 7, 14, 6, 30, tzinfo=PT), state=state)
     assert seen["d"] == datetime.date(2026, 7, 14) and seen["issued"].hour == 12
     assert r["model"]["variant"] == "early" and state["early"]["complete"]
-    for name in ("index.html", "classic.html", "blocks.js"):
-        assert "s.early" not in open(os.path.join(WEB, name)).read()
+    # before it lands, last night's run for the same day answers
+    src, r = ndf2.before_nine(datetime.datetime(2026, 7, 14, 1, 0, tzinfo=PT), state={})
+    assert src == "last_night" and r["date"] == "2026-07-14" and seen["issued"].hour == 0
+    assert ndf2.before_nine(datetime.datetime(2026, 7, 14, 6, 30, tzinfo=PT), state={})[0] == "early"

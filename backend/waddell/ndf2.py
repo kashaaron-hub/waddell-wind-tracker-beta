@@ -219,10 +219,35 @@ def run(now_pt, target=None, state=None):
 
 
 def run_early(now_pt, state=None):
-    """BACKGROUND ONLY: today's call from the 5am run, before any 9am reading exists. Logged, never shown.
-
-    Held out it decides 88% of days with 94.6% of greens right, level with the 9am model. Showing it is
-    the user's decision."""
+    """Today's call from the 5am run, before any 9am reading exists. Leads the page until the 9:15 call
+    (user, 2026-12-22). Held out it decides 88% of days with 94.6% of greens right; of 417 early greens on
+    past days the 9:15 call kept 377, made 37 undecided and turned 3 red."""
     d = now_pt.date()
     issued = datetime(d.year, d.month, d.day, 9, tzinfo=PT).astimezone(timezone.utc) - timedelta(hours=4)
     return _call(now_pt, d, issued, "early", "early", state)
+
+
+def run_last_night(now_pt, state=None):
+    """Last evening's NDF-2 call, now about TODAY: covers midnight until the 5am run lands (about 6:30)."""
+    d = now_pt.date()
+    return _call(now_pt, d, datetime(d.year, d.month, d.day, 0, tzinfo=timezone.utc), None, "last_night", state)
+
+
+def before_nine(now_pt, state=None):
+    """(source, result) for today's call before 9:15: the early call, else last night's, else (None, early)."""
+    early = run_early(now_pt, state=state)
+    if (early.get("model") or {}).get("status"):
+        return "early", early
+    if (now_pt.hour, now_pt.minute) >= (12, 30):      # nothing reads it after midday; do not keep fetching
+        return None, early
+    last = run_last_night(now_pt, state=state)
+    return ("last_night", last) if (last.get("model") or {}).get("status") else (None, early)
+
+
+def record(variant):
+    """Held-out track record in one sentence, in the same words as accuracy.line()."""
+    f = (((_bundle() or {}).get("variants") or {}).get(variant) or {}).get("test")
+    if not f:
+        return None
+    return (f"6 seasons, all days: {f['green_right'] * 100:.0f}% of greens were right · misses "
+            f"{f['red_miss'] * 100:.0f}% of good days · decides {f['decided'] * 100:.0f}% of days.")

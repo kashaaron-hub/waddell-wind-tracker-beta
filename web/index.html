@@ -224,7 +224,8 @@ function render(s, source) {
   $("headline").textContent = s.headline;
   const nxt = s.go_met ? "All go-time checks pass" : s.standby_met ? "Standby checks pass, waiting on go-time checks"
             : ((s.checks || []).filter(c => !c.passes).map(c => c.label).join(" · ") || "");
-  $("reasons").replaceChildren(...[`${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt]
+  const call = (s.models || {})[s.default_model] || {};
+  $("reasons").replaceChildren(...[call.engine ? call.call_note : "", `${s.season[0].toUpperCase() + s.season.slice(1)} rules · ${s.phase === "off-hours" ? "off-hours" : s.phase + " window"}`, nxt]
     .filter(Boolean).map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
   const stale = Date.now() - new Date(s.generated_at) > 45 * 60000;
   $("meta").textContent = source === "cache" ? "Offline — last reading " + ago(s.generated_at) : "Updated " + ago(s.generated_at);
@@ -306,7 +307,7 @@ function render(s, source) {
 /* Today / Tomorrow tabs (user, 2026-12-21: the split is by EPISTEMIC STATE -- today updates in
  * real time, tomorrow is settled until tonight -- not by time horizon).
  *
- * The default follows the day, not a fixed clock: `day_phase` is "tomorrow" from sunset to 7am
+ * The default follows the day, not a fixed clock: `day_phase` is "tomorrow" from sunset to midnight
  * (models.day_phase), and sunset moves ~7:30pm midsummer to ~6:30pm in September. An explicit tap
  * wins for the rest of the visit, so the page never argues with the rider.
  *
@@ -378,7 +379,7 @@ function renderTomorrow(s, models) {
     $("tchk").append(n);
   }
   // follow the day unless the rider has chosen a tab in this visit
-  // Tomorrow leads from sunset to midnight only. day_phase stays "tomorrow" until 7am, but after
+  // Tomorrow leads from sunset to midnight only. day_phase used to stay "tomorrow" until 7am, and after
   // midnight the session a rider is waking up for is TODAY, and NDF-1 (always tomorrow since
   // 2026-12-21) would be showing the day after it. s.sunset is today's sunset, so the comparison
   // is false again once the date rolls over.
