@@ -27,6 +27,10 @@ on:
         description: Heights, temperatures and winds aloft from the ocean to Utah (850/700/500 mb) -> _wide file
         type: boolean
         default: false
+      late:
+        description: Only the 5-7pm forecast hours -> _late file (needs lag)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -43,7 +47,7 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Pull HRRR values
         working-directory: backend
-        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }} ${{ inputs.levels && '--levels' || '' }} ${{ inputs.extra && '--extra' || '' }} ${{ inputs.wide && '--wide' || '' }}
+        run: python hrrr_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}' --lag ${{ inputs.lag }} ${{ inputs.levels && '--levels' || '' }} ${{ inputs.extra && '--extra' || '' }} ${{ inputs.wide && '--wide' || '' }} ${{ inputs.late && '--late' || '' }}
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}

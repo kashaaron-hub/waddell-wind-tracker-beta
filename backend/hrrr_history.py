@@ -276,12 +276,18 @@ def main():
                          "pressure, precip rate. Writes a _x file so the existing export is kept "
                          "for the four-field regression check.")
     ap.add_argument("--wide", action="store_true", help="heights, temperatures and winds aloft at the WIDE points -> _wide file")
+    ap.add_argument("--late", action="store_true", help="only the 5, 6 and 7pm forecast hours (the 13-16 export stops at 4pm) -> _late file")
     a = ap.parse_args()
     if a.wide:
         a.levels = "wide"; POINTS.clear(); POINTS.update(WIDE); LEVELS[:] = WIDE_LEVELS
+    if a.late and not a.lag:
+        ap.error("--late needs --lag (5-7pm from the run that is out at the morning call)")
     d0, d1 = date.fromisoformat(f"{a.year}-{a.start}"), date.fromisoformat(f"{a.year}-{a.end}")
     jobs, d = [], d0
     while d <= d1:
+        if a.late:
+            run = day_jobs(d, a.lag)[0][2]
+            jobs += [(d, "late", run, h + a.lag, a.levels, a.extra) for h in (8, 9, 10)]; d += timedelta(days=1); continue
         jobs += [j + (a.levels, a.extra) for j in day_jobs(d, a.lag) if not a.wide or j[3] - a.lag in (0, 4, 7)]; d += timedelta(days=1)
     rows = []
     with ThreadPoolExecutor(max_workers=12) as ex:
@@ -291,7 +297,7 @@ def main():
                 print(f"{i}/{len(jobs)} files, {len(rows)} rows", flush=True)
     os.makedirs("export", exist_ok=True)
     rows.sort(key=lambda r: (r["date"], r["kind"], r["valid_pt"], r["point"]))
-    name = f"export/{a.year}{a.tag}_hrrr{'_wide' if a.wide else '_prs' if a.levels else ''}{'_x' if a.extra else ''}.csv"
+    name = f"export/{a.year}{a.tag}_hrrr{'_wide' if a.wide else '_prs' if a.levels else ''}{'_x' if a.extra else ''}{'_late' if a.late else ''}.csv"
     with open(name, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["date"]); w.writeheader(); w.writerows(rows)
     print(f"wrote {len(rows)} rows to {name}")
