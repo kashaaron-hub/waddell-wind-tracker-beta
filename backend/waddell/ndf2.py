@@ -236,11 +236,13 @@ def run_last_night(now_pt, state=None):
 def before_nine(now_pt, state=None):
     """(source, result) for today's call before 9:15: the early call, else last night's, else (None, early)."""
     early = run_early(now_pt, state=state)
-    if (early.get("model") or {}).get("status"):
-        return "early", early
+    called = (early.get("model") or {}).get("status")
     if (now_pt.hour, now_pt.minute) >= (12, 30):      # nothing reads it after midday; do not keep fetching
-        return None, early
+        return ("early", early) if called else (None, early)
     last = run_last_night(now_pt, state=state)
+    if called:                                        # its job is to confirm last night's call, so carry that along
+        lm = last.get("model") or {}
+        return "early", {**early, "last_night": {k: lm.get(k) for k in ("status", "chance")} if lm.get("status") else None}
     return ("last_night", last) if (last.get("model") or {}).get("status") else (None, early)
 
 

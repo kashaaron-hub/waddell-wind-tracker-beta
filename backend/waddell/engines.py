@@ -47,8 +47,29 @@ def summary(s):
 
 EARLY = os.environ.get("WADDELL_EARLY", "on")          # "off" goes back to the station rules before 9:15
 EARLY_WORDS = {
-    "early": ("Early call", "Early call from the 5am forecast. The 9:15 call adds live wind, pressure and fog readings."),
+    "early": ("Early call", "From the 5am forecast. The 9:15 call adds live wind, pressure and fog readings."),
     "last_night": ("Last night's call", "Last night's forecast for today. The early call updates it around 6:30am.")}
+
+
+def confirm(last, now):
+    """(headline words, sentence) comparing the early call with last night's; the words are None when the usual
+    ones will do. User, 2026-12-22: the early call is there "to confirm overnight forecast is still looking good"."""
+    if not last:
+        return None, None
+    was, is_, move = last["status"], now["status"], f"last night {last['chance']}%, now {now['chance']}%"
+    if was == is_:
+        return {"green": ("Still looking good", f"Confirms last night's forecast ({move})."),
+                "orange": ("Still undecided", f"No clearer than last night ({move})."),
+                "red": ("Still unlikely", f"Same as last night's forecast ({move}).")}[is_]
+    rank = {"red": 0, "orange": 1, "green": 2}
+    up = rank[is_] > rank[was]
+    if (now["chance"] > last["chance"]) != up:          # the two calls have their own cutoffs, so these can disagree
+        better = weaker = "Updates"
+    else:
+        better, weaker = "Better than", "Weaker than"
+    if up:
+        return ("Now likely on today" if is_ == "green" else "Looking better, still undecided"), f"{better} last night's forecast ({move})."
+    return ("No longer likely" if is_ == "red" else "Less certain than last night"), f"{weaker} last night's forecast ({move})."
 
 
 def _early(s, now_pt, w2):
@@ -61,6 +82,10 @@ def _early(s, now_pt, w2):
         return "rules"
     label, note = EARLY_WORDS[src]
     words = HEADLINE[m["status"]]
+    if src == "early":
+        head, said = confirm(res.get("last_night"), m)
+        words = head or words
+        note = f"{said} {note}" if said else note
     for k in ("backtest_2026_may_aug", "if_condition"):
         w2.pop(k, None)
     w2.update(status=m["status"], chance_pct=m["chance"], engine=src, call_note=note,

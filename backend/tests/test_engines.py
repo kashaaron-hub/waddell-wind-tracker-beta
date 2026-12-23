@@ -111,3 +111,22 @@ def test_a_green_forecast_is_not_an_alert_that_it_is_blowing():
     assert monitor.alerts_wfm2(s, dict(fresh, stage1_fired=True), at(10, 30)) is None
     s["models"]["WWF-WFM-2"]["go_met"] = True
     assert monitor.alerts_wfm2(s, dict(fresh, stage1_fired=True), at(11))[0] == "stage2_fired"
+
+
+def test_the_early_call_says_whether_last_nights_forecast_still_holds():
+    want = {("green", "green"): "still looking good", ("green", "orange"): "less certain than last night", ("green", "red"): "no longer likely",
+            ("orange", "green"): "now likely on today", ("orange", "orange"): "still undecided", ("orange", "red"): "no longer likely",
+            ("red", "green"): "now likely on today", ("red", "orange"): "looking better, still undecided", ("red", "red"): "still unlikely"}
+    for (was, now), words in want.items():
+        s = _early(status=now, chance=70)
+        s["before_nine"][1]["last_night"] = {"status": was, "chance": 60}
+        ENG.apply(s, at(6, 45), "ml_base")
+        assert s["headline"] == f"Early call: {words} · 70% chance"
+        assert "last night 60%, now 70%" in s["models"]["WWF-WFM-2"]["call_note"]
+    s = _early()                                            # last night's run missing: the plain wording, no comparison
+    s["before_nine"][1]["last_night"] = None
+    ENG.apply(s, at(6, 45), "ml_base")
+    assert s["headline"] == "Early call: likely on today · 88% chance"
+    assert ENG.confirm({"status": "orange", "chance": 72}, {"status": "green", "chance": 70})[1].startswith("Updates last night's")
+    assert ENG.confirm({"status": "orange", "chance": 60}, {"status": "green", "chance": 80})[1].startswith("Better than last night's")
+    assert ENG.confirm({"status": "green", "chance": 80}, {"status": "orange", "chance": 60})[1].startswith("Weaker than last night's")
