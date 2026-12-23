@@ -84,6 +84,16 @@ EXTRA = {"pbl_off": ("pbl_ft", ("waddell_off",)), "pbl_coast": ("pbl_ft", ("wadd
          "vi_off": ("vis_mi", ("waddell_off", "b46012")), "vi_coast": ("vis_mi", ("waddell", "hmb"))}
 
 
+# Columns that stop being trustworthy when the `waddell` gridpoint alone drops out of the morning
+# run. Measured 2026-12-23 (training/partial_outage.py and the run doc): fed blanks for these the
+# full model's greens-right falls 94.7% -> 84.5% and it calls 79 bad days green instead of 23 --
+# silently, because the other 12 points are still there and nothing in the row looks wrong.
+# One definition, shared by summer_ml.hrrr_fallback (detection) and train_shadow (the stand-in).
+BEACH_COLS = ("me_waddell_nw_mean", "me_waddell_nw_max", "me_waddell_spd_mean",
+              "me_ridge_minus_beach", "me_sjc_minus_beach", "me_sac_minus_beach",
+              "me_band_diff", "mx_pbl_coast", "mx_so_coast", "mx_vi_coast")
+
+
 def extra_block(E):
     f = {}
     for nm, (key, pts) in EXTRA.items():

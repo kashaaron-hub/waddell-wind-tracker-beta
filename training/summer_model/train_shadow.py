@@ -15,8 +15,10 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.dirname(HERE), os.path.join(HERE, "..", "..", "backend")]
 from scoreboard import PARAMS, base_features, loyo, thresholds  # noqa: E402
+from waddell.ndf2 import BEACH_COLS  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "backend", "waddell", "summer_ml.joblib")
 BAND = ["band_ratio", "band_diff"]
@@ -43,7 +45,9 @@ def main():
     for name, cols, into in (("base", base, "variants"), ("band", base + BAND, "variants"),
                              ("plain", [c for c in base if not c.startswith("mx_")], "variants"),
                              ("no_morning_run", [c for c in base if c not in morning], "fallbacks"),
-                             ("no_hrrr", [c for c in base if c not in morning + ["h_eve_nw_mean"]], "fallbacks")):
+                             ("no_hrrr", [c for c in base if c not in morning + ["h_eve_nw_mean"]], "fallbacks"),
+                             # the beach gridpoint alone, keeping the other 12 (2026-12-23)
+                             ("no_beach_point", [c for c in base if c not in BEACH_COLS], "fallbacks")):
         l2, pr = PARAMS["l2_regularization"], loyo(df, cols)
         red, grn = thresholds(pr, g, miss=MISS, green=GREEN_RIGHT)
         # eddy days (southerly at Half Moon Bay airport or Monterey Bay buoy at 9am): the main red line misses ~30% of

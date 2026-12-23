@@ -372,6 +372,11 @@ def hrrr_fallback(feats):
     blanks for HRRR gets 70% of its greens right; a model trained without it gets 93-94%."""
     gone = lambda c: not isinstance(feats.get(c), (int, float)) or np.isnan(feats[c])
     if not (gone("h_fc_nw_mean") and gone("me_waddell_off_nw_mean")):
+        # The beach gridpoint can fail on its own while the other 12 points report. Nothing else
+        # notices: mx_*coast still average in Half Moon Bay, so the row looks complete. Measured
+        # 2026-12-23: left alone, the full model calls 79 bad days green instead of 23.
+        if gone("me_waddell_nw_mean"):
+            return "no_beach_point"
         return "no_extras" if any(gone("mx_" + k) for k in ndf2.EXTRA) else None
     return "no_hrrr" if gone("h_eve_nw_mean") else "no_morning_run"
 
