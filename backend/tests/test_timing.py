@@ -95,3 +95,17 @@ def test_tomorrows_south_card():
 def test_the_live_wiring_survives_an_empty_run():
     s = {"mode": "summer"}; monitor.attach_hybrid(s, {}, datetime(2026, 7, 1, 10, 0, tzinfo=models.PT)); assert s["timing"]["nine"] is None
     s = {"mode": "winter"}; monitor.attach_hybrid(s, {}, at(9)); assert not s.get("south_today")
+
+
+def test_the_9am_run_reaches_the_winter_and_south_calls(monkeypatch):
+    """Until 2026-12-23 11am the arrival check used the wrong key, so the 9am run was fetched and thrown away every time.
+    Goes through fetch_run itself, so the row labels are the real ones."""
+    import hrrr_history as HR
+    from waddell import ndf2
+    full = lambda fh: [{"kind": "eve", "valid_pt": ndf2.VTS[fh - 4], "point": p, **r} for (vt, p), r in grid(spd=22, deg=165).items() if vt == ndf2.VTS[fh - 4]]
+    monkeypatch.setattr(HR, "decode", lambda b: b); monkeypatch.setattr(HR, "rows_for", lambda v, d, kind, t: full(v)); monkeypatch.setattr(HR, "fetch", lambda run, fh, **k: fh)
+    st = {"last_night": {"date": "2026-12-20", "winter": HY.winter_block(grid(), "w0_")}}
+    s = {"mode": "winter"}; monitor.attach_hybrid(s, st, at(10, 30))
+    assert s["winter_today"]["kind"] == "day" and s["south_today"]["kind"] == "day" and st["winter9"]["date"] == "2026-12-20"
+    monkeypatch.setattr(HR, "fetch", lambda run, fh, **k: fh if fh < 7 else None)          # 4pm not out yet: keep waiting
+    st.pop("winter9"); s = {"mode": "winter"}; monitor.attach_hybrid(s, st, at(10, 30)); assert s["winter_today"]["kind"] == "evening" and "winter9" not in st

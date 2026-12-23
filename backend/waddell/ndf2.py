@@ -279,7 +279,7 @@ def run_nine_winter(now_pt, state=None):
     if now_pt.hour >= 16 or now_pt.astimezone(timezone.utc) - issued < LAND_AFTER:
         return None
     h = fetch_run(d, issued)
-    if any((h.get((str(d), vt, p)) or {}).get("spd_kt") is None for vt in VTS for p in ("waddell", "waddell_off")):
+    if any((h.get(("eve", vt, p)) or {}).get("spd_kt") is None for vt in VTS for p in ("waddell", "waddell_off")):
         return None
     b = {k: (None if v != v else float(v)) for k, v in hybrid.winter_block({(vt, p): r for (_, vt, p), r in h.items()}, "w9_").items()}
     if state is not None:
