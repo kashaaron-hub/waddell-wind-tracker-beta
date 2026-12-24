@@ -63,3 +63,51 @@ def test_widening_does_not_rescue_a_candidate_failing_elsewhere():
     small amount of decidedness AND gets worse on a real criterion still fails."""
     assert not verdict(frame(0.78, 0.77, miss_new=0.09), miss=0.06, green=0.94)[0]
     assert not verdict(frame(0.78, 0.77, green_new=0.80), miss=0.06, green=0.94)[0]
+
+
+# ---------------------------------------------------------------- red miss: flagged, never widened
+# Queued 2026-12-23 after the winter extras candidate failed on ONE good day out of 54, inside a
+# +/-3.7-point noise floor. The user's call was to leave the gate alone -- red miss is the accuracy
+# guarantee -- so this flag changes no verdict. It only stops that class of rejection being silent.
+from scoreboard import RED_MISS_NOISE  # noqa: E402
+
+
+def test_red_margin_rejection_still_fails():
+    """A hair over the bar must still FAIL. The flag is a note, not a gate."""
+    # bar = max(--miss, old red miss) = 0.06, so 0.065 is 0.5 points past it
+    passed, why = verdict(frame(miss=0.05, miss_new=0.065), miss=0.06, green=0.94)
+    assert not passed
+    assert why["on_red_margin"] is True
+    assert why["red_miss_over_bar"] == pytest.approx(0.005)
+
+
+def test_red_margin_not_flagged_when_well_past_the_noise():
+    passed, why = verdict(frame(miss=0.05, miss_new=0.09), miss=0.06, green=0.94)
+    assert not passed and why["on_red_margin"] is False
+
+
+def test_red_margin_not_flagged_when_red_miss_passes():
+    passed, why = verdict(frame(miss=0.05, miss_new=0.05), miss=0.06, green=0.94)
+    assert passed and why["on_red_margin"] is False
+    assert why["red_miss_over_bar"] <= 0
+
+
+def test_red_margin_not_flagged_when_something_else_also_fails():
+    """The flag says 'this rejection is one unresolvable day'. If greens or decidedness are also
+    gone, the candidate fails for reasons the sample CAN resolve, and the note would mislead."""
+    _, why = verdict(frame(miss=0.05, miss_new=0.065, green_new=0.80), miss=0.06, green=0.94)
+    assert why["on_red_margin"] is False
+    _, why = verdict(frame(0.78, 0.70, miss=0.05, miss_new=0.065), miss=0.06, green=0.94)
+    assert why["on_red_margin"] is False
+
+
+def test_red_noise_override_for_the_winter_arm():
+    """Winter's floor is +/-3.7 points, not 0.7: 54 good days in five winters cannot resolve it."""
+    _, why = verdict(frame(miss=0.05, miss_new=0.08), miss=0.06, green=0.94)
+    assert why["on_red_margin"] is False
+    _, why = verdict(frame(miss=0.05, miss_new=0.08), miss=0.06, green=0.94, red_noise=0.037)
+    assert why["on_red_margin"] is True
+
+
+def test_red_noise_default_matches_the_measured_summer_spread():
+    assert RED_MISS_NOISE == pytest.approx(0.007)

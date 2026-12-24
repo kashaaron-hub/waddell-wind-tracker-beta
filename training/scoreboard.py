@@ -46,6 +46,17 @@ PARAMS = dict(max_depth=4, learning_rate=0.05, max_iter=300,
 # visible rather than silent. Froude is NOT revived by this -- it died on the perturbation test.
 DECIDED_MARGIN = 0.02
 
+# Red miss is NOT widened, and must not be: it is the accuracy guarantee and one of the user's two
+# equal top priorities (2026-12-23, his call after the winter extras failed on one day out of 54).
+# But a rejection that falls inside the figure's own noise floor should not be invisible, so
+# verdict() reports on_red_margin=True when a candidate fails ONLY on red miss and the shortfall is
+# inside RED_MISS_NOISE. The flag changes no verdict -- it marks a rejection the sample cannot
+# resolve, so it can be re-measured when there is more truth rather than quietly retried.
+# Default is the SUMMER floor: a one-column null on f9_live.pkl spans red miss 5.4-6.8%
+# (12 seeds, 2026-12-22), i.e. +/-0.7 points about the null mean. The winter arm is far noisier
+# (+/-3.7 points on 54 good days in five winters); pass red_noise= explicitly when scoring winter.
+RED_MISS_NOISE = 0.007
+
 
 def base_features(df, exclude=()):
     return [c for c in df.columns
@@ -158,19 +169,26 @@ def compare(df, old_cols, new_cols, honest=True, miss=0.05, green=0.90):
     return out, ll
 
 
-def verdict(out, miss=0.05, green=0.90):
+def verdict(out, miss=0.05, green=0.90, red_noise=None):
     o = out[out.group == "overall"].set_index("model")
-    ok_miss = o.loc["new", "red_miss"] <= max(miss, o.loc["old", "red_miss"]) + 1e-9
+    red_bar = max(miss, o.loc["old", "red_miss"])
+    ok_miss = o.loc["new", "red_miss"] <= red_bar + 1e-9
     ok_green = o.loc["new", "green_right"] >= min(green, o.loc["old", "green_right"]) - 1e-9
     better = o.loc["new", "decided"] - o.loc["old", "decided"]
     on_margin = -DECIDED_MARGIN <= better < 0
+    red_over = float(o.loc["new", "red_miss"] - red_bar)
     years = out[out.group.str.startswith("year")].pivot(index="group", columns="model", values="right")
     held = (years["new"] >= years["old"] - 1e-9).mean()
     types = out[~out.group.str.startswith(("year", "overall"))].pivot(index="group", columns="model", values="right")
     worse = list(types.index[types["new"] < types["old"] - 0.01])
     passed = ok_miss and ok_green and better >= -DECIDED_MARGIN and held >= 0.6 and not worse
+    # Fails on red miss alone, by less than the figure's measured noise: the rejection stands
+    # (red miss is not widened), but it is a rejection the sample cannot resolve.
+    others_ok = ok_green and better >= -DECIDED_MARGIN and held >= 0.6 and not worse
+    on_red = (not ok_miss) and others_ok and 0 < red_over <= (RED_MISS_NOISE if red_noise is None else red_noise) + 1e-9
     return passed, dict(red_ok=ok_miss, green_ok=ok_green, decided_change=better,
                         on_decided_margin=bool(on_margin),
+                        red_miss_over_bar=red_over, on_red_margin=bool(on_red),
                         years_held=held, day_types_worse=worse)
 
 
@@ -225,6 +243,10 @@ def main():
     print(f"log loss old {ll[0]:.3f} new {ll[1]:.3f}")
     passed, why = verdict(out, miss=a.miss, green=a.green)
     print("PASS" if passed else "FAIL", why)
+    if why.get("on_red_margin"):
+        print(f"  NOTE: fails on red miss alone, by {why['red_miss_over_bar'] * 100:.2f} points, "
+              f"inside the measured noise floor ({RED_MISS_NOISE * 100:.1f} points). The rejection "
+              "stands; the sample cannot resolve it. Record it and re-measure with more truth.")
     if a.save:
         import datetime, os
         led = out.copy()
@@ -236,6 +258,7 @@ def main():
         led["n_features"] = [len(old) if m == "old" else len(new) for m in led.model]
         led["passed"] = passed
         led["on_decided_margin"] = why.get("on_decided_margin")
+        led["on_red_margin"] = why.get("on_red_margin")
         led.to_csv(a.save, mode="a", header=not os.path.exists(a.save), index=False)
         print(f"ledger += {len(led)} rows -> {a.save}")
 
