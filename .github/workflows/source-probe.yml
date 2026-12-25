@@ -20,7 +20,7 @@ on:
         description: past dates to test the NWS text archive on
         default: '2026-07-15,2025-08-08,2021-06-10'
       what:
-        description: stations | marine | inversion | sounding | both
+        description: stations | marine | inversion | sounding | pge | both
         default: 'both'
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Probe the stations
-        if: inputs.what != 'marine' && inputs.what != 'inversion' && inputs.what != 'sounding'
+        if: inputs.what != 'marine' && inputs.what != 'inversion' && inputs.what != 'sounding' && inputs.what != 'pge'
         run: python backend/station_probe.py --box '${{ inputs.box }}' --years '${{ inputs.years }}' --also '${{ inputs.also }}'
       - name: Probe sounding and pressure archives (for the marine_layer_ft repair)
         if: inputs.what == 'sounding'
@@ -42,5 +42,8 @@ jobs:
         if: inputs.what == 'inversion'
         run: python backend/inversion_probe.py
       - name: Probe the NWS marine forecast (live feed and text archive)
-        if: inputs.what != 'stations' && inputs.what != 'inversion' && inputs.what != 'sounding'
+        if: inputs.what != 'stations' && inputs.what != 'inversion' && inputs.what != 'sounding' && inputs.what != 'pge'
         run: python backend/marine_probe.py --dates '${{ inputs.marine_dates }}'
+      - name: Probe the PG&E Ano Nuevo wind station (069PG) for a free live feed
+        if: inputs.what == 'pge'
+        run: python backend/pge_probe.py
