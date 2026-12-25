@@ -20,6 +20,10 @@ on:
       tag:
         description: File-name suffix (w = winter)
         default: ''
+      list_zones:
+        description: Just print every zone id and name from one product, then stop
+        type: boolean
+        default: false
       require_zone:
         description: Fail the run if the product text does not confirm the zone by name
         type: boolean
@@ -39,8 +43,9 @@ jobs:
           python-version: '3.12'
       - name: Pull the forecasts
         working-directory: backend
-        run: python marine_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --zone '${{ inputs.zone }}' --tag '${{ inputs.tag }}' ${{ inputs.require_zone && '--require-zone' || '' }}
+        run: python marine_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --zone '${{ inputs.zone }}' --tag '${{ inputs.tag }}' ${{ inputs.require_zone && '--require-zone' || '' }} ${{ inputs.list_zones && '--list-zones' || '' }}
       - name: Save to the data branch (keeps existing files, retries on conflict)
+        if: inputs.list_zones != true
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/save_to_branch.sh data backend/export "marine ${{ inputs.year }}"
