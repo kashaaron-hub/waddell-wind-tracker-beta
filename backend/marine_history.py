@@ -43,7 +43,7 @@ RE_GUST = re.compile(r"gusts?\s+(?:up\s+)?to\s+(\d+)\s*kt", re.I)
 RE_SEAS = re.compile(r"\bSeas\s+(\d+)(?:\s+to\s+(\d+))?\s*ft", re.I)
 
 
-def get(url, timeout=90, tries=3):
+def get(url, timeout=45, tries=2):   # a bad day must not be able to eat minutes in retries
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers=UA)
@@ -117,9 +117,19 @@ def main():
 
     rows, stats = [], {"days": 0, "days_with_product": 0, "products": 0, "zone_found": 0,
                        "periods": 0, "wind_parsed": 0, "zone_names": {}}
-    d = d0
+    d, t0 = d0, time.time()
     while d <= d1:
         stats["days"] += 1
+        # Heartbeat. The first run of this had none and was unobservable for 35 minutes: the only
+        # output was on failure, so "still going" and "stuck" looked identical from outside.
+        if stats["days"] % 10 == 1:
+            el = time.time() - t0
+            done = stats["days"] - 1
+            rate = el / done if done else 0
+            left = (d1 - d).days
+            print(f"  [{d}] day {stats['days']}, {stats['products']} products, "
+                  f"{stats['zone_found']} zone blocks, {el / 60:.1f} min elapsed"
+                  + (f", ~{rate * left / 60:.0f} min left" if done else ""), flush=True)
         try:
             items = json.loads(get(LIST.format(cccc=a.cccc, d=d.isoformat())))
         except Exception as e:
