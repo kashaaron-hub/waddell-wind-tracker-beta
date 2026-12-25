@@ -104,11 +104,18 @@ def main():
     ap.add_argument("--end", default="09-30")
     ap.add_argument("--cccc", default="KMTR")
     ap.add_argument("--pil", default="CWFMTR")
+    # PZZ535 (Monterey Bay) is captured too, and NOT as a second guess at Waddell's zone -- it is
+    # the other half of a source-versus-sink pair. PZZ560 says whether clean NW is arriving on the
+    # outer coast; PZZ535 says whether a cyclonic eddy is spinning up inside the bay and pushing a
+    # southerly reversal north past Santa Cruz and Davenport. A NW/southerly SPLIT between them is
+    # the eddy signature, and it is the one thing WWF-NDF-2 is documented as unable to do: "no eddy
+    # red line, deliberately -- the evening before cannot observe tomorrow's eddy". A human
+    # forecaster writing both zones the night before can.
     # PZZ560 is the zone the user's notes describe and the one Waddell (37.096 N) sits in:
     # Pigeon Point is 37.18 N, so the beach is just inside its southern side. PZZ545 is the zone
     # immediately north and PZZ575 the same stretch 10-60 NM out; both are captured in the same
     # pass because fetching the products is the expensive part, not matching the blocks.
-    ap.add_argument("--zone", default="PZZ560,PZZ545,PZZ575",
+    ap.add_argument("--zone", default="PZZ560,PZZ545,PZZ575,PZZ535",
                     help="comma-separated NWS marine zones; the FIRST is the one confirmed by name")
     ap.add_argument("--tag", default="")
     ap.add_argument("--list-zones", action="store_true",

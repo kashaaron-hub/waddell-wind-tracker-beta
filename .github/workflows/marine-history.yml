@@ -16,7 +16,7 @@ on:
         default: '09-30'
       zone:
         description: NWS marine zone (PZZ560 = Pigeon Point to Point Pinos out to 10 NM, confirmed from the product text; first zone is the one checked by name)
-        default: 'PZZ560,PZZ545,PZZ575'
+        default: 'PZZ560,PZZ545,PZZ575,PZZ535'
       tag:
         description: File-name suffix (w = winter)
         default: ''
