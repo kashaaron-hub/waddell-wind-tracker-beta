@@ -104,7 +104,12 @@ def main():
     ap.add_argument("--end", default="09-30")
     ap.add_argument("--cccc", default="KMTR")
     ap.add_argument("--pil", default="CWFMTR")
-    ap.add_argument("--zone", default="PZZ535")
+    # PZZ560 is the zone the user's notes describe and the one Waddell (37.096 N) sits in:
+    # Pigeon Point is 37.18 N, so the beach is just inside its southern side. PZZ545 is the zone
+    # immediately north and PZZ575 the same stretch 10-60 NM out; both are captured in the same
+    # pass because fetching the products is the expensive part, not matching the blocks.
+    ap.add_argument("--zone", default="PZZ560,PZZ545,PZZ575",
+                    help="comma-separated NWS marine zones; the FIRST is the one confirmed by name")
     ap.add_argument("--tag", default="")
     ap.add_argument("--list-zones", action="store_true",
                     help="print every zone id and name in one product and stop. Run this FIRST: "
@@ -113,6 +118,8 @@ def main():
                     help="fail if the product text never confirms --zone by name")
     a = ap.parse_args()
 
+    zones = [z.strip() for z in a.zone.split(",") if z.strip()]
+    primary = zones[0]
     d0 = date(a.year, *map(int, a.start.split("-")))
     d1 = date(a.year, *map(int, a.end.split("-")))
     os.makedirs(OUT, exist_ok=True)
@@ -161,11 +168,12 @@ def main():
                 print(f"  {d} {pid} text FAILED: {type(e).__name__}", flush=True)
                 continue
             for ids, name, lines in zone_blocks(txt):
-                if a.zone not in ids:
+                if not any(z in ids for z in zones):
                     continue
                 stats["zone_found"] += 1
                 if name:
-                    stats["zone_names"][name] = stats["zone_names"].get(name, 0) + 1
+                    k = f"{ids} {name}"
+                    stats["zone_names"][k] = stats["zone_names"].get(k, 0) + 1
                 for pname, body in periods(lines):
                     stats["periods"] += 1
                     w, g, s = RE_WIND.search(body), RE_GUST.search(body), RE_SEAS.search(body)
@@ -189,17 +197,17 @@ def main():
         wr.writerows(rows)
 
     print(f"\n{a.year}: {stats['days']} days, {stats['days_with_product']} with a {a.pil}, "
-          f"{stats['products']} products, {a.zone} found in {stats['zone_found']}")
+          f"{stats['products']} products, {zones} found in {stats['zone_found']} blocks")
     print(f"  {stats['periods']} period lines, wind parsed on {stats['wind_parsed']} "
           f"({stats['wind_parsed'] / stats['periods'] * 100:.1f}%)" if stats["periods"] else "  no periods")
     print(f"  zone names seen: {stats['zone_names'] or 'NONE'}")
     print(f"  -> {path} ({len(rows)} rows)")
 
-    named = " ".join(stats["zone_names"]).lower()
+    named = " ".join(k for k in stats["zone_names"] if k.startswith(primary)).lower()
     ok = any(w in named for w in ZONE_WORDS)
-    print(f"  zone name {'CONFIRMS' if ok else 'DOES NOT CONFIRM'} that {a.zone} covers Waddell")
+    print(f"  {primary} name {'CONFIRMS' if ok else 'DOES NOT CONFIRM'} it covers Waddell: {named!r}")
     if a.require_zone and not ok:
-        sys.exit(f"ABORT: {a.zone} never identified itself as a Pigeon Point-Point Pinos zone")
+        sys.exit(f"ABORT: {primary} never identified itself as a Pigeon Point-Point Pinos zone")
 
 
 if __name__ == "__main__":
