@@ -186,9 +186,16 @@ def verdict(out, miss=0.05, green=0.90, red_noise=None):
     # (red miss is not widened), but it is a rejection the sample cannot resolve.
     others_ok = ok_green and better >= -DECIDED_MARGIN and held >= 0.6 and not worse
     on_red = (not ok_miss) and others_ok and 0 < red_over <= (RED_MISS_NOISE if red_noise is None else red_noise) + 1e-9
+    # The red-miss bar is the LOOSER of the target and the baseline, which is right when the
+    # baseline is already over target and wrong when it is not: a candidate whose red miss rose a
+    # full point can still print PASS because it squeaked under `miss`. 2026-12-25: SFO-WMC did
+    # exactly that (5.0 -> 6.0% and PASS). The verdict is unchanged -- the bar is the user's -- but
+    # a rise in the figure that is one of his two equal top priorities must not be silent.
+    rose = float(o.loc["new", "red_miss"] - o.loc["old", "red_miss"])
     return passed, dict(red_ok=ok_miss, green_ok=ok_green, decided_change=better,
                         on_decided_margin=bool(on_margin),
                         red_miss_over_bar=red_over, on_red_margin=bool(on_red),
+                        red_miss_rose=rose if rose > 1e-9 else 0.0,
                         years_held=held, day_types_worse=worse)
 
 
@@ -243,6 +250,12 @@ def main():
     print(f"log loss old {ll[0]:.3f} new {ll[1]:.3f}")
     passed, why = verdict(out, miss=a.miss, green=a.green)
     print("PASS" if passed else "FAIL", why)
+    if passed and why.get("red_miss_rose"):
+        print(f"  NOTE: PASSES, but red miss ROSE by {why['red_miss_rose'] * 100:.2f} points "
+              f"({out[(out.group == 'overall') & (out.model == 'old')].red_miss.iloc[0] * 100:.2f}"
+              f" -> {out[(out.group == 'overall') & (out.model == 'new')].red_miss.iloc[0] * 100:.2f}%). "
+              "The bar is max(target, baseline), so a candidate can clear it while getting worse "
+              "on one of the two equal top priorities. Read the table, not the word PASS.")
     if why.get("on_red_margin"):
         print(f"  NOTE: fails on red miss alone, by {why['red_miss_over_bar'] * 100:.2f} points, "
               f"inside the measured noise floor ({RED_MISS_NOISE * 100:.1f} points). The rejection "

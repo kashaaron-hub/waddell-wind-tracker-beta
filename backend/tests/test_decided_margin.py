@@ -111,3 +111,21 @@ def test_red_noise_override_for_the_winter_arm():
 
 def test_red_noise_default_matches_the_measured_summer_spread():
     assert RED_MISS_NOISE == pytest.approx(0.007)
+
+
+def test_a_pass_whose_red_miss_rose_is_flagged():
+    """2026-12-25, SFO-WMC: red miss 5.0 -> 6.0% and the scoreboard still printed PASS.
+
+    The bar is max(target, baseline), which is right when the baseline is already over target and
+    wrong when it is not. The verdict stands (the bar is the user's); the rise must not be silent.
+    """
+    passed, why = verdict(frame(0.78, 0.79, miss=0.05, miss_new=0.0599), miss=0.06, green=0.94)
+    assert passed, "it really does clear the bar, which is the whole problem"
+    assert why["red_miss_rose"] == pytest.approx(0.0099, abs=1e-4)
+
+
+def test_no_flag_when_red_miss_holds_or_improves():
+    for new in (0.05, 0.04):
+        passed, why = verdict(frame(0.78, 0.79, miss=0.05, miss_new=new), miss=0.06, green=0.94)
+        assert passed
+        assert why["red_miss_rose"] == 0.0
