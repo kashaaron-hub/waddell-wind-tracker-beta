@@ -1,4 +1,4 @@
-name: Station Probe (what free sensors exist near Waddell)
+name: Source Probe (free sensors and the NWS marine forecast)
 
 # The dev workspace and WebFetch are both blocked from ndbc.noaa.gov, so this is the only place
 # the question can be answered. Read-only: it fetches NDBC's active-station list and checks each
@@ -16,6 +16,12 @@ on:
       also:
         description: extra station IDs to check whatever the box says
         default: 'PGPC1,SCXC1,46012'
+      marine_dates:
+        description: past dates to test the NWS text archive on
+        default: '2026-07-15,2025-08-08,2021-06-10'
+      what:
+        description: stations | marine | both
+        default: 'both'
 
 jobs:
   probe:
@@ -27,4 +33,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Probe the stations
+        if: inputs.what != 'marine'
         run: python backend/station_probe.py --box '${{ inputs.box }}' --years '${{ inputs.years }}' --also '${{ inputs.also }}'
+      - name: Probe the NWS marine forecast (live feed and text archive)
+        if: inputs.what != 'stations'
+        run: python backend/marine_probe.py --dates '${{ inputs.marine_dates }}'
