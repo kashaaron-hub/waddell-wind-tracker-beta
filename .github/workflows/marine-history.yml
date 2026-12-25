@@ -1,0 +1,46 @@
+name: Marine History (NWS human-written forecast archive)
+
+# Queue item 16a. Pulls the Monterey Coastal Waters Forecast for the Waddell zone out of Iowa
+# State's NWS text archive, so the human forecast can be scored against six seasons of Bluff truth
+# now rather than from April. api.weather.gov keeps no archive; IEM keeps the raw text.
+# Runs here because the workspace is blocked from mesonet.agron.iastate.edu.
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        default: '2026'
+      start:
+        default: '04-01'
+      end:
+        default: '09-30'
+      zone:
+        description: NWS marine zone (PZZ535 = Pigeon Point to Point Pinos, 10 nm -- confirmed from the text)
+        default: 'PZZ535'
+      tag:
+        description: File-name suffix (w = winter)
+        default: ''
+      require_zone:
+        description: Fail the run if the product text does not confirm the zone by name
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  marine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pull the forecasts
+        working-directory: backend
+        run: python marine_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --zone '${{ inputs.zone }}' --tag '${{ inputs.tag }}' ${{ inputs.require_zone && '--require-zone' || '' }}
+      - name: Save to the data branch (keeps existing files, retries on conflict)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/save_to_branch.sh data backend/export "marine ${{ inputs.year }}"
