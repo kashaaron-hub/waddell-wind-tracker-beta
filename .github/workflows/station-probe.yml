@@ -1,0 +1,30 @@
+name: Station Probe (what free sensors exist near Waddell)
+
+# The dev workspace and WebFetch are both blocked from ndbc.noaa.gov, so this is the only place
+# the question can be answered. Read-only: it fetches NDBC's active-station list and checks each
+# nearby station for a live wind feed and a per-year archive. Nothing is written to any branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      box:
+        description: lat_lo,lat_hi,lon_lo,lon_hi
+        default: '36.7,37.6,-122.9,-121.8'
+      years:
+        description: archive years to require
+        default: '2021-2026'
+      also:
+        description: extra station IDs to check whatever the box says
+        default: 'PGPC1,SCXC1,46012'
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Probe the stations
+        run: python backend/station_probe.py --box '${{ inputs.box }}' --years '${{ inputs.years }}' --also '${{ inputs.also }}'
