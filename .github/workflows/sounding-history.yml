@@ -1,0 +1,38 @@
+name: Sounding History (Oakland balloon + morning gradients)
+
+# Queue 16b. Two jobs in one pass: repair marine_layer_ft, which is a live input with a third of
+# its values set to a floor value, and supply six seasons of the two new candidates (SFO-WMC and
+# inversion strength). Runs here because the workspace is blocked from mesonet.agron.iastate.edu.
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        default: '2026'
+      start:
+        description: Mar 1 by default, so the winter model gets the shoulder too
+        default: '03-01'
+      end:
+        default: '09-30'
+      tag:
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  sounding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pull soundings and pressures
+        working-directory: backend
+        run: python sounding_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}'
+      - name: Save to the data branch (keeps existing files, retries on conflict)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/save_to_branch.sh data backend/export "morning ${{ inputs.year }}"
