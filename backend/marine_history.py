@@ -106,6 +106,9 @@ def main():
     ap.add_argument("--pil", default="CWFMTR")
     ap.add_argument("--zone", default="PZZ535")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--list-zones", action="store_true",
+                    help="print every zone id and name in one product and stop. Run this FIRST: "
+                         "PZZ535 was assumed to be Pigeon Point-Point Pinos and is Monterey Bay.")
     ap.add_argument("--require-zone", action="store_true",
                     help="fail if the product text never confirms --zone by name")
     a = ap.parse_args()
@@ -117,6 +120,16 @@ def main():
 
     rows, stats = [], {"days": 0, "days_with_product": 0, "products": 0, "zone_found": 0,
                        "periods": 0, "wind_parsed": 0, "zone_names": {}}
+    if a.list_zones:
+        items = json.loads(get(LIST.format(cccc=a.cccc, d=d0.isoformat())))
+        items = items.get("data", items) or []
+        pid = next(it["product_id"] for it in items if (it.get("pil") or "").strip() == a.pil)
+        txt = get(TEXT.format(pid=pid))
+        print(f"zones in {pid}:")
+        for ids, name, lines in zone_blocks(txt):
+            print(f"  {ids:10s} {name!r:60s} {len(lines)} lines")
+        return
+
     d, t0 = d0, time.time()
     while d <= d1:
         stats["days"] += 1
