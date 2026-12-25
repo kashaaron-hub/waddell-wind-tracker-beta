@@ -24,6 +24,10 @@ on:
         description: Just print every zone id and name from one product, then stop
         type: boolean
         default: false
+      afd:
+        description: Also save the Area Forecast Discussion (forecasters' reasoning on eddies and marine-layer mixing)
+        type: boolean
+        default: true
       require_zone:
         description: Fail the run if the product text does not confirm the zone by name
         type: boolean
@@ -43,7 +47,7 @@ jobs:
           python-version: '3.12'
       - name: Pull the forecasts
         working-directory: backend
-        run: python marine_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --zone '${{ inputs.zone }}' --tag '${{ inputs.tag }}' ${{ inputs.require_zone && '--require-zone' || '' }} ${{ inputs.list_zones && '--list-zones' || '' }}
+        run: python marine_history.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --zone '${{ inputs.zone }}' --tag '${{ inputs.tag }}' ${{ inputs.require_zone && '--require-zone' || '' }} ${{ inputs.list_zones && '--list-zones' || '' }} ${{ inputs.afd && '--afd' || '' }}
       - name: Save to the data branch (keeps existing files, retries on conflict)
         if: inputs.list_zones != true
         env:

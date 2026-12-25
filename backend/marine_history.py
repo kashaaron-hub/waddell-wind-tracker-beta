@@ -118,6 +118,15 @@ def main():
     ap.add_argument("--zone", default="PZZ560,PZZ545,PZZ575,PZZ535",
                     help="comma-separated NWS marine zones; the FIRST is the one confirmed by name")
     ap.add_argument("--tag", default="")
+    # The Area Forecast Discussion is the forecasters' own reasoning, and the user's notes point at
+    # exactly the part that matters here: the Monterey AFD says when a marine-layer eddy is expected
+    # and whether a shallow NW jet will stay offshore or mix down to the beaches. That is the
+    # mechanism the 12-19 miss anatomy concluded is ABSENT from our inputs, stated in words by
+    # someone who looked at it. Captured raw now and parsed later: free text to features is a much
+    # harder job than reading "NW wind 15 to 20 kt", and re-fetching six seasons later would cost
+    # another three hours. Stored in its own file, never mixed into the zone rows.
+    ap.add_argument("--afd", action="store_true", help="also save the Area Forecast Discussion text")
+    ap.add_argument("--afd-pil", default="AFDMTR")
     ap.add_argument("--list-zones", action="store_true",
                     help="print every zone id and name in one product and stop. Run this FIRST: "
                          "PZZ535 was assumed to be Pigeon Point-Point Pinos and is Monterey Bay.")
@@ -132,7 +141,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"{a.year}_marine{a.tag}.csv")
 
-    rows, stats = [], {"days": 0, "days_with_product": 0, "products": 0, "zone_found": 0,
+    rows, afd, stats = [], [], {"afd": 0, "days": 0, "days_with_product": 0, "products": 0, "zone_found": 0,
                        "periods": 0, "wind_parsed": 0, "zone_names": {}}
     if a.list_zones:
         items = json.loads(get(LIST.format(cccc=a.cccc, d=d0.isoformat())))
@@ -164,6 +173,15 @@ def main():
             d += timedelta(days=1)
             continue
         items = items.get("data", items) or []
+        if a.afd:
+            for it in items:
+                if (it.get("pil") or "").strip() == a.afd_pil:
+                    try:
+                        afd.append({"date": d.isoformat(), "product_id": it["product_id"],
+                                    "text": get(TEXT.format(pid=it["product_id"]))})
+                        stats["afd"] += 1
+                    except Exception as e:
+                        print(f"  {d} AFD {it['product_id']} FAILED: {type(e).__name__}", flush=True)
         pids = [it.get("product_id") for it in items if (it.get("pil") or "").strip() == a.pil]
         if pids:
             stats["days_with_product"] += 1
@@ -202,6 +220,15 @@ def main():
                              "kt_hi", "gust_kt", "seas_lo", "seas_hi", "text"])
         wr.writeheader()
         wr.writerows(rows)
+
+    if a.afd:
+        apath = os.path.join(OUT, f"{a.year}_afd{a.tag}.csv")
+        with open(apath, "w", newline="") as f:
+            wr = csv.DictWriter(f, fieldnames=["date", "product_id", "text"])
+            wr.writeheader()
+            wr.writerows(afd)
+        ndays = len({r["date"] for r in afd})
+        print(f"  AFD: {stats['afd']} products on {ndays} days -> {apath}")
 
     print(f"\n{a.year}: {stats['days']} days, {stats['days_with_product']} with a {a.pil}, "
           f"{stats['products']} products, {zones} found in {stats['zone_found']} blocks")
