@@ -21,8 +21,9 @@ Definitions follow the user's Sheet exactly, so the two extractions are comparab
 THE STATUS IS A COLUMN, NOT A BLANK. A surface inversion is a state, not a missing measurement,
 and the current column's whole fault is conflating the two.
 
-Pressures are read a few minutes before 5am and 8am Pacific. 2pm is deliberately NOT exported:
-the user's own note calls it hindsight, and a morning call must never see it.
+Pressures are read a few minutes before 5am, 8am and 8pm Pacific. 2pm is deliberately NOT
+exported: the user's own note calls it hindsight, and a morning call must never see it. The 8pm
+set is for the evening-before call and is dated to the day it was MEASURED, not the day forecast.
 
     python backend/sounding_history.py --year 2026 --start 04-01 --end 09-30
 """
@@ -180,7 +181,12 @@ def main():
         r = {"date": d.isoformat(), "sounding": st, "sounding_utc": ts.isoformat() if ts else "",
              "main_inversion_base_ft": mb, "main_inversion_top_ft": mt,
              "inversion_strength_c": sc, "lowest_inversion_base_ft": lb}
-        for hour, lab in ((5, "5am"), (8, "8am")):
+        # 8pm is for the EVENING-BEFORE call, added 2026-12-25. WWF-NDF-2 is issued about then and
+        # takes every input from the day-before 00Z HRRR, so it has no pressure observation at all;
+        # the 8pm gradients are on hand at issue time and are NOT same-day information for the day
+        # being forecast. The row they land on is the day the readings were taken, so a consumer
+        # predicting tomorrow must read them off YESTERDAY's row. 2pm is still deliberately absent.
+        for hour, lab in ((5, "5am"), (8, "8am"), (20, "8pm")):
             p = {s: at_hour(press, s, d, hour) for s in sts}
             def diff(x, y):
                 return None if p.get(x) is None or p.get(y) is None else round(p[x] - p[y], 2)
@@ -203,7 +209,7 @@ def main():
     print(f"  surface-inversion share {c['surface inversion'] / n:.3f} "
           f"(the user's 2026 extraction: 0.117; our broken column's <=50ft share: 0.23-0.44)")
     for k in ("lowest_inversion_base_ft", "inversion_strength_c", "sfo_wmc_5am_mb", "sfo_wmc_8am_mb",
-              "sfo_sac_8am_mb", "sfo_smf_8am_mb", "acv_sfo_8am_mb"):
+              "sfo_sac_8am_mb", "sfo_smf_8am_mb", "acv_sfo_8am_mb", "acv_sfo_8pm_mb", "sfo_wmc_8pm_mb"):
         print(f"  {k:26s} present on {sum(1 for r in rows if r[k] is not None) / n:.3f}")
 
 
