@@ -67,3 +67,42 @@ def test_damage_to_previously_correct_days_cannot_be_hidden():
     none = arr(*([False] * 6))
     led = hard_day_ledger(good, base_red, none, new_red, none)
     assert led["fixed_missed"] == 2 and led["new_missed"] == 4 and led["net"] == -2
+
+
+# --- The OUTSIDE verdict can be earned by doing less damage rather than by fixing days ---
+# Added 2026-12-26, after buoy 46092 recovered 0 of 24 missed goods and 0 of 23 wrong greens
+# and still printed "OUTSIDE the subset floor -- worth pursuing" (net -2 against a floor of
+# -12..-3). Noise nets are almost always negative, so beating the floor is not the same claim
+# as fixing anything. The verdict word is unchanged; only the reading of it is pinned.
+from subset_value import verdict_notes  # noqa: E402
+
+
+def test_an_outside_verdict_that_fixes_nothing_says_so():
+    led = {"fixed_missed": 0, "fixed_wrong": 0, "missed": 24, "wrong": 23, "net": -2}
+    notes = verdict_notes(led, outside=True)
+    assert notes and "fixes NOTHING" in notes[0]
+    assert "0 of 24 missed goods" in notes[0] and "0 of 23 wrong greens" in notes[0]
+
+
+def test_an_outside_verdict_with_a_non_positive_net_is_flagged_too():
+    """It recovered something, but gave back at least as much."""
+    led = {"fixed_missed": 2, "fixed_wrong": 0, "missed": 24, "wrong": 23, "net": -1}
+    notes = verdict_notes(led, outside=True)
+    assert notes and "no better" in notes[0]
+
+
+def test_a_real_recovery_outside_the_floor_gets_no_note():
+    led = {"fixed_missed": 4, "fixed_wrong": 2, "missed": 24, "wrong": 23, "net": 5}
+    assert verdict_notes(led, outside=True) == []
+
+
+def test_an_inside_verdict_is_never_annotated():
+    """INSIDE already says the hard days are not being recovered; a second note would be noise."""
+    led = {"fixed_missed": 0, "fixed_wrong": 0, "missed": 24, "wrong": 23, "net": -9}
+    assert verdict_notes(led, outside=False) == []
+
+
+def test_the_note_can_still_fire_on_a_candidate_that_fixes_nothing():
+    """Companion guard: a note that can never fire is not a guard (the 12-21 lesson)."""
+    led = {"fixed_missed": 0, "fixed_wrong": 0, "missed": 1, "wrong": 1, "net": 0}
+    assert verdict_notes(led, outside=True)

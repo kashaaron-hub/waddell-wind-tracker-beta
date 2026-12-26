@@ -60,6 +60,31 @@ def hard_day_ledger(good, base_red, base_grn, new_red, new_grn):
                        - new_missed.sum() - new_wrong.sum())}
 
 
+def verdict_notes(led, outside):
+    """Notes that qualify an OUTSIDE verdict. Returns a list of lines; the verdict never changes.
+
+    A candidate can clear the subset floor by BREAKING fewer clean days while fixing none of the
+    hard ones. Noise nets are almost always negative, so "better than noise" is not "fixes
+    anything". The North Pacific High did this on 2026-12-20 (4 missed goods recovered against a
+    noise range of 0-5 -- i.e. no more than noise), and buoy 46092 did it on 2026-12-26: 0 of 24
+    missed goods and 0 of 23 wrong greens, net -2 against a floor of -12..-3, printed OUTSIDE.
+    Same family as the scoreboard's `red_miss_rose` (2026-12-25): the word stays, the misreading
+    does not.
+    """
+    if not outside:
+        return []
+    if led["fixed_missed"] == 0 and led["fixed_wrong"] == 0:
+        return [f"  NOTE: it fixes NOTHING -- 0 of {led['missed']} missed goods and "
+                f"0 of {led['wrong']} wrong greens recovered. It clears the floor only by "
+                f"creating fewer new errors than a random column does, which is not a fix of "
+                f"the hard days."]
+    if led["net"] <= 0:
+        return [f"  NOTE: net is {led['net']:+d} -- the candidate leaves the hard days no better "
+                f"than it found them. It beats the floor because the floor is negative, which "
+                f"is a claim about damage avoided, not about days recovered."]
+    return []
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", required=True)
@@ -122,8 +147,11 @@ def main():
     z = (led["net"] - v.mean()) / v.std(ddof=1) if v.std(ddof=1) else float("nan")
     print(f"\nVERDICT on the hard days: candidate net {led['net']:+d}, "
           f"noise net {v.min():+d}..{v.max():+d} (mean {v.mean():+.2f}), z = {z:+.2f}")
-    print("OUTSIDE the subset floor -- worth pursuing" if led["net"] > v.max() else
+    outside = led["net"] > v.max()
+    print("OUTSIDE the subset floor -- worth pursuing" if outside else
           "INSIDE the subset floor -- the hard days are not being recovered either")
+    for note in verdict_notes(led, outside):
+        print(note)
 
 
 if __name__ == "__main__":
