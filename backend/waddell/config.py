@@ -75,3 +75,8 @@ WIND_DIR_MIN, WIND_DIR_MAX = DEFAULT_WIND_DIR
 # A buoy reading older than this is treated as missing rather than current. NDBC serves the last
 # good row indefinitely after a station fails (46012 froze 2026-12-15 and was still being used on 12-19).
 STALE_BUOY_H = 3.0
+
+# PG&E land stations beside Waddell, free on api.weather.gov with no token (probed 2026-12-25,
+# backend/pge_probe.py). LOGGED ONLY: no model, rule or page reads them. api.weather.gov keeps no
+# archive, so what is logged from now on is the only history there will be for the beta season.
+NEARBY_STATIONS = ["069PG", "229PG", "330PG"]      # Ano Nuevo, Last Chance Road, Swanton Road

@@ -110,6 +110,46 @@ def nws_obs(station):
         return None
 
 
+def parse_nearby_wind(payload):
+    """Newest wind reading from a station's recent observations: speed, direction, gust, time.
+
+    For the PG&E land stations beside Waddell (config.NEARBY_STATIONS). Logged only -- no model and
+    no call reads this. The newest record is not always complete, so each field takes the newest
+    non-null value, and `observed_at` is the time of the record the speed came from.
+    """
+    def kt(q):
+        v = (q or {}).get("value")
+        if v is None:
+            return None
+        return round(v / (1.852 if "km_h" in ((q or {}).get("unitCode") or "km_h") else 0.514444), 1)
+    out = {"speed_kt": None, "direction_deg": None, "gust_kt": None, "observed_at": None}
+    for feat in payload.get("features", []):
+        p = feat.get("properties", {})
+        if out["speed_kt"] is None and kt(p.get("windSpeed")) is not None:
+            out["speed_kt"] = kt(p.get("windSpeed"))
+            d = (p.get("windDirection") or {}).get("value")
+            out["direction_deg"] = None if d is None else round(d)
+            out["gust_kt"] = kt(p.get("windGust"))
+            out["observed_at"] = iso(p.get("timestamp"))
+            break
+    return out if out["speed_kt"] is not None else None
+
+
+def nearby_wind(stations):
+    """{station: reading or None}. Never raises: a dead station is a None, not a failed run."""
+    out = {}
+    for sid in stations:
+        try:
+            r = requests.get(f"https://api.weather.gov/stations/{sid}/observations?limit=6",
+                             headers={"User-Agent": C.USER_AGENT, "Accept": "application/geo+json"}, timeout=12)
+            r.raise_for_status()
+            out[sid] = parse_nearby_wind(r.json())
+        except Exception as e:
+            print(f"Nearby station {sid} failed: {e}")
+            out[sid] = None
+    return out
+
+
 # ---------------------------------------------------------------- NDBC
 MS_TO_KT = 1.94384
 

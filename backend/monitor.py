@@ -204,6 +204,9 @@ def history_record(s, now_pt):
             "later": s.get("later"), "winter_today": s.get("winter_today"), "winter_next": s.get("winter_next"),
             "timing": s.get("timing"), "south_today": s.get("south_today"), "south_next": s.get("south_next"),
             "second": ((((s.get("summer_ml") or {}).get("models") or {}).get("hybrid") or {}).get("second") or {}).get("raw"),
+            # [speed_kt, direction, gust_kt, observed_at] per nearby land station; None if it was down
+            "near": ({k: ([v.get("speed_kt"), v.get("direction_deg"), v.get("gust_kt"), v.get("observed_at")] if v else None)
+                      for k, v in nb.items()} if (nb := s.get("nearby")) else None),
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
@@ -279,6 +282,11 @@ def main():
         s["early"] = state.get("early") or s["before_nine"][1]
     except Exception as e:
         print(f"Evening model (NDF-2) failed, NDF-1 keeps the evening: {type(e).__name__}: {e}")
+    try:                     # PG&E stations beside Waddell: logged only, read by nothing (2026-12-25)
+        from waddell import sources as SRC, config as CFG
+        s["nearby"] = SRC.nearby_wind(CFG.NEARBY_STATIONS)
+    except Exception as e:
+        print(f"Nearby stations failed (logging only, nothing depends on it): {type(e).__name__}: {e}")
     attach_hybrid(s, state, now_pt)
     try:
         from waddell import engines as ENG2
