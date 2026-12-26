@@ -17,8 +17,11 @@ on:
         description: ASOS stations (comma list, no K)
         default: 'HAF,WVI,SFO,SAC,MRY,SQL,PAO,OAK'
       buoys:
-        description: NDBC buoys (comma list). 46059/46006 are the offshore barometers for the North Pacific High.
+        description: NDBC buoys (comma list). 46059/46006 are the offshore barometers for the North Pacific High; 46092 is MBARI M1, mid-Monterey Bay.
         default: '46012,46042,46026'
+      coops:
+        description: NOAA CO-OPS tide stations (comma list; blank for none)
+        default: '9413450,9414290,9413745'
 
 permissions:
   contents: write
@@ -38,6 +41,7 @@ jobs:
           NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
           ASOS: ${{ inputs.asos }}
           BUOYS: ${{ inputs.buoys }}
+          COOPS: ${{ inputs.coops }}
         run: python export_obs.py --year ${{ inputs.year }} --start ${{ inputs.start }} --end ${{ inputs.end }} --tag '${{ inputs.tag }}'
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:

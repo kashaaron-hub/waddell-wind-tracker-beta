@@ -6,6 +6,7 @@ Writes export/<year>_<station>.csv:
   ASOS/AWOS via Iowa State IEM (5-minute HF-METAR where available, plus routine/special reports):
     KHAF Half Moon Bay, KWVI Watsonville, KSFO, KSAC, KMRY, KSQL San Carlos, KPAO Palo Alto, KOAK
   NDBC buoys (historical stdmet, hourly): 46012 Half Moon Bay/Pigeon Pt, 46042 Monterey Bay, 46026 SF
+  Stations are selectable by the ASOS, BUOYS and COOPS environment variables (comma lists).
 """
 import argparse, csv, gzip, io, os
 from datetime import date
@@ -69,7 +70,11 @@ def buoy(bid, year, months):
     return rows
 
 
-COOPS = {"9413450": "Monterey", "9414290": "San Francisco", "9413745": "Santa Cruz"}
+_COOPS_ALL = {"9413450": "Monterey", "9414290": "San Francisco", "9413745": "Santa Cruz"}
+# Selectable like ASOS, so a buoy-only export (e.g. a new candidate buoy over six seasons)
+# does not refetch and rewrite tide-station files it has no reason to touch.
+COOPS = {k: v for k, v in _COOPS_ALL.items()
+         if k in [c for c in os.environ.get("COOPS", ",".join(_COOPS_ALL)).split(",") if c]}
 
 
 def coops(station, product, d0, d1):
