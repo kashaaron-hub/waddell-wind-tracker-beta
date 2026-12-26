@@ -1,0 +1,25 @@
+/* Shared block styles. ONE copy, loaded by every view.
+ *
+ * Why this file exists (2026-12-21): `index.html` and `next.html` each re-implemented the cards
+ * from scratch, and four of the five features shipped 2026-12-17..12-20 -- the nowcast panel, the
+ * track record line and the undecided-day watch block -- reached `index.html` only. Not by
+ * decision: there was simply nowhere shared to put them. A view count does not fix that; one
+ * renderer per block does.
+ *
+ * Copied verbatim out of index.html so that page's appearance does not change. Anything specific
+ * to one view stays in that view.
+ */
+.note.acc{margin-top:8px;padding-top:6px;border-top:1px solid var(--line);color:var(--fg)}
+.note.watch{margin-top:8px;padding:8px 10px;border-left:3px solid #d98324;background:light-dark(rgba(217,131,36,.09),rgba(217,131,36,.14));border-radius:4px;color:var(--ink)}
+.note.watch .d{color:var(--sub);font-size:.9em}
+.wtarget{display:flex;width:fit-content;align-items:baseline;gap:2px;margin:6px 0;padding:4px 10px;border-radius:999px;background:light-dark(#1f7a3d,#2e9d55);color:#fff;font-variant-numeric:tabular-nums}
+.wtarget b{font-size:1.15em}.wtarget span{opacity:.9;font-size:.9em}
+.st2{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 4px}.stat .lbl{font-size:12px;letter-spacing:.08em;opacity:.65;font-weight:700}.stat .big2{font-size:36px;font-weight:800;line-height:1.05}.stat .big2 small{font-size:16px;margin-left:2px;font-weight:700}.stat .sub{font-size:14px;opacity:.8}
+.nowcard .nowrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.nowcard .big{font-size:26px;line-height:1.15}.nowcard.green{border-left:6px solid var(--go)}.nowcard.mid{border-left:6px solid var(--mid)}.nowcard.red{border-left:6px solid #c0392b}
+.nowcard #nowRange{font-size:15px;color:#444}.nowcard .kite{font-size:20px;font-weight:700;margin-top:4px}
+.tm{border-left:6px solid var(--mid)}.tm.green{border-left-color:var(--go)}.tm.red{border-left-color:var(--no)}
+.notes h4{margin:12px 0 4px;font-size:14px;color:var(--sub)}
+.notes p{margin:6px 0}.notes ul{margin:4px 0;padding-left:18px}.notes li{margin:4px 0}
+.notes details{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.notes summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.notes .rev{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px}

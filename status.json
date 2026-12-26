@@ -1,0 +1,1239 @@
+{
+  "generated_at": "2026-12-26T13:45:45Z",
+  "status": "red",
+  "headline": "Unlikely today \u00b7 2% chance",
+  "season": "winter",
+  "phase": "off-hours",
+  "standby_met": null,
+  "go_met": false,
+  "checks": [
+    {
+      "id": "gradient",
+      "stage": "go",
+      "label": "SFO\u2212SAC gradient",
+      "ok": false,
+      "passes": false,
+      "detail": "-0.3 mb (\u22653.0)"
+    },
+    {
+      "id": "wind",
+      "stage": "go",
+      "label": "Beach wind",
+      "ok": null,
+      "passes": false,
+      "detail": "\u2014 kt (\u226514.5)"
+    },
+    {
+      "id": "direction",
+      "stage": "go",
+      "label": "Wind direction",
+      "ok": null,
+      "passes": false,
+      "detail": "\u2014\u00b0 (280\u2013345\u00b0)"
+    },
+    {
+      "id": "gusts",
+      "stage": "go",
+      "label": "Gust spread (winter)",
+      "ok": null,
+      "passes": true,
+      "detail": "\u2014 kt (\u22648.7)"
+    },
+    {
+      "id": "eddy",
+      "stage": "go",
+      "label": "No eddy",
+      "ok": true,
+      "passes": true,
+      "detail": "KWVI: 0.0 kt @ 0\u00b0"
+    }
+  ],
+  "reasons": [
+    "\u2717 SFO\u2212SAC gradient: -0.3 mb (\u22653.0)",
+    "\u2713 No eddy: KWVI: 0.0 kt @ 0\u00b0"
+  ],
+  "gradient": {
+    "sfo_mb": 1017.95,
+    "sac_mb": 1018.29,
+    "delta_mb": -0.34,
+    "threshold_mb": 3.0,
+    "met": false,
+    "acv_mry_mb": -11.18,
+    "observed_at": "2026-12-26T13:20:00Z"
+  },
+  "buoy": {
+    "speed_kt": null,
+    "gust_kt": null,
+    "direction_deg": null,
+    "trend_kt": 1.9,
+    "threshold_kt": 14.5,
+    "dir_range": [
+      280,
+      345
+    ],
+    "met": false,
+    "observed_at": "2026-12-15T23:00:00Z",
+    "age_h": 254.8,
+    "stale": true
+  },
+  "inversion": {
+    "coast_station": "KHAF",
+    "coast_temp_f": 59.0,
+    "coast_dewpoint_f": 59.0,
+    "mountain_station": "OAK balloon 2000 ft",
+    "mountain_temp_f": 48.2,
+    "delta_f": -10.8,
+    "present": false,
+    "fog_spread_f": 0.0,
+    "marine_layer_ft": 568,
+    "balloon_inversion_f": 0.4,
+    "balloon_valid": "2026-12-26T00:00:00Z"
+  },
+  "eddy": {
+    "detected": true,
+    "wfm1_detected": false,
+    "source": "KWVI",
+    "stations": [
+      {
+        "id": "KHAF",
+        "label": "Half Moon Bay",
+        "direction_deg": 180,
+        "speed_kt": 17.1,
+        "southerly": true
+      },
+      {
+        "id": "46042",
+        "label": "Monterey Bay buoy",
+        "direction_deg": 180,
+        "speed_kt": 23.3,
+        "southerly": true
+      },
+      {
+        "id": "KWVI",
+        "label": "Watsonville",
+        "direction_deg": 0,
+        "speed_kt": 0.0,
+        "southerly": false
+      }
+    ]
+  },
+  "models": {
+    "WWF-WFM-1": {
+      "id": "WWF-WFM-1",
+      "name": "WWF-WFM-1 Beta",
+      "kind": "Original 3-stage rules",
+      "status": "red",
+      "headline": "SFO\u2212SAC gradient not met",
+      "summary": "Pressure gradient, inversion, inland heat and eddy rules from the original tracker.",
+      "checks": [
+        {
+          "id": "gradient",
+          "stage": "go",
+          "label": "SFO\u2212SAC gradient",
+          "ok": false,
+          "passes": false,
+          "detail": "-0.3 mb (\u22653.0)"
+        },
+        {
+          "id": "wind",
+          "stage": "go",
+          "label": "Beach wind",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt (\u226514.5)"
+        },
+        {
+          "id": "direction",
+          "stage": "go",
+          "label": "Wind direction",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014\u00b0 (280\u2013345\u00b0)"
+        },
+        {
+          "id": "gusts",
+          "stage": "go",
+          "label": "Gust spread (winter)",
+          "ok": null,
+          "passes": true,
+          "detail": "\u2014 kt (\u22648.7)"
+        },
+        {
+          "id": "eddy",
+          "stage": "go",
+          "label": "No eddy",
+          "ok": true,
+          "passes": true,
+          "detail": "KWVI: 0.0 kt @ 0\u00b0"
+        }
+      ],
+      "go_met": false,
+      "standby_met": null,
+      "valid_until": "2026-12-26T16:57:45.706510-08:00",
+      "backtest_2026_may_aug": "9am call right 60% \u00b7 go alerts 18/18 right \u00b7 caught 31% of good days",
+      "chance_pct": 43,
+      "chance_basis": "45 of 104 similar 2026 mornings turned into a session"
+    },
+    "WWF-WFM-2": {
+      "id": "WWF-WFM-2",
+      "name": "WWF-WFM-2 Beta",
+      "kind": "Trained winter model",
+      "mode": "winter",
+      "untested": "Winter model is new: tested on five past winters, not yet on live days.",
+      "status": "red",
+      "headline": "Unlikely today \u00b7 2% chance",
+      "if_condition": "Pre-frontal south wind. Watch for the snap to WNW/NW with pressure rising: that's the clearing wind arriving at Waddell.",
+      "summary": "Chance of 2+ rideable hours of northwest clearing wind today, from the last evening forecast run.",
+      "checks": [
+        {
+          "id": "w_front",
+          "stage": "model",
+          "label": "Front has cleared (no southerly)",
+          "ok": false,
+          "passes": false,
+          "detail": "buoy 46026 27.2 kt @ 180\u00b0 \u00b7 Half Moon Bay 17.1 kt @ 180\u00b0"
+        },
+        {
+          "id": "w_dir",
+          "stage": "model",
+          "label": "Direction 285\u2013335\u00b0 (WNW\u2013NW)",
+          "ok": false,
+          "passes": false,
+          "detail": "180\u00b0"
+        },
+        {
+          "id": "w_speed",
+          "stage": "model",
+          "label": "Buoy \u2265 17 kt",
+          "ok": true,
+          "passes": true,
+          "detail": "27.2 kt"
+        },
+        {
+          "id": "w_gust",
+          "stage": "model",
+          "label": "Gusts \u2264 9 kt over average",
+          "ok": true,
+          "passes": true,
+          "detail": "gust 33.0 kt, spread 5.8 kt"
+        },
+        {
+          "id": "w_rebound",
+          "stage": "model",
+          "label": "Pressure rising \u2265 1.5 mb / 3 h (SFO)",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014"
+        },
+        {
+          "id": "w_cons",
+          "stage": "model",
+          "label": "A second station agrees it's NW",
+          "ok": false,
+          "passes": false,
+          "detail": "buoy 180\u00b0 \u00b7 Half Moon Bay 180\u00b0 \u00b7 Monterey 180\u00b0"
+        },
+        {
+          "id": "w_eddy",
+          "stage": "model",
+          "label": "Monterey Bay not southerly",
+          "ok": true,
+          "passes": true,
+          "detail": "46042 23.3 kt @ 180\u00b0"
+        }
+      ],
+      "go_met": false,
+      "bluff_estimate": null,
+      "eddy": false,
+      "go_window_end": "2026-12-26T16:57:45.706510-08:00",
+      "chance_pct": 2,
+      "engine": "winter",
+      "chance_basis": "trained on five winters",
+      "call_note": "Stations right now: Southerly: Waddell's off. Try inside Monterey Bay (Seabright / Twin Lakes / Rio Del Mar).",
+      "accuracy": "5 winters (Nov\u2013Feb): 15 of 19 greens right \u00b7 missed 3 of 54 good days \u00b7 yellow on 19% of days.",
+      "timing": null
+    },
+    "WWF-NDF-1": {
+      "id": "WWF-NDF-1",
+      "name": "WWF-NDF-1 Beta",
+      "kind": "Next-day forecast (evening), winter mode",
+      "mode": "winter",
+      "untested": "Winter mode: rules from rider knowledge, not yet tested against winter Bluff data",
+      "status": "red",
+      "headline": "Tomorrow: front still coming through",
+      "if_condition": null,
+      "forecast_date": "2026-12-27",
+      "summary": "Winter forecast for tomorrow: forecast southerly most of the day. Clearing winds are hard to time a day out; the morning call settles it.",
+      "checks": [
+        {
+          "id": "w_fc",
+          "stage": "model",
+          "label": "Forecast WNW\u2013NW \u2265 12 kt",
+          "ok": false,
+          "passes": false,
+          "detail": "forecast southerly most of the day"
+        }
+      ],
+      "check_back": "9:00 AM"
+    }
+  },
+  "mode": "winter",
+  "models_alt": {
+    "WWF-WFM-1": {
+      "id": "WWF-WFM-1",
+      "name": "WWF-WFM-1 Beta",
+      "kind": "Original 3-stage rules",
+      "status": "red",
+      "headline": "Inversion present failed",
+      "summary": "Pressure gradient, inversion, inland heat and eddy rules from the original tracker.",
+      "checks": [
+        {
+          "id": "preload",
+          "stage": "standby",
+          "label": "Pressure preload",
+          "ok": false,
+          "passes": false,
+          "detail": "SFO\u2212SAC -0.3 (\u22651.5) or ACV\u2212MRY -11.2 (\u22652.5) mb"
+        },
+        {
+          "id": "buoy_aligned",
+          "stage": "standby",
+          "label": "Buoy clocked NW",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt @ \u2014\u00b0 (\u226510 kt, 280\u2013335\u00b0)"
+        },
+        {
+          "id": "storm",
+          "stage": "standby",
+          "label": "No storm gusts",
+          "ok": null,
+          "passes": true,
+          "detail": "gust spread \u2014 kt (\u22649)"
+        },
+        {
+          "id": "inversion",
+          "stage": "standby",
+          "label": "Inversion present",
+          "ok": false,
+          "passes": false,
+          "detail": "OAK balloon 2000 ft 48.2\u00b0 \u2212 KHAF 59.0\u00b0 = -10.8\u00b0F"
+        },
+        {
+          "id": "fog",
+          "stage": "standby",
+          "label": "No fog lock",
+          "ok": false,
+          "passes": false,
+          "detail": "temp\u2212dew spread 0.0\u00b0F, inversion -10.8\u00b0F"
+        },
+        {
+          "id": "eddy",
+          "stage": "standby",
+          "label": "No eddy",
+          "ok": true,
+          "passes": true,
+          "detail": "KWVI: 0.0 kt @ 0\u00b0"
+        },
+        {
+          "id": "gradient",
+          "stage": "go",
+          "label": "SFO\u2212SAC gradient",
+          "ok": false,
+          "passes": false,
+          "detail": "-0.3 mb (\u22652.8)"
+        },
+        {
+          "id": "wind",
+          "stage": "go",
+          "label": "Beach wind",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt (\u226514.5)"
+        },
+        {
+          "id": "direction",
+          "stage": "go",
+          "label": "Wind direction",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014\u00b0 (280\u2013330\u00b0)"
+        },
+        {
+          "id": "eddy",
+          "stage": "go",
+          "label": "No eddy",
+          "ok": true,
+          "passes": true,
+          "detail": "KWVI: 0.0 kt @ 0\u00b0"
+        }
+      ],
+      "go_met": false,
+      "standby_met": false,
+      "valid_until": "2026-12-26T16:57:45.706510-08:00",
+      "backtest_2026_may_aug": "9am call right 60% \u00b7 go alerts 18/18 right \u00b7 caught 31% of good days",
+      "chance_pct": 43,
+      "chance_basis": "45 of 104 similar 2026 mornings turned into a session"
+    },
+    "WWF-WFM-2": {
+      "chance_pct": 8,
+      "chance_basis": "4 of 49 similar 2026 mornings turned into a session",
+      "id": "WWF-WFM-2",
+      "name": "WWF-WFM-2 Beta",
+      "kind": "Station model (buoys + Half Moon Bay)",
+      "status": "red",
+      "headline": "Eddy: southerly at Monterey Bay",
+      "zone_now": {
+        "zone": "none",
+        "label": "Not enough wind",
+        "avg_mph": 6,
+        "gust_mph": 11,
+        "lull_mph": 1,
+        "lully": false,
+        "measured_gust": false,
+        "kite": null
+      },
+      "call": null,
+      "next_call": {
+        "id": "morning",
+        "label": "Morning outlook",
+        "time": "9:00 AM"
+      },
+      "outlook": [
+        {
+          "window": "midday",
+          "label": "12\u20132",
+          "none": 95,
+          "light": 3,
+          "normal": 3,
+          "nuking": 0,
+          "rideable_pct": 5,
+          "likely": "none",
+          "likely_label": "Not enough wind"
+        },
+        {
+          "window": "afternoon",
+          "label": "2\u20135",
+          "none": 92,
+          "light": 3,
+          "normal": 4,
+          "nuking": 1,
+          "rideable_pct": 8,
+          "likely": "none",
+          "likely_label": "Not enough wind"
+        },
+        {
+          "window": "evening",
+          "label": "5\u2013sunset",
+          "none": 91,
+          "light": 4,
+          "normal": 4,
+          "nuking": 1,
+          "rideable_pct": 9,
+          "likely": "none",
+          "likely_label": "Not enough wind"
+        }
+      ],
+      "call_note": "Updates every 15 min until sunset; next call 9:00 AM. Waddell can change fast.",
+      "summary": "Morning: buoy 46012 \u2265 8 kt NW with no southerly at Half Moon Bay \u2192 likely on. Day: estimated Bluff wind from buoys + Half Moon Bay \u2265 14.5 kt \u2192 go.",
+      "checks": [
+        {
+          "id": "hmb_south",
+          "stage": "model",
+          "label": "Half Moon Bay not southerly",
+          "ok": false,
+          "passes": false,
+          "detail": "KHAF 17.1 kt @ 180\u00b0 (9am southerly: 14% of such days good, 2021\u201326)"
+        },
+        {
+          "id": "b42_south",
+          "stage": "model",
+          "label": "Monterey Bay buoy not southerly",
+          "ok": false,
+          "passes": false,
+          "detail": "46042 23.3 kt @ 180\u00b0"
+        },
+        {
+          "id": "buoy_nw",
+          "stage": "model",
+          "label": "Buoy 46012 \u2265 8 kt NW",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt @ \u2014\u00b0 (9am rule: right 74% of days, 2021\u201326 (46012 offline 2023\u201325))"
+        },
+        {
+          "id": "estimate",
+          "stage": "model",
+          "label": "Estimated Bluff \u2265 14.5 kt",
+          "ok": false,
+          "passes": false,
+          "detail": "\u2248 5.3 kt (6.1 mph) \u00b1 ~3 kt"
+        },
+        {
+          "id": "fog",
+          "stage": "model",
+          "label": "Coast clear of fog (satellite)",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014"
+        }
+      ],
+      "go_met": false,
+      "bluff_estimate": {
+        "mph": 6.1,
+        "kt": 5.3,
+        "sources": 1,
+        "typical_error_mph": 3.5,
+        "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"
+      },
+      "eddy": true,
+      "go_window_end": "2026-12-26T16:57:45.706510-08:00",
+      "accuracy": "6 seasons, all days: 97% of greens were right \u00b7 misses 56% of good days \u00b7 calls green on 15% of good days."
+    },
+    "WWF-NDF-1": {
+      "id": "WWF-NDF-1",
+      "name": "WWF-NDF-1 Beta",
+      "kind": "Next-day forecast (evening)",
+      "status": "red",
+      "headline": "Tomorrow: 5% chance",
+      "forecast_date": "2026-12-27",
+      "chance_pct": 5,
+      "needs_hourly_forecast": true,
+      "expected_peak_kt": null,
+      "expected_start": null,
+      "fog_clear_estimate": null,
+      "summary": "5% chance of \u2265 14.5 kt at the Bluff tomorrow. Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate.",
+      "checks": [
+        {
+          "id": "persistence",
+          "stage": "model",
+          "label": "Yesterday's session (today's not known yet)",
+          "ok": false,
+          "passes": false,
+          "detail": "good today \u2192 70% next day; bad today \u2192 30% (2021\u201326)"
+        },
+        {
+          "id": "season",
+          "stage": "model",
+          "label": "Season base rate",
+          "ok": false,
+          "passes": false,
+          "detail": "30% of December days were good"
+        },
+        {
+          "id": "forecast",
+          "stage": "model",
+          "label": "Forecast wind",
+          "ok": false,
+          "passes": false,
+          "detail": "forecast shows no NW wind"
+        }
+      ],
+      "check_back": "9:00 AM",
+      "windows": [
+        {
+          "window": "midday",
+          "label": "12\u20132",
+          "zone": "none",
+          "zone_label": "Not enough wind",
+          "avg_mph": 0,
+          "kite": null
+        },
+        {
+          "window": "afternoon",
+          "label": "2\u20135",
+          "zone": "none",
+          "zone_label": "Not enough wind",
+          "avg_mph": 0,
+          "kite": null
+        },
+        {
+          "window": "evening",
+          "label": "5\u2013sunset",
+          "zone": "none",
+          "zone_label": "Not enough wind",
+          "avg_mph": 0,
+          "kite": null
+        }
+      ],
+      "calibration": "Heuristic: persistence and season are measured over six seasons of Bluff data; forecast weighting not yet backtested."
+    }
+  },
+  "default_model": "WWF-WFM-2",
+  "sunset": "2026-12-26T16:57:45.706510-08:00",
+  "day_phase": "morning",
+  "surf": null,
+  "fog_now": null,
+  "hmb": {
+    "speed_kt": 17.1,
+    "direction_deg": 180,
+    "observed_at": "2026-12-26T12:35:00Z"
+  },
+  "tides": [
+    {
+      "time": "2026-12-26 00:42",
+      "height_ft": 4.0,
+      "type": "high"
+    },
+    {
+      "time": "2026-12-26 05:01",
+      "height_ft": 2.7,
+      "type": "low"
+    },
+    {
+      "time": "2026-12-26 11:05",
+      "height_ft": 6.2,
+      "type": "high"
+    },
+    {
+      "time": "2026-12-26 18:28",
+      "height_ft": -1.4,
+      "type": "low"
+    },
+    {
+      "time": "2026-12-27 01:29",
+      "height_ft": 4.2,
+      "type": "high"
+    },
+    {
+      "time": "2026-12-27 06:08",
+      "height_ft": 2.6,
+      "type": "low"
+    },
+    {
+      "time": "2026-12-27 12:00",
+      "height_ft": 5.6,
+      "type": "high"
+    },
+    {
+      "time": "2026-12-27 19:14",
+      "height_ft": -0.9,
+      "type": "low"
+    },
+    {
+      "time": "2026-12-28 02:16",
+      "height_ft": 4.4,
+      "type": "high"
+    }
+  ],
+  "swell": [
+    {
+      "id": "46214",
+      "name": "Point Reyes",
+      "height_ft": 13.8,
+      "period_s": 8.0,
+      "direction_deg": 197,
+      "trend_3h_ft": 1.7,
+      "distance_nm": 76,
+      "lead_h": 6.2,
+      "observed_at": "2026-12-26T12:56:00Z"
+    },
+    {
+      "id": "46026",
+      "name": "San Francisco",
+      "height_ft": 10.8,
+      "period_s": 7.0,
+      "direction_deg": 197,
+      "trend_3h_ft": 1.0,
+      "distance_nm": 48,
+      "lead_h": 4.5,
+      "observed_at": "2026-12-26T13:20:00Z"
+    },
+    {
+      "id": "46042",
+      "name": "Monterey Bay",
+      "height_ft": 10.2,
+      "period_s": 15.0,
+      "direction_deg": 283,
+      "trend_3h_ft": 0.7,
+      "distance_nm": 19,
+      "lead_h": null,
+      "observed_at": "2026-12-26T12:50:00Z"
+    }
+  ],
+  "tide_now": {
+    "height_ft": 2.8,
+    "rising": true,
+    "level": "low",
+    "favorable": false,
+    "next": {
+      "type": "high",
+      "time": "11:05",
+      "height_ft": 6.2
+    },
+    "note": "Low tide: the beach break dumps faster and the rocks are more exposed."
+  },
+  "surf_est": {
+    "low_ft": 4,
+    "high_ft": 6,
+    "size": "head high",
+    "buoy": "46026",
+    "buoy_ft": 10.8,
+    "period_s": 7.0,
+    "direction_deg": 197,
+    "note": "Rough estimate from buoy 46026 (10.8 ft @ 7 s); not yet checked against the beach."
+  },
+  "surf_warning": null,
+  "surf_call": null,
+  "alert_channel_url": "",
+  "show_tomorrow": false,
+  "bluff_estimate": null,
+  "now": null,
+  "now_feats": null,
+  "rules_status": "red",
+  "rules_headline": "SFO\u2212SAC gradient not met",
+  "forecast": {
+    "date": "2026-12-26",
+    "model": "NWS hourly forecast",
+    "hours": [
+      {
+        "hour": 8,
+        "wind_kt": 17.4,
+        "gust_kt": null,
+        "direction_deg": 180,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 9,
+        "wind_kt": 19.1,
+        "gust_kt": null,
+        "direction_deg": 180,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 10,
+        "wind_kt": 20.0,
+        "gust_kt": null,
+        "direction_deg": 180,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 11,
+        "wind_kt": 18.2,
+        "gust_kt": null,
+        "direction_deg": 202,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 12,
+        "wind_kt": 17.4,
+        "gust_kt": null,
+        "direction_deg": 202,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 13,
+        "wind_kt": 14.8,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 14,
+        "wind_kt": 13.0,
+        "gust_kt": null,
+        "direction_deg": 270,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 15,
+        "wind_kt": 8.7,
+        "gust_kt": null,
+        "direction_deg": 270,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 16,
+        "wind_kt": 6.1,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 17,
+        "wind_kt": 5.2,
+        "gust_kt": null,
+        "direction_deg": 338,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 18,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 19,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 0,
+        "gradient_mb": null,
+        "rideable": false
+      }
+    ],
+    "window": null,
+    "peak_wind_kt": 20.0,
+    "peak_gradient_mb": null
+  },
+  "forecast_next": {
+    "date": "2026-12-27",
+    "model": "NWS hourly forecast",
+    "hours": [
+      {
+        "hour": 8,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 90,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 9,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 90,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 10,
+        "wind_kt": 7.0,
+        "gust_kt": null,
+        "direction_deg": 112,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 11,
+        "wind_kt": 7.0,
+        "gust_kt": null,
+        "direction_deg": 112,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 12,
+        "wind_kt": 7.0,
+        "gust_kt": null,
+        "direction_deg": 112,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 13,
+        "wind_kt": 5.2,
+        "gust_kt": null,
+        "direction_deg": 135,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 14,
+        "wind_kt": 5.2,
+        "gust_kt": null,
+        "direction_deg": 135,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 15,
+        "wind_kt": 5.2,
+        "gust_kt": null,
+        "direction_deg": 135,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 16,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 158,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 17,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 158,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 18,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 158,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 19,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 158,
+        "gradient_mb": null,
+        "rideable": false
+      }
+    ],
+    "window": null,
+    "peak_wind_kt": 7.0,
+    "peak_gradient_mb": null
+  },
+  "missing_sources": [],
+  "summer_ml": null,
+  "summer_calls": {
+    "date": "2026-12-26",
+    "v": 9,
+    "calls": {}
+  },
+  "window_strength": null,
+  "ndf2": {
+    "date": "2026-12-27",
+    "v": 5,
+    "hrrr_run": "2026-12-27 00Z",
+    "complete": false,
+    "features_present": 0,
+    "features_total": 0,
+    "model": null,
+    "waiting": "the forecast run is not out yet"
+  },
+  "before_nine": [
+    "last_night",
+    {
+      "date": "2026-12-26",
+      "v": 5,
+      "hrrr_run": "2026-12-26 00Z",
+      "complete": true,
+      "features_present": 57,
+      "features_total": 57,
+      "model": {
+        "chance": 43,
+        "raw_chance": 32.6,
+        "status": "orange",
+        "missing": [],
+        "variant": "blend",
+        "avg": 0.4271
+      },
+      "features": {
+        "e_anonuevo_off_nw_mean": 9.299444843598298,
+        "e_anonuevo_off_nw_max": 10.825317547305485,
+        "e_anonuevo_off_spd_mean": 17.3,
+        "e_b46012_nw_mean": 11.633319962297328,
+        "e_b46012_nw_max": 16.533701170139086,
+        "e_b46012_spd_mean": 18.2,
+        "e_b46026_nw_mean": 11.956593306206276,
+        "e_b46026_nw_max": 18.98179093987535,
+        "e_b46026_spd_mean": 19.15,
+        "e_b46042_nw_mean": 11.115984589148775,
+        "e_b46042_nw_max": 13.467456368466522,
+        "e_b46042_spd_mean": 19.15,
+        "e_hmb_nw_mean": 6.18909112081104,
+        "e_hmb_nw_max": 11.01624903266698,
+        "e_hmb_spd_mean": 12.75,
+        "e_modesto_nw_mean": -1.3913048569265163,
+        "e_modesto_nw_max": 3.914350324295228,
+        "e_modesto_spd_mean": 5.5,
+        "e_ridge_nw_mean": 6.1454130940722465,
+        "e_ridge_nw_max": 6.524078171635287,
+        "e_ridge_spd_mean": 9.2,
+        "e_sac_nw_mean": -1.4036742681008632,
+        "e_sac_nw_max": 0.0785358289677762,
+        "e_sac_spd_mean": 5.85,
+        "e_salinas_nw_mean": 2.917586580541583,
+        "e_salinas_nw_max": 9.184308365543867,
+        "e_salinas_spd_mean": 8.075,
+        "e_sfo_nw_mean": 5.049201028702372,
+        "e_sfo_nw_max": 7.413467027592732,
+        "e_sfo_spd_mean": 11.15,
+        "e_sjc_nw_mean": 2.8477823268781757,
+        "e_sjc_nw_max": 5.111267264302675,
+        "e_sjc_spd_mean": 4.525,
+        "e_waddell_nw_mean": 10.192425172312564,
+        "e_waddell_nw_max": 12.397389476932197,
+        "e_waddell_spd_mean": 15.399999999999999,
+        "e_waddell_off_nw_mean": 9.830468465275711,
+        "e_waddell_off_nw_max": 12.008087262881407,
+        "e_waddell_off_spd_mean": 17.45,
+        "e_grad_off_sjc": 0.5,
+        "e_grad_off_sal": -1.1368683772161603e-13,
+        "e_grad_46012_mod": 0.22500000000013642,
+        "e_grad_sfo_sac": 0.35000000000002274,
+        "e_grad_46026_sjc": -0.6249999999998863,
+        "e_ridge_minus_beach": -3.9499999999999957,
+        "e_sjc_minus_beach": -1.6750000000000043,
+        "e_sac_minus_beach": -3.25,
+        "e_off_build": -8.000000000000002,
+        "e_band_diff": -2.0500000000000007,
+        "ex_pbl_off": 2013.5,
+        "ex_pbl_coast": 2483.75,
+        "ex_pbl_inland": 1916.375,
+        "ex_so_coast": 44.087500000000006,
+        "ex_so_inland": 56.125,
+        "ex_vi_off": 6.702500000000001,
+        "ex_vi_coast": 4.8775,
+        "doy": 360.0
+      },
+      "winter": {
+        "w0_e_anonuevo_off_nw_mean": 9.299444843598298,
+        "w0_e_anonuevo_off_nw_max": 10.825317547305485,
+        "w0_e_anonuevo_off_spd_mean": 17.3,
+        "w0_e_b46012_nw_mean": 11.633319962297328,
+        "w0_e_b46012_nw_max": 16.533701170139086,
+        "w0_e_b46012_spd_mean": 18.2,
+        "w0_e_b46026_nw_mean": 11.956593306206276,
+        "w0_e_b46026_nw_max": 18.98179093987535,
+        "w0_e_b46026_spd_mean": 19.15,
+        "w0_e_b46042_nw_mean": 11.115984589148775,
+        "w0_e_b46042_nw_max": 13.467456368466522,
+        "w0_e_b46042_spd_mean": 19.15,
+        "w0_e_hmb_nw_mean": 6.18909112081104,
+        "w0_e_hmb_nw_max": 11.01624903266698,
+        "w0_e_hmb_spd_mean": 12.75,
+        "w0_e_modesto_nw_mean": -1.3913048569265163,
+        "w0_e_modesto_nw_max": 3.914350324295228,
+        "w0_e_modesto_spd_mean": 5.5,
+        "w0_e_ridge_nw_mean": 6.1454130940722465,
+        "w0_e_ridge_nw_max": 6.524078171635287,
+        "w0_e_ridge_spd_mean": 9.2,
+        "w0_e_sac_nw_mean": -1.4036742681008632,
+        "w0_e_sac_nw_max": 0.0785358289677762,
+        "w0_e_sac_spd_mean": 5.85,
+        "w0_e_salinas_nw_mean": 2.917586580541583,
+        "w0_e_salinas_nw_max": 9.184308365543867,
+        "w0_e_salinas_spd_mean": 8.075,
+        "w0_e_sfo_nw_mean": 5.049201028702372,
+        "w0_e_sfo_nw_max": 7.413467027592732,
+        "w0_e_sfo_spd_mean": 11.15,
+        "w0_e_sjc_nw_mean": 2.8477823268781757,
+        "w0_e_sjc_nw_max": 5.111267264302675,
+        "w0_e_sjc_spd_mean": 4.525,
+        "w0_e_waddell_nw_mean": 10.192425172312564,
+        "w0_e_waddell_nw_max": 12.397389476932197,
+        "w0_e_waddell_spd_mean": 15.399999999999999,
+        "w0_e_waddell_off_nw_mean": 9.830468465275711,
+        "w0_e_waddell_off_nw_max": 12.008087262881407,
+        "w0_e_waddell_off_spd_mean": 17.45,
+        "w0_e_grad_off_sjc": 0.5,
+        "w0_e_grad_off_sal": -1.1368683772161603e-13,
+        "w0_e_grad_46012_mod": 0.22500000000013642,
+        "w0_e_grad_sfo_sac": 0.35000000000002274,
+        "w0_e_grad_46026_sjc": -0.6249999999998863,
+        "w0_e_ridge_minus_beach": -3.9499999999999957,
+        "w0_e_sjc_minus_beach": -1.6750000000000043,
+        "w0_e_sac_minus_beach": -3.25,
+        "w0_e_off_build": -8.000000000000002,
+        "w0_e_band_diff": -2.0500000000000007,
+        "w0_e_waddell_x_mean": -10.810901597660777,
+        "w0_e_waddell_off_x_mean": -13.778068911107926,
+        "w0_e_b46012_x_mean": -12.181917460287588,
+        "w0_e_b46026_x_mean": -12.513204165638736,
+        "w0_e_waddell_off_dp": 1.0,
+        "w0_e_sfo_dp": 1.3999999999999773,
+        "w0_e_sac_dp": 0.8999999999999773
+      },
+      "challengers": {}
+    }
+  ],
+  "early": {
+    "date": "2026-12-26",
+    "v": 5,
+    "hrrr_run": "2026-12-26 00Z",
+    "complete": true,
+    "features_present": 57,
+    "features_total": 57,
+    "model": {
+      "chance": 43,
+      "raw_chance": 32.6,
+      "status": "orange",
+      "missing": [],
+      "variant": "blend",
+      "avg": 0.4271
+    },
+    "features": {
+      "e_anonuevo_off_nw_mean": 9.299444843598298,
+      "e_anonuevo_off_nw_max": 10.825317547305485,
+      "e_anonuevo_off_spd_mean": 17.3,
+      "e_b46012_nw_mean": 11.633319962297328,
+      "e_b46012_nw_max": 16.533701170139086,
+      "e_b46012_spd_mean": 18.2,
+      "e_b46026_nw_mean": 11.956593306206276,
+      "e_b46026_nw_max": 18.98179093987535,
+      "e_b46026_spd_mean": 19.15,
+      "e_b46042_nw_mean": 11.115984589148775,
+      "e_b46042_nw_max": 13.467456368466522,
+      "e_b46042_spd_mean": 19.15,
+      "e_hmb_nw_mean": 6.18909112081104,
+      "e_hmb_nw_max": 11.01624903266698,
+      "e_hmb_spd_mean": 12.75,
+      "e_modesto_nw_mean": -1.3913048569265163,
+      "e_modesto_nw_max": 3.914350324295228,
+      "e_modesto_spd_mean": 5.5,
+      "e_ridge_nw_mean": 6.1454130940722465,
+      "e_ridge_nw_max": 6.524078171635287,
+      "e_ridge_spd_mean": 9.2,
+      "e_sac_nw_mean": -1.4036742681008632,
+      "e_sac_nw_max": 0.0785358289677762,
+      "e_sac_spd_mean": 5.85,
+      "e_salinas_nw_mean": 2.917586580541583,
+      "e_salinas_nw_max": 9.184308365543867,
+      "e_salinas_spd_mean": 8.075,
+      "e_sfo_nw_mean": 5.049201028702372,
+      "e_sfo_nw_max": 7.413467027592732,
+      "e_sfo_spd_mean": 11.15,
+      "e_sjc_nw_mean": 2.8477823268781757,
+      "e_sjc_nw_max": 5.111267264302675,
+      "e_sjc_spd_mean": 4.525,
+      "e_waddell_nw_mean": 10.192425172312564,
+      "e_waddell_nw_max": 12.397389476932197,
+      "e_waddell_spd_mean": 15.399999999999999,
+      "e_waddell_off_nw_mean": 9.830468465275711,
+      "e_waddell_off_nw_max": 12.008087262881407,
+      "e_waddell_off_spd_mean": 17.45,
+      "e_grad_off_sjc": 0.5,
+      "e_grad_off_sal": -1.1368683772161603e-13,
+      "e_grad_46012_mod": 0.22500000000013642,
+      "e_grad_sfo_sac": 0.35000000000002274,
+      "e_grad_46026_sjc": -0.6249999999998863,
+      "e_ridge_minus_beach": -3.9499999999999957,
+      "e_sjc_minus_beach": -1.6750000000000043,
+      "e_sac_minus_beach": -3.25,
+      "e_off_build": -8.000000000000002,
+      "e_band_diff": -2.0500000000000007,
+      "ex_pbl_off": 2013.5,
+      "ex_pbl_coast": 2483.75,
+      "ex_pbl_inland": 1916.375,
+      "ex_so_coast": 44.087500000000006,
+      "ex_so_inland": 56.125,
+      "ex_vi_off": 6.702500000000001,
+      "ex_vi_coast": 4.8775,
+      "doy": 360.0
+    },
+    "winter": {
+      "w0_e_anonuevo_off_nw_mean": 9.299444843598298,
+      "w0_e_anonuevo_off_nw_max": 10.825317547305485,
+      "w0_e_anonuevo_off_spd_mean": 17.3,
+      "w0_e_b46012_nw_mean": 11.633319962297328,
+      "w0_e_b46012_nw_max": 16.533701170139086,
+      "w0_e_b46012_spd_mean": 18.2,
+      "w0_e_b46026_nw_mean": 11.956593306206276,
+      "w0_e_b46026_nw_max": 18.98179093987535,
+      "w0_e_b46026_spd_mean": 19.15,
+      "w0_e_b46042_nw_mean": 11.115984589148775,
+      "w0_e_b46042_nw_max": 13.467456368466522,
+      "w0_e_b46042_spd_mean": 19.15,
+      "w0_e_hmb_nw_mean": 6.18909112081104,
+      "w0_e_hmb_nw_max": 11.01624903266698,
+      "w0_e_hmb_spd_mean": 12.75,
+      "w0_e_modesto_nw_mean": -1.3913048569265163,
+      "w0_e_modesto_nw_max": 3.914350324295228,
+      "w0_e_modesto_spd_mean": 5.5,
+      "w0_e_ridge_nw_mean": 6.1454130940722465,
+      "w0_e_ridge_nw_max": 6.524078171635287,
+      "w0_e_ridge_spd_mean": 9.2,
+      "w0_e_sac_nw_mean": -1.4036742681008632,
+      "w0_e_sac_nw_max": 0.0785358289677762,
+      "w0_e_sac_spd_mean": 5.85,
+      "w0_e_salinas_nw_mean": 2.917586580541583,
+      "w0_e_salinas_nw_max": 9.184308365543867,
+      "w0_e_salinas_spd_mean": 8.075,
+      "w0_e_sfo_nw_mean": 5.049201028702372,
+      "w0_e_sfo_nw_max": 7.413467027592732,
+      "w0_e_sfo_spd_mean": 11.15,
+      "w0_e_sjc_nw_mean": 2.8477823268781757,
+      "w0_e_sjc_nw_max": 5.111267264302675,
+      "w0_e_sjc_spd_mean": 4.525,
+      "w0_e_waddell_nw_mean": 10.192425172312564,
+      "w0_e_waddell_nw_max": 12.397389476932197,
+      "w0_e_waddell_spd_mean": 15.399999999999999,
+      "w0_e_waddell_off_nw_mean": 9.830468465275711,
+      "w0_e_waddell_off_nw_max": 12.008087262881407,
+      "w0_e_waddell_off_spd_mean": 17.45,
+      "w0_e_grad_off_sjc": 0.5,
+      "w0_e_grad_off_sal": -1.1368683772161603e-13,
+      "w0_e_grad_46012_mod": 0.22500000000013642,
+      "w0_e_grad_sfo_sac": 0.35000000000002274,
+      "w0_e_grad_46026_sjc": -0.6249999999998863,
+      "w0_e_ridge_minus_beach": -3.9499999999999957,
+      "w0_e_sjc_minus_beach": -1.6750000000000043,
+      "w0_e_sac_minus_beach": -3.25,
+      "w0_e_off_build": -8.000000000000002,
+      "w0_e_band_diff": -2.0500000000000007,
+      "w0_e_waddell_x_mean": -10.810901597660777,
+      "w0_e_waddell_off_x_mean": -13.778068911107926,
+      "w0_e_b46012_x_mean": -12.181917460287588,
+      "w0_e_b46026_x_mean": -12.513204165638736,
+      "w0_e_waddell_off_dp": 1.0,
+      "w0_e_sfo_dp": 1.3999999999999773,
+      "w0_e_sac_dp": 0.8999999999999773
+    },
+    "challengers": {}
+  },
+  "winter_today": {
+    "status": "red",
+    "raw": 2.6,
+    "chance": 2,
+    "kind": "evening"
+  },
+  "south_today": {
+    "status": "red",
+    "raw": 4.9,
+    "kind": "eve",
+    "chance": 15,
+    "dir_deg": 268,
+    "mph": 18
+  },
+  "ndf_engine": "ndf1",
+  "later": null,
+  "engines": {
+    "rules": {
+      "status": "red",
+      "chance": null
+    }
+  },
+  "active_engine": "winter",
+  "fog": null,
+  "notes": {
+    "phase": "morning",
+    "headline": "Unlikely today \u00b7 2% chance",
+    "summary": "Chance of 2+ rideable hours of northwest clearing wind today, from the last evening forecast run. Pre-frontal south wind. Watch for the snap to WNW/NW with pressure rising: that's the clearing wind arriving at Waddell.",
+    "conditions": "",
+    "how": [
+      "Front has cleared (no southerly): buoy 46026 27.2 kt @ 180\u00b0 \u00b7 Half Moon Bay 17.1 kt @ 180\u00b0. Before a winter front the wind blows from the south with rain; once it passes, high pressure builds in and the wind snaps to WNW/NW.",
+      "Direction 285\u2013335\u00b0 (WNW\u2013NW): 180\u00b0. Waddell wants WNW\u2013NW. Past about 335\u00b0 the wind comes off the bluffs gusty and side-offshore; Gazos Creek usually handles a true north better.",
+      "Buoy \u2265 17 kt: 27.2 kt. Post-frontal air is cold and dense, so 17 kt in winter pulls harder than 17 kt in July.",
+      "Gusts \u2264 9 kt over average: gust 33.0 kt, spread 5.8 kt. Clearing winds come with sharper lulls and gusts than summer thermals; a big gust spread means punchy, erratic conditions.",
+      "Pressure rising \u2265 1.5 mb / 3 h (SFO): \u2014. A pressure rise of 1.5\u20133 mb in 3 hours after the low passes is the sign of high pressure pushing in behind the front.",
+      "A second station agrees it's NW: buoy 180\u00b0 \u00b7 Half Moon Bay 180\u00b0 \u00b7 Monterey 180\u00b0. ",
+      "Monterey Bay not southerly: 46042 23.3 kt @ 180\u00b0. A southerly in Monterey Bay can still stall the NW line near A\u00f1o Nuevo."
+    ],
+    "watch": [
+      "The snap: buoy 46012 swinging from S/SE to WNW/NW and holding 15\u201318+ kt.",
+      "Pressure at SFO rising 1.5+ mb over 3 hours after the low.",
+      "Direction creeping past 335\u00b0 (NNW/N): gusty at Waddell, check Gazos instead.",
+      "Strong S/SW before the front: Waddell's off, but spots inside Monterey Bay (Seabright, Twin Lakes, Rio Del Mar) work."
+    ],
+    "review": "This morning's call was 'Unlikely today \u00b7 1% chance' (right). Right call: the morning signals were weak and stayed that way; with eddy signals on 13 of 46 checks.",
+    "author": "template",
+    "untested": "Winter model is new: tested on five past winters, not yet on live days."
+  },
+  "review": {
+    "text": "This morning's call was 'Unlikely today \u00b7 1% chance' (right). Right call: the morning signals were weak and stayed that way; with eddy signals on 13 of 46 checks.",
+    "why": "Right call: the morning signals were weak and stayed that way; with eddy signals on 13 of 46 checks.",
+    "ndf_chance": null,
+    "morning_status": "red",
+    "today_good": false
+  }
+}
