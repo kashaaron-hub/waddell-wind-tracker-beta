@@ -128,9 +128,20 @@ def main():
     s = S.score(pr, good, th, np.ones(len(df), bool))
     base = {"red": s["red_miss"], "grn": s["green_right"], "dec": s["decided"],
             "rgt": s["right"], "ll": log_loss(good, pr)}
+    print(f"{len(df)} days, {len(cols)} features, baseline "
+          + "  ".join(f"{k} {base[k]:.4f}" for k in KEYS), flush=True)
 
-    runs = [one_run(df, cols, seed, a.miss, a.green, a.cols)
-            for seed in range(1, a.seeds + 1)]
+    # Print each seed AS IT FINISHES. 2026-12-27: two 12-seed nulls were run at once on a
+    # two-core container; both were killed by their timeout after ~two hours having printed
+    # nothing at all, because the figures were only assembled at the end. Partial seeds are
+    # usable evidence; a silent run that dies is two hours thrown away. Also: run nulls ONE AT
+    # A TIME -- two on two cores roughly doubles each one's wall clock.
+    runs = []
+    for seed in range(1, a.seeds + 1):
+        runs.append(one_run(df, cols, seed, a.miss, a.green, a.cols))
+        r = runs[-1]
+        print(f"  seed {seed:2d}/{a.seeds}  " + "  ".join(f"{k} {r[k]:.4f}" for k in KEYS),
+              flush=True)
     print(f"{len(df)} days, {len(cols)} features, {a.seeds} null seeds, "
           f"{a.cols} noise column(s) per run")
     print(f"{'':14s} {'baseline':>9s} {'null mean':>10s} {'sd':>8s} {'null range':>16s}")
