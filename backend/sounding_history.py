@@ -164,7 +164,10 @@ def main():
                  "wrong station id, so this fails loudly rather than exporting blanks")
 
     # ACV, SFO, WMC, and BOTH Sacramento airports: ours uses KSAC, the user's CSV may use SMF
-    sts = ["ACV", "SFO", "SAC", "SMF", "WMC"]
+    # BFL/SCK/MRY/SNS added 2026-12-26 for the SOUTHEAST PULLS (queue item 17): the WindWhys
+    # research names SFO-Bakersfield, SFO-Stockton and coast-Salinas as an axis we hold nothing
+    # on, with a specific mechanism (air drawn toward Pacheco Pass and the valley). Untested.
+    sts = ["ACV", "SFO", "SAC", "SMF", "WMC", "BFL", "SCK", "MRY", "SNS"]
     press = slp(sts, a.year, d0.month, d0.day, d1.month, d1.day)
     print(f"{len(press)} pressure readings over {len(sts)} stations", flush=True)
 
@@ -194,6 +197,12 @@ def main():
             r[f"sfo_sac_{lab}_mb"] = diff("SFO", "SAC")
             r[f"sfo_smf_{lab}_mb"] = diff("SFO", "SMF")
             r[f"sfo_wmc_{lab}_mb"] = diff("SFO", "WMC")
+            # The southeast axis. Kept as separate columns, never summed into one "pull" number:
+            # a composite would hide which leg carries any gain, and the 12-15 rule wants the
+            # smallest group that can win.
+            r[f"sfo_bfl_{lab}_mb"] = diff("SFO", "BFL")
+            r[f"sfo_sck_{lab}_mb"] = diff("SFO", "SCK")
+            r[f"mry_sns_{lab}_mb"] = diff("MRY", "SNS")
         rows.append(r)
         d += timedelta(days=1)
 

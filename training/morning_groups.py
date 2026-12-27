@@ -3,6 +3,10 @@
 One group per table, the 12-15 rule: a table holding two candidate groups puts one of them in the
 baseline, so `base_features` would score candidate against candidate.
 
+    se   sfo_bfl_8am_mb, sfo_sck_8am_mb  -- SFO to Bakersfield / Stockton, the SOUTHEAST axis
+                                            (WindWhys: air drawn toward Pacheco Pass and the
+                                            valley). We hold no gradient running that way.
+    sns  mry_sns_8am_mb                  -- Monterey to Salinas, the local coast-to-valley pull.
     wmc  sfo_wmc_5am_mb, sfo_wmc_8am_mb   -- SFO to Winnemucca, the Great Basin axis. Nothing we
                                              hold runs that way (max r 0.61 with any live input,
                                              0.21 with `grad`). Measured 12-24 on a 2023-26
@@ -23,7 +27,13 @@ from depth_repair import morning  # noqa: E402
 
 GROUPS = {"wmc": ["sfo_wmc_5am_mb", "sfo_wmc_8am_mb"],
           "inv": ["inversion_strength_c"],
-          "top": ["main_inversion_top_ft"]}
+          "top": ["main_inversion_top_ft"],
+          # Queue item 17, the southeast pulls. Two groups, not one: the valley axis and the
+          # local coast-to-Salinas pull are different mechanisms and the 12-15 rule wants one
+          # candidate per table. 8am only -- the 5am legs would double the column count for the
+          # same idea, and column count is itself a penalty.
+          "se": ["sfo_bfl_8am_mb", "sfo_sck_8am_mb"],
+          "sns": ["mry_sns_8am_mb"]}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
