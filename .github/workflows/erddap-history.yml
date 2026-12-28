@@ -1,0 +1,48 @@
+name: ERDDAP History (CeNCOOS stations beside Waddell)
+
+# Queue: the Santa Cruz wharf station and the MBARI OA2 mooring, found 2026-12-27
+# (`new-sources-scan-2026-12-27.md`). Runs here because the dev workspace is blocked from
+# erddap.cencoos.org. Saves CSVs to the `data` branch, keeping every other file there.
+#
+# scwharf has 149-181 in-season days in all six seasons and can go through the full harness.
+# oa2 is blank in 2023, 2024 and nearly all of 2025, so it is for the NOWCAST only and must never
+# enter the 9am table: its missingness is year-determined, which is the 46012 confound.
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        default: '2026'
+      start:
+        default: '04-01'
+      end:
+        default: '09-30'
+      tag:
+        description: File-name suffix (w = winter, fall = Oct-Dec)
+        default: ''
+      sets:
+        description: scwharf | oa2 | scwharf,oa2
+        default: 'scwharf'
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export
+        working-directory: backend
+        run: >
+          python erddap_history.py --year ${{ inputs.year }}
+          --start ${{ inputs.start }} --end ${{ inputs.end }}
+          --tag '${{ inputs.tag }}' --sets '${{ inputs.sets }}'
+      - name: Save to the data branch (keeps existing files, retries on conflict)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/save_to_branch.sh data backend/export "erddap ${{ inputs.sets }} ${{ inputs.year }}${{ inputs.tag }}"
