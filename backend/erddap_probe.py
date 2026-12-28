@@ -44,8 +44,9 @@ def main():
             continue
         for y in range(2021, 2027):
             cols = ",".join(c for c in ("time", spd, dr, qc) if c)
-            q = f"{cols}&time>={y}-04-01T00:00:00Z&time<{y}-10-01T00:00:00Z&{spd}!=NaN"
-            txt = get(f"{BASE}/tabledap/{ds}.csv?" + urllib.parse.quote(q, safe="=&,<>!"))
+            # ERDDAP answers 500 to a raw < or > in the query: they must be percent-encoded.
+            q = f"{cols}&time%3E={y}-04-01T00:00:00Z&time%3C{y}-10-01T00:00:00Z&{spd}!=NaN"
+            txt = get(f"{BASE}/tabledap/{ds}.csv?{q}")
             if txt.startswith("__ERR__"):
                 print(f"  {y}: {txt[:150]}"); continue
             r = list(csv.reader(io.StringIO(txt)))[2:]
@@ -58,7 +59,7 @@ def main():
             print(f"  {y} Apr-Sep: {len(r):6d} readings, {len(hrs):5d} of 4392 hours, {len(days):3d} of 183 days"
                   f" | median {med} m/s, 99th pct {p99}, max {v[-1] if v else None}"
                   + (f" | qc=good on {good}" if qc else ""))
-        txt = get(f"{BASE}/tabledap/{ds}.csv?" + urllib.parse.quote(f"time,{spd}&{spd}!=NaN&orderByMax(\"time\")", safe="=&,<>!()\""))
+        txt = get(f"{BASE}/tabledap/{ds}.csv?time,{spd}&time%3E=2026-12-20T00:00:00Z&{spd}!=NaN")
         print("  newest wind reading:", txt.strip().splitlines()[-1] if not txt.startswith("__ERR__") else txt[:150])
 
 
