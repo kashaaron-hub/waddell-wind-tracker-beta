@@ -36,7 +36,11 @@ header small{color:#9db6bd}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
 .brand img{width:44px;height:44px;flex:none;display:block}
 .brand>div{min-width:0}
-@media(max-width:480px){.brand{gap:8px}.brand img{width:32px;height:32px}header h1{font-size:19px;line-height:1.08}header .brand small#sub{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header .wrap{gap:8px}header .wrap>div:last-child{flex:none}header a,header button{padding:0 10px!important;font-size:14px!important;white-space:nowrap}}
+@media(max-width:480px){.brand{gap:8px}.brand img{width:32px;height:32px}header h1{font-size:19px;line-height:1.08}header h1{white-space:nowrap}header .brand small#sub{display:block;font-size:12px;white-space:nowrap}header .wrap{gap:8px}header .wrap>div:last-child{flex:none}header a,header button{padding:0 10px!important;font-size:14px!important;white-space:nowrap}
+  /* phones: Refresh is its icon (it keeps its name for screen readers), so the title and place stay on one line each */
+  header #refresh{width:44px;padding:0!important;display:inline-flex;align-items:center;justify-content:center}header #refresh .t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}header #refresh .i{display:block}}
+@media(max-width:350px){header #sub .far{display:none}header h1{font-size:17px}header h1 small{font-size:10px!important}header a{padding:0 8px!important}}
+#refresh{position:relative}#refresh .i{display:none;width:20px;height:20px}
 button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #2c6273;
   background:#134656;color:#e8f2f3;cursor:pointer}
 button:focus-visible{outline:3px solid #7fd3e6;outline-offset:2px}
@@ -117,8 +121,8 @@ li.callnote{font-style:italic}
 <link rel="stylesheet" href="blocks.css">
 </head>
 <body>
-<header><div class="wrap"><div class="brand"><img src="logo.svg" alt="" width="44" height="44"><div><h1>Waddell Wind <small style="font-size:14px;color:#ffb44d">BETA</small></h1><small id="sub">Waddell Creek · Davenport</small></div></div>
-<div style="display:flex;gap:8px"><a href="index.html" style="font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #7fd3e6;background:#0b3442;color:#7fd3e6;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none">New layout</a><button id="refresh" type="button">Refresh</button></div></div></header>
+<header><div class="wrap"><div class="brand"><img src="logo.svg" alt="" width="44" height="44"><div><h1>Waddell Wind <small style="font-size:14px;color:#ffb44d">BETA</small></h1><small id="sub">Waddell Creek<span class="far"> · Davenport</span></small></div></div>
+<div style="display:flex;gap:8px"><a href="index.html" style="font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #7fd3e6;background:#0b3442;color:#7fd3e6;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none">New layout</a><button id="refresh" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4.5V11h-6.5"/></svg><span class="t">Refresh</span></button></div></div></header>
 
 <nav class="models" aria-label="Forecast model"><div class="wrap" id="models"></div>
   <div class="wrap modebar" id="modebar" aria-label="Season mode (testing)"></div></nav>
@@ -228,7 +232,7 @@ function render(s, source) {
   if (surfW) { $("surfWarn").className = "surfwarn " + surfW.level; $("surfWarn").textContent = surfW.text; }
   const chanceLine = (m.chance_pct != null && !WB.isEve(m.id)) ? `${m.chance_pct}% chance of ${/^Experts only/.test(m.headline) ? "2+ windy hours" : "a session"} today · ${m.chance_basis}` : "";
   const winter = m.mode === "winter";
-  const items = [chanceLine, m.timing && m.timing !== m.summary ? m.timing : "", m.if_condition ? ["ifcond", m.if_condition] : "",
+  const items = [chanceLine, m.timing && m.timing !== m.summary ? m.timing : "", m.upwind || "", m.if_condition ? ["ifcond", m.if_condition] : "",
     (WB.isEve(m.id) || winter) ? m.summary : (s.notes && s.notes.summary && !chanceLine ? s.notes.summary : ""),
     m.call_note ? ["callnote", m.call_note] : "",
     m.untested ? ["untested", "⚠ " + m.untested] : ""].filter(Boolean);

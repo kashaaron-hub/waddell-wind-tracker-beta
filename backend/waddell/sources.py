@@ -150,6 +150,50 @@ def nearby_wind(stations):
     return out
 
 
+NW_SECTOR = (281.25, 348.75)            # WNW, NW and NNW, as the station's page names them
+
+
+def full_nw_hour(payload, day):
+    """Did a station hold northwest for a full hour between 4am and 9am PT? True, False, or None if it sent nothing.
+
+    The definition is the one tested on 2023-26 (claude/anonuevo-line-2026-12-28.md): six 10-minute slots in a row,
+    at least five of them WNW, NW or NNW, the last no later than 8:50. A missing reading counts as not northwest.
+    """
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    slots, seen = [False] * 30, False                       # 4:00, 4:10 ... 8:50
+    for feat in payload.get("features", []):
+        p = feat.get("properties", {})
+        try:
+            t = datetime.fromisoformat(p["timestamp"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/Los_Angeles"))
+        except (KeyError, AttributeError, ValueError):
+            continue
+        i = (t.hour * 60 + t.minute - 240) // 10
+        if t.date() != day or not 0 <= i < 30:
+            continue
+        spd, d = (p.get("windSpeed") or {}).get("value"), (p.get("windDirection") or {}).get("value")
+        seen = seen or spd is not None
+        slots[i] = slots[i] or bool(spd and d is not None and NW_SECTOR[0] <= d < NW_SECTOR[1])
+    if not seen:
+        return None
+    return any(sum(slots[i:i + 6]) >= 5 for i in range(25))
+
+
+def nw_by_nine(station, day):
+    """full_nw_hour() from the live feed. Never raises: no reading is a None."""
+    from datetime import datetime, time, timezone
+    from zoneinfo import ZoneInfo
+    at = lambda h: datetime.combine(day, time(h), ZoneInfo("America/Los_Angeles")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        r = requests.get(f"https://api.weather.gov/stations/{station}/observations?start={at(4)}&end={at(9)}",
+                         headers={"User-Agent": C.USER_AGENT, "Accept": "application/geo+json"}, timeout=12)
+        r.raise_for_status()
+        return full_nw_hour(r.json(), day)
+    except Exception as e:
+        print(f"NW by 9am at {station} failed: {e}")
+        return None
+
+
 # ---------------------------------------------------------------- NDBC
 MS_TO_KT = 1.94384
 
