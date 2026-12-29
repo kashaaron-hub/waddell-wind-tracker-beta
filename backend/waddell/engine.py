@@ -207,7 +207,9 @@ def _forecasts(now_pt):
 def fetch_raw(now_pt):
     syn = (S.synoptic_latest([C.COAST_STATION, C.RIDGE_STATION] + C.EDDY_STATIONS)
            if C.SYNOPTIC_ENABLED and C.SYNOPTIC_TOKEN else {})
+    metars = S.metars(sorted(set(NC.ASOS) | {"KWVI"}))
     return {
+        "metars": metars,
         "nws": {sid: S.nws_obs(sid) for sid in C.NWS_STATIONS},
         "buoy": S.ndbc_history(C.BUOY_ID),
         "buoy_46042": S.ndbc_history("46042"),
@@ -221,9 +223,9 @@ def fetch_raw(now_pt):
         **_forecasts(now_pt),
         "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
         "tides": S.fetch_tides(now_pt.date()),
-        "nowcast": NC.fetch_inputs() if 10 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None,
+        "nowcast": NC.fetch_inputs(metars) if NC.start_hour(now_pt) <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None,
         # satellite cloud mask: daylight only (5 min back so the file exists)
-        "fog_now": (FG.fetch_fractions(now_pt.astimezone(timezone.utc) - timedelta(minutes=5))
+        "fog_now": (FG.fetch_fractions(now_pt.astimezone(timezone.utc) - timedelta(minutes=5), grid=True)
                     if 6 <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None),
     }
 
@@ -367,10 +369,13 @@ def build_status(now=None, raw=None, prior_good=None):
     except Exception as e:                      # never let the live card break the status
         print(f"Nowcast failed: {e}"); out["now"] = None
     try:                                        # the same live readings, for the rest-of-day call (later.py)
-        out["now_feats"] = NC.features(raw["nowcast"], now_pt)[0] if raw.get("nowcast") else None
+        out["now_feats"] = NC.features(raw["nowcast"], now_pt)[0] if raw.get("nowcast") and now_pt.hour >= 10 else None
     except Exception as e:
         print(f"Live features failed: {e}"); out["now_feats"] = None
-    if out["now"] and auto_winter:
+    out["bluff_blocked"] = (out["now"] or {}).get("blocked")
+    from . import conditions as CO                                    # sky for the top of the page
+    out["sky"] = CO.sky(raw.get("metars"), raw.get("fog_now"), now, daylight=now_pt.hour >= 6 and now_pt < M.sunset_pt(now_pt.date()))
+    if out["now"] and auto_winter and out["now"].get("trained_for") != "winter":
         out["now"]["caveat"] = "Trained on Apr–Sep wind; winter readings are rougher."
     # top-level flag follows the default model (older clients read these)
     out["rules_status"], out["rules_headline"] = out["status"], out["headline"]
