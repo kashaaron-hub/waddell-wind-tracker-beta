@@ -73,6 +73,7 @@ def test_it_changes_nothing_else():
 
 def test_both_pages_show_it_and_no_odds_are_claimed():
     web = os.path.join(os.path.dirname(__file__), "..", "..", "web")
-    assert "call.upwind" in open(os.path.join(web, "index.html")).read()
+    assert "c.upwind" in open(os.path.join(web, "index.html")).read()
+    assert "call.upwind" in open(os.path.join(web, "previous.html")).read()
     assert "m.upwind" in open(os.path.join(web, "classic.html")).read()
     assert "%" not in engines.UPWIND_LINE
