@@ -166,8 +166,8 @@ def parse_oa2(text):
 
 
 def oa2_wind(now):
-    """The buoy off Ano Nuevo, last six hours. Never raises: logged only, nothing depends on it."""
-    since = (now.astimezone(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """The buoy off Ano Nuevo, last two days, so a late feed shows its age. Never raises: logged only."""
+    since = (now.astimezone(timezone.utc) - timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:                                                             # a raw > in the query gets HTTP 500 from this server
         r = requests.get(f"{C.OA2_URL}?time,wind_speed,wind_from_direction&time%3E={since}",
                          headers={"User-Agent": "Mozilla/5.0 (compatible; weather-reader)"}, timeout=10)
