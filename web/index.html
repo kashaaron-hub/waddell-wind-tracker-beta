@@ -124,7 +124,7 @@ function sensors() {
   const s = S.s, near = s.nearby || {}, st = Object.fromEntries(((s.eddy || {}).stations || []).map(x => [x.id, x])), out = [];
   const add = (name, o, limit, says) => { if (!o || o.speed_kt == null || (o.observed_at && ageMin(o.observed_at) > limit)) return; out.push({name, v:mph(o.speed_kt), g:mph(o.gust_kt), deg:o.direction_deg, at:o.observed_at, says}); };
   const eddy = o => !o ? "" : o.southerly ? "Southerly, an eddy or storm sign" : "No southerly";
-  add(NAMES["069PG"], near["069PG"], 100, "The closest sensor up the coast");
+  add(NAMES["069PG"], near["069PG"], 100, "Closest up the coast, but reads low when it's windy");
   add("Half Moon Bay", s.hmb, 130, eddy(st.KHAF));
   if (s.buoy && !s.buoy.stale) add("Pigeon Point buoy", s.buoy, 180, "Wind offshore");
   add("Monterey Bay buoy", st["46042"], 180, eddy(st["46042"]));
@@ -134,23 +134,25 @@ function sensors() {
   return out;
 }
 
-/* The number at the top: the Waddell estimate when it can be trusted, otherwise the closest sensor, by name. */
+/* The number at the top is always about Waddell: our estimate when it can be trusted, otherwise the beach
+   forecast for this hour, labelled as a forecast. Never a nearby sensor. Checked 2026-12-29 on 2023-26 mornings:
+   when the Bluff averaged 17 to 20 mph, Año Nuevo read about 11 low, so it would tell riders it is calm when it is on. */
 function lead() {
-  const s = S.s, n = s.now, h = hourOf(new Date(s.generated_at)), sun = s.sunset ? hourOf(new Date(s.sunset)) : 19.5, se = sensors();
-  const from = se.find(x => x.name === NAMES["069PG"]) || se.find(x => x.name === "Half Moon Bay");
-  if (ageMin(s.generated_at) > 180) return {v:null, place:"Waddell", at:s.generated_at, line:"No current wind reading", note:`The last update was ${ago(s.generated_at)}, too old to call it the wind now.`};
-  if (n && n.est_mph != null && !winter()) {
-    const d = n.direction_deg != null ? {deg:n.direction_deg, name:n.direction_from} : from || {};
-    const fits = n.too_close ? "Right on the edge of rideable" : n.status === "green" ? "Rideable" : n.status === "red" ? "Not rideable" : "Could go either way";
-    return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, place:"Waddell", line:fits + (n.too_close || stale() ? "" : " right now"),
-      note:`Our estimate from nearby sensors, give or take ${sp(3)}.${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
+  const s = S.s, n = s.now, made = new Date(s.generated_at), h = hourOf(made), sun = s.sunset ? hourOf(new Date(s.sunset)) : 19.5;
+  if (ageMin(s.generated_at) > 180) return {v:null, at:s.generated_at, line:"No current wind number", note:`The last update was ${ago(s.generated_at)}, too old to call it the wind now.`};
+  if (n && n.est_mph != null && (!winter() || n.trained_for === "winter")) {
+    const up = sensors().find(x => x.name === NAMES["069PG"]), d = n.direction_deg != null ? {deg:n.direction_deg, name:n.direction_from} : up || {};
+    /* the winter version catches only about half of the rideable half-hours, so it never says "not rideable" */
+    const fits = winter() ? (n.too_close || n.status === "orange" ? "Could go either way" : n.status === "green" ? "Looks rideable" : "Looks light, but it can miss wind") : n.too_close ? "Right on the edge of rideable" : n.status === "green" ? "Rideable" : n.status === "red" ? "Not rideable" : "Could go either way";
+    return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, line:fits + (winter() || n.too_close || stale() ? "" : " right now"),
+      note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(3)}.${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
   }
-  const why = winter() ? "Our Waddell estimate only knows spring and summer wind, so this is a sensor reading instead."
-    : h < 10 ? "Our Waddell estimate starts at 10 AM." : h >= sun ? "Our Waddell estimate runs from 10 AM to sunset."
-    : `Our Waddell estimate is out${s.bluff_blocked ? `: ${s.bluff_blocked}.` : " because some nearby sensors are not reporting."}`;
-  if (!from) return {v:null, place:"Waddell", at:s.generated_at, line:"No live wind reading", note:why.replace(", so this is a sensor reading instead", "") + " No sensor close by is reporting either."};
-  return {v:from.v, deg:from.deg, at:from.at || s.generated_at, place:from.name, line:from.g ? `Sensor reading, gusts to ${sp(from.g)}` : "Sensor reading",
-    note:`${why} ${from.name === "Half Moon Bay" ? "Half Moon Bay is about 25 miles up the coast." : "Año Nuevo is just up the coast."}`};
+  const why = winter() ? "There is no live wind reading for Waddell in winter yet."
+    : h < 10 ? "Our live estimate starts at 10 AM." : h >= sun ? "Our live estimate runs from 10 AM to sunset."
+    : `Our live estimate is out${s.bluff_blocked ? `: ${s.bluff_blocked}.` : " because some nearby sensors are not reporting."}`;
+  const f = [s.forecast, s.forecast_next].find(f => f && f.date === madeOn()), H = Math.floor(h), hit = ((f || {}).hours || []).filter(x => has(x.wind_kt) && (x.hour === H || x.hour === H + 1)).sort((a, b) => a.hour - b.hour)[0];
+  if (!hit) return {v:null, at:s.generated_at, line:"No live wind reading", note:`${why} Nearby sensors are below.`};
+  return {fc:true, v:mph(hit.wind_kt), deg:hit.direction_deg, hour:hit.hour, line:"Forecast, not a live reading", note:`${why} This is the ${f.model || "hourly forecast"} for the beach.`};
 }
 
 /* ---------- tide ---------- */
@@ -210,11 +212,13 @@ function conditions() {
 }
 const mood = c => experts(c) ? "storm" : c.status === "green" ? "rig" : c.status === "orange" ? (c.chance_pct != null && c.chance_pct < 60 ? "watch" : "rig") : "off";
 const dot = c => experts(c) ? "storm" : {green:"on", orange:"maybe", red:"off"}[c.status] || "off";
+/* the top gets one sentence of a long explanation; Forecast notes carries all of it */
+const short = x => x.length > 140 ? (/^.*?[.!?](?=\s|$)/.exec(x) || [x])[0] : x;
 function hero() {
   const live = S.tab === "today", c = live ? call() : eve() || {}, L = live ? lead() : null;
   let eye, big, deg, line, note, row, pic, more;
   if (live) {
-    eye = `${stale() ? "Last reading" : "Right now"} at ${L.place}, ${timeOf(L.at)}`;
+    eye = L.fc ? `Waddell forecast for ${hrs(L.hour)}` : `${stale() ? "Last reading" : "Right now"} at Waddell, ${timeOf(L.at)}`;
     big = L.v == null ? "–" : (L.est ? "~" : "") + sp(L.v); deg = L.deg; line = L.line; note = L.note; row = conditions();
     pic = experts(c) ? "storm" : L.est && S.s.now.status === "green" ? "on" : mood(c);
     more = [c.timing, c.upwind, c.call_note, c.untested];
@@ -233,7 +237,7 @@ function hero() {
   }
   const head = (c.headline || "No call yet").replace(/^[^:]{0,20}omorrow: /, "").replace(/^Today: /, "");
   $("#hero").innerHTML = `<div class="art">${scene(pic)}</div><div class="say"><div class="eye">${esc(eye)}</div><p class="spd">${big}<small>${big === "–" ? "" : u()}</small>${flow(deg)}<span>${pt(deg)}</span></p><p class="line">${esc(line)}</p><p class="nt">${esc(note)}</p></div>
-   ${cells(row)}<div class="chance ${dot(c)}"><span class="dot"></span><b>${live ? "Today" : "Tomorrow"}</b><span>${esc(cap(head))}</span>${more.some(Boolean) ? `<small>${more.filter(Boolean).map(x => esc(/[.!?]$/.test(x) ? x : x + ".")).join(" ")}</small>` : ""}</div>`;
+   ${cells(row)}<div class="chance ${dot(c)}"><span class="dot"></span><b>${live ? "Today" : "Tomorrow"}</b><span>${esc(cap(head))}</span>${more.some(Boolean) ? `<small>${more.filter(Boolean).map(short).map(x => esc(/[.!?]$/.test(x) ? x : x + ".")).join(" ")}</small>` : ""}</div>`;
 }
 
 /* ---------- ride windows sitting on the graph: one time scale ---------- */
@@ -294,13 +298,13 @@ function nearby() {
   const a = sensors().slice(0, 4), n = S.s.now, el = $("#now"), show = S.tab === "today" && a.length;
   el.hidden = !show; if (!show) return;
   let more = "";
-  if (n && n.zone_probs && lead().est) {
+  if (n && n.zone_probs && lead().est && !winter()) {
     const z = ["none", "light", "normal", "nuking"].map(k => n.zone_probs[k] || 0), N = ["Not enough", "Light", "Normal", "Nuking"];
     more = `<div class="odds"><div class="oh"><b>${n.too_close ? "Too close to tell" : `${n.rideable_pct}% chance it's rideable right now at Waddell`}</b><span>${esc(n.too_close ? n.band_note : n.kite_text || "")}</span></div>
      <div class="ob" aria-hidden="true">${z.map((v, i) => v ? `<i class="z${i}" style="width:${v}%"></i>` : "").join("")}</div><div class="ok">${z.map((v, i) => `<span><i class="z${i}"></i>${N[i]} ${v}%</span>`).join("")}</div></div>`;
   }
   el.className = "now n" + a.length;
-  el.innerHTML = `<h2 class="nh">${TRI}Nearby sensors</h2>${a.map((x, i) => `<div>${i ? TRI : ""}<div class="lab">${esc(x.name)}</div><b>${pt(x.deg)} ${sp(x.v)} ${u()}</b><span>${x.g != null ? `gusts ${sp(x.g)}` : x.at ? timeOf(x.at) : ""}</span></div>`).join("")}${more}`;
+  el.innerHTML = `<h2 class="nh">${TRI}Nearby sensors</h2>${a.map((x, i) => `<div>${i ? TRI : ""}<div class="lab">${esc(x.name)}</div><b>${pt(x.deg)} ${sp(x.v)} ${u()}</b><span>${x.g != null ? `gusts ${sp(x.g)}` : x.at ? timeOf(x.at) : ""}</span></div>`).join("")}${a.some(x => x.name === NAMES["069PG"]) ? `<p class="low">Año Nuevo reads well below Waddell when it's windy.</p>` : ""}${more}`;
 }
 
 /* ---------- fog map ---------- */
@@ -377,7 +381,7 @@ function folds() {
   const same = (a, b) => (b || "").replace(/\W/g, "").includes((a || "").replace(/\W/g, ""));
   const note = ["not", "Forecast notes", td ? `Updated ${timeOf(s.generated_at)}` : c.name ? "Evening forecast" : "", (() => {
     const lead = [mine && !experts(c) && n.summary, c.summary].filter(Boolean)[0], extra = mine ? n.conditions : "", f = feed(), w = mine ? list(n.watch) : "";
-    const left = `<div><h3>${td ? "The day so far" : "The read for tomorrow"}</h3>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}${same(extra, lead) ? "" : para(extra)}${s.surf_call && td ? para(s.surf_call) : ""}</div>`;
+    const left = `<div><h3>${td ? "The day so far" : "The read for tomorrow"}</h3>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}${same(extra, lead) ? "" : para(extra)}${[c.timing, c.call_note, c.untested].filter(x => x && x.length > 140 && !same(x, lead)).map(para).join("")}${s.surf_call && td ? para(s.surf_call) : ""}</div>`;
     const right = [f, w && `<h3>What to look out for</h3>${w}`].filter(Boolean).join("");
     return `<div class="notes${right ? "" : " one"}">${left}${right ? `<div>${right}</div>` : ""}</div>`; })()];
   const t = x.filter(e => e.h > 6 && e.h < 20).map(e => `${e.hi ? "High" : "Low"} ${hrs(e.h)}`).join(", ");
@@ -389,7 +393,7 @@ function folds() {
   const L = [], R = [], F = frames(), ld = lead(), all = sensors();
   if (F.length) L.push(["fog", "Fog map", `${fogRead(F, F.length - 1)[0]}, coast ${F[F.length - 1].c}% covered`, fogMap(F)]);
   if ((s.swell || []).length) L.push(["swl", "Swell on the way", `${s.swell[0].name} ${s.swell[0].height_ft} ft${s.swell[0].period_s ? ` at ${Math.round(s.swell[0].period_s)} s` : ""}`, `<table class="swt"><thead><tr><th>Buoy</th><th>Swell</th><th>From</th><th>Reaches Waddell in</th></tr></thead><tbody>${s.swell.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${b.height_ft} ft${b.period_s ? ` at ${Math.round(b.period_s)} s` : ""}${b.trend_3h_ft > .5 ? ", rising" : b.trend_3h_ft < -.5 ? ", dropping" : ""}</td><td>${b.direction_deg == null ? "–" : `${pt(b.direction_deg)} ${b.direction_deg}°`}</td><td>${b.lead_h == null ? "–" : b.lead_h < 1 ? "under an hour" : `about ${Math.round(b.lead_h)} hour${Math.round(b.lead_h) === 1 ? "" : "s"}`}</td></tr>`).join("")}</tbody></table>`]);
-  if (ld.deg != null) L.push(["dir", "Wind direction", `${pt(ld.deg)}, ${Math.round(ld.deg)}°`, `<div class="cw">${compass(Math.round(ld.deg))}<p>The green slice is the good range for Waddell, 285° to 335°. ${ld.est ? "Around Waddell" : `At ${ld.place}`} the wind is from <b>${pt(ld.deg)}, ${Math.round(ld.deg)}°</b>, ${ld.deg >= 285 && ld.deg <= 335 ? "right where you want it" : "outside the good range"}.</p></div>`]);
+  if (ld.deg != null) L.push(["dir", "Wind direction", `${pt(ld.deg)}, ${Math.round(ld.deg)}°`, `<div class="cw">${compass(Math.round(ld.deg))}<p>The green slice is the good range for Waddell, 285° to 335°. ${ld.fc ? "The forecast has the wind from" : "Around Waddell the wind is from"} <b>${pt(ld.deg)}, ${Math.round(ld.deg)}°</b>, ${ld.deg >= 285 && ld.deg <= 335 ? "right where you want it" : "outside the good range"}.</p></div>`]);
   if (all.length || (s.buoy || {}).stale) R.push(["sen", "Sensors", all.length ? `${all[0].name} ${pt(all[0].deg)} ${sp(all[0].v)} ${u()}` : "None reporting", `<table class="stn"><thead><tr><th>Station</th><th>Wind, ${u()}</th><th>Gust</th><th>What it says</th></tr></thead><tbody>${all.map(o => `<tr><td><b>${esc(o.name)}</b></td><td>${o.v < 1 ? "Calm" : `${pt(o.deg)} ${sp(o.v)}`}</td><td>${sp(o.g)}</td><td>${esc(o.says)}${o.at ? `, ${timeOf(o.at)}` : ""}</td></tr>`).join("")}${s.buoy && s.buoy.stale ? `<tr><td><b>Pigeon Point buoy</b></td><td>No data</td><td>–</td><td>Stopped reporting${s.buoy.observed_at ? ` ${ago(s.buoy.observed_at)}` : ""}. Its old reading is not used.</td></tr>` : ""}</tbody></table>`]);
   const g = s.gradient || {}, i = s.inversion || {}, inv = i.delta_f == null ? "–" : `${i.delta_f > 0 ? "+" : ""}${fx(i.delta_f, 0)}°F`;
   if (g.delta_mb != null || i.delta_f != null) R.push(["pre", "Pressure and inversion", `${fx(g.delta_mb)} mb, inversion ${i.present ? inv : "none"}`, `<div class="two"><div><h3>Pressure gradient</h3><strong>${fx(g.delta_mb)} mb</strong><div class="meter"><i style="width:${Math.max(0, Math.min(100, (g.delta_mb || 0) / 5 * 100))}%"></i><u style="left:${(g.threshold_mb || 3) / 5 * 100}%"></u></div>San Francisco to Sacramento. ${fx(g.threshold_mb || 3)} or more supports wind.</div>
