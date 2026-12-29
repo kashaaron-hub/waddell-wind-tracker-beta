@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import os
+import re
 """Raw data fetchers. Each returns plain dicts, or None/[] on failure (never raises)."""
 import socket
 from datetime import datetime, timedelta, timezone
@@ -41,6 +42,21 @@ def c_to_f(c):
     return None if c is None else round(c * 9 / 5 + 32, 1)
 
 
+_WIND = re.compile(r"\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b")
+
+
+def raw_wind(text):
+    """(speed_kt, direction, gust_kt) from a raw airport report, or None. Remarks are ignored.
+
+    api.weather.gov often blanks windSpeed while the raw report it sends beside it still has the wind. On 2026-12-29
+    every Half Moon Bay report after 16:55Z came that way, so the live estimate went dark in a 19 kt southerly.
+    """
+    m = _WIND.search((text or "").split(" RMK")[0])
+    if not m:
+        return None
+    return float(m[2]), None if m[1] == "VRB" else int(m[1]), float(m[3]) if m[3] else None
+
+
 def parse_nws_obs(payload):
     """Newest non-null pressure (sea-level preferred), temp and dewpoint from recent observations."""
     out = {"pressure_mb": None, "temp_f": None, "dewpoint_f": None,
@@ -64,6 +80,8 @@ def parse_nws_obs(payload):
             div = 1.852 if "km_h" in (ws.get("unitCode") or "km_h") else 0.514444   # km/h or m/s → kt
             out["speed_kt"] = round(ws["value"] / div, 1)
             out["direction_deg"] = None if wd.get("value") is None else round(wd["value"])
+        elif out["speed_kt"] is None and (rw := raw_wind(p.get("rawMessage"))):
+            out["speed_kt"], out["direction_deg"] = rw[0], rw[1]
     if len(series) >= 2:
         t0, p0 = series[0]
         old = [(abs((t0 - t).total_seconds() - 3 * 3600), pv) for t, pv in series[1:] if 2 * 3600 <= (t0 - t).total_seconds() <= 4 * 3600]
@@ -81,9 +99,11 @@ def parse_nws_series(payload):
         spd = None
         if ws.get("value") is not None:
             spd = round(ws["value"] / (1.852 if "km_h" in (ws.get("unitCode") or "km_h") else 0.514444), 1)
+        d = None if wd.get("value") is None else round(wd["value"])
+        if spd is None and (rw := raw_wind(p.get("rawMessage"))):
+            spd, d = rw[0], rw[1]
         slp = (p.get("seaLevelPressure") or {}).get("value")
-        out.append({"observed_at": iso(p.get("timestamp")), "speed_kt": spd,
-                    "direction_deg": None if wd.get("value") is None else round(wd["value"]),
+        out.append({"observed_at": iso(p.get("timestamp")), "speed_kt": spd, "direction_deg": d,
                     "temp_f": c_to_f((p.get("temperature") or {}).get("value")),
                     "dewpoint_f": c_to_f((p.get("dewpoint") or {}).get("value")),
                     "pressure_mb": None if slp is None else round(slp / 100, 2)})
@@ -99,6 +119,45 @@ def nws_series(station, limit=72):
     except Exception as e:
         print(f"NWS series {station} failed: {e}")
         return []
+
+
+def parse_metars(payload):
+    """{station: rows, newest first} from aviationweather.gov: the nws_series fields plus weather, visibility and cloud."""
+    out = {}
+    num = lambda v: float(v) if isinstance(v, (int, float)) else None
+    for r in payload or []:
+        if not r.get("icaoId") or not r.get("obsTime"):
+            continue
+        rw = raw_wind(r.get("rawOb"))
+        spd, d = (rw[0], rw[1]) if rw else (num(r.get("wspd")), num(r.get("wdir")))
+        vis = str(r.get("visib") if r.get("visib") is not None else "").rstrip("+")
+        out.setdefault(r["icaoId"], []).append({
+            "observed_at": iso(datetime.fromtimestamp(r["obsTime"], timezone.utc)), "speed_kt": spd,
+            "direction_deg": None if d is None else round(d), "temp_f": c_to_f(num(r.get("temp"))), "dewpoint_f": c_to_f(num(r.get("dewp"))),
+            "pressure_mb": num(r.get("slp")), "wx": r.get("wxString") or "", "vis_mi": float(vis) if vis.replace(".", "", 1).isdigit() else None,
+            "clouds": [(c.get("cover"), c.get("base")) for c in r.get("clouds") or []], "cover": r.get("cover")})
+    return {k: sorted(v, key=lambda x: x["observed_at"], reverse=True) for k, v in out.items()}
+
+
+def metars(stations, hours=12):
+    """Raw airport reports straight from the FAA/NWS feed, which runs up to 45 minutes ahead of api.weather.gov. {} on failure."""
+    try:
+        r = requests.get("https://aviationweather.gov/api/data/metar", params={"ids": ",".join(stations), "format": "json", "hours": hours},
+                         headers={"User-Agent": C.USER_AGENT}, timeout=15)
+        r.raise_for_status()
+        return parse_metars(r.json())
+    except Exception as e:
+        print(f"Airport reports failed: {type(e).__name__}")
+        return {}
+
+
+def merge_series(a, b):
+    """Rows of a, with b filling the times and the winds a does not have. Newest first."""
+    rows = {r["observed_at"]: r for r in a or [] if r.get("observed_at")}
+    for r in b or []:
+        if (rows.get(r["observed_at"]) or {}).get("speed_kt") is None:
+            rows[r["observed_at"]] = {**rows.get(r["observed_at"], {}), **{k: v for k, v in r.items() if v is not None}, "speed_kt": r["speed_kt"], "direction_deg": r["direction_deg"]}
+    return sorted(rows.values(), key=lambda r: r["observed_at"], reverse=True)
 
 
 def nws_obs(station):
@@ -124,7 +183,7 @@ def parse_nearby_wind(payload):
         if v is None:
             return None
         return round(v / (1.852 if "km_h" in ((q or {}).get("unitCode") or "km_h") else 0.514444), 1)
-    out = {"speed_kt": None, "direction_deg": None, "gust_kt": None, "observed_at": None}
+    out = {"speed_kt": None, "direction_deg": None, "gust_kt": None, "observed_at": None, "temp_f": None}
     for feat in payload.get("features", []):
         p = feat.get("properties", {})
         if out["speed_kt"] is None and kt(p.get("windSpeed")) is not None:
@@ -133,6 +192,7 @@ def parse_nearby_wind(payload):
             out["direction_deg"] = None if d is None else round(d)
             out["gust_kt"] = kt(p.get("windGust"))
             out["observed_at"] = iso(p.get("timestamp"))
+            out["temp_f"] = c_to_f((p.get("temperature") or {}).get("value"))
             break
     return out if out["speed_kt"] is not None else None
 
@@ -175,6 +235,34 @@ def oa2_wind(now):
         return parse_oa2(r.text)
     except Exception as e:
         print(f"OA2 buoy failed: {e}")
+        return None
+
+
+def water_oa2(now):
+    """Newest water temperature at the buoy off Ano Nuevo: {temp_f, station, observed_at} or None."""
+    since = (now - timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        r = requests.get(f"{C.OA2_URL}?time,sea_water_temperature&time%3E={since}",
+                         headers={"User-Agent": "Mozilla/5.0 (compatible; weather-reader)"}, timeout=10)
+        r.raise_for_status()
+        rows = [(x[0], float(x[1])) for x in list(csv.reader(io.StringIO(r.text)))[2:] if len(x) > 1 and x[1] not in ("", "NaN")]
+        return {"temp_f": c_to_f(max(rows)[1]), "station": "Buoy off Año Nuevo", "observed_at": iso(max(rows)[0])} if rows else None
+    except Exception as e:
+        print(f"Water at OA2 failed: {type(e).__name__}")
+        return None
+
+
+def water_monterey():
+    """Newest water temperature at the Monterey tide station: {temp_f, station, observed_at} or None."""
+    try:
+        r = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter", timeout=15, headers={"User-Agent": C.USER_AGENT},
+                         params={"product": "water_temperature", "station": "9413450", "date": "latest", "time_zone": "gmt",
+                                 "units": "english", "format": "json", "application": "WaddellWind"})
+        r.raise_for_status()
+        x = r.json()["data"][-1]
+        return {"temp_f": float(x["v"]), "station": "Monterey", "observed_at": x["t"].replace(" ", "T") + ":00Z"}
+    except Exception as e:
+        print(f"Water at Monterey failed: {type(e).__name__}")
         return None
 
 

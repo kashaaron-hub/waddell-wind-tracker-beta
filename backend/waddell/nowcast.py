@@ -13,7 +13,8 @@ import numpy as np
 
 from waddell import zones as Z
 
-_M = None
+_M = _MW = None
+WINTER_MONTHS = (10, 11, 12, 1, 2, 3)      # the April-September model reads 2 mph high here and misses strong south wind
 ASOS = ["KHAF", "KSFO", "KMRY", "KSQL", "KPAO", "KOAK"]
 BUOYS = ["46042", "46026"]
 
@@ -55,10 +56,26 @@ def _model():
     return _M
 
 
-def fetch_inputs():
+def winter_model():
+    """The October-March estimate (training/nowcast/build_winter.py), or None if the file is missing."""
+    global _MW
+    path = os.path.join(os.path.dirname(__file__), "nowcast_winter.joblib")
+    if _MW is None and os.path.exists(path):
+        import joblib
+        _MW = joblib.load(path)
+    return _MW
+
+
+def start_hour(now_pt):
+    """First hour each model was trained on: 8 AM in winter, 10 AM in season."""
+    return 8 if now_pt.month in WINTER_MONTHS and winter_model() else 10
+
+
+def fetch_inputs(metars=None):
+    """metars: sources.metars() output. It fills winds that api.weather.gov blanks or has not published yet."""
     from waddell import sources as S
     return {"buoys": {b: S.ndbc_history(b, max_rows=90) for b in BUOYS},
-            "asos": {s: S.nws_series(s, limit=72 if s == "KHAF" else 6) for s in ASOS}}
+            "asos": {s: S.merge_series(S.nws_series(s, limit=72 if s == "KHAF" else 6), (metars or {}).get(s)) for s in ASOS}}
 
 
 def _t(r):
@@ -111,6 +128,12 @@ def features(inputs, now_pt):
     return f, used
 
 
+def _winter_line(t):
+    return (f"Tested on past winters (each predicted by the others): typically {t['mph_med_err']:.1f} mph off, within 5 mph {t['within5']:.0f}% of the time. "
+            f"When it said rideable it was right {t['est_rideable_right']:.0f}% of the time, but it missed {100 - t['est_rideable_caught']:.0f}% of rideable "
+            f"half-hours, and it reads about {abs(t['mean_err_when_bluff_20plus']):.0f} mph low when the Bluff is over 20.")
+
+
 def _band_note():
     """Why a reading near the line is not called, in the numbers that sized the band."""
     ib, ob, share = _band_figures()
@@ -126,12 +149,14 @@ def nowcast(inputs, now_pt, sunset_pt):
     if not inputs:
         return None
     h = now_pt.hour + now_pt.minute / 60
-    if h < 10 or now_pt >= sunset_pt:
-        return None                                  # trained 10:00–19:30 only
-    M = _model()
+    if h < start_hour(now_pt) or now_pt >= sunset_pt:
+        return None                                  # trained 10:00–19:30 in season, 8:00–17:00 in winter
+    winter = start_hour(now_pt) == 8
+    M = winter_model() if winter else _model()
     f, used = features(inputs, now_pt)
     if not any(u in used for u in BUOYS) or "KHAF" not in used:
-        return {"status": "unknown", "headline": "Live sensors offline", "sources": used}
+        why = "Half Moon Bay is not reporting" if "KHAF" not in used else "The Monterey Bay and San Francisco buoys are not reporting"
+        return {"status": "unknown", "headline": "Live sensors offline", "sources": used, "blocked": why}
     import pandas as pd
     x = pd.DataFrame([[np.nan if f.get(c) is None else f[c] for c in M["features"]]], columns=M["features"], dtype=float)
     p = M["model"].predict_proba(x)[0]               # none, light, normal, nuking
@@ -161,10 +186,17 @@ def nowcast(inputs, now_pt, sunset_pt):
         headline = f"Could go either way · if it's on: {label}"
     else:
         headline = f"Rideable · likely {label}"
+    south = winter and any(r.get("direction_deg") is not None and 120 <= r["direction_deg"] <= 240 for _, r in _rows((inputs.get("asos") or {}).get("KHAF"), now_pt.astimezone(timezone.utc))[:1])
+    if south and status != "red":                     # wind speed only: storm wind here is not a session to rig up for
+        kite = None
+        if status == "green":
+            headline = "Strong south wind: experts only"
     return {"status": status, "headline": headline, "rideable_pct": round(p_ride * 100),
             "zone_pair": names, "zone_label": label, "zone_probs": {Z.ZONES[i]: round(float(p[i]) * 100) for i in range(4)},
             "est_mph": None if est is None else round(est, 1), "too_close": bool(too_close),
-            "band_note": _band_note() if too_close else None,
+            "band_note": (_band_note() if not winter else "Right on the rideable line, where this estimate is close to a coin flip.") if too_close else None,
+            "trained_for": "winter" if winter else "season",
             "kite_text": kite, "sources": used,
-            "basis": "Live estimate from buoys 46042 & 46026 and 6 coastal airports, trained on 6 summers of Bluff readings. Not a forecast.",
-            "accuracy": _accuracy_line()}
+            "basis": (f"Live estimate from buoys 46042 & 46026 and {'2' if winter else '6'} coastal airports, trained on "
+                      f"{'past winters' if winter else '6 summers'} of Bluff readings. Not a forecast."),
+            "accuracy": _winter_line(M["test"]) if winter else _accuracy_line()}

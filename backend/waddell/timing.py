@@ -90,7 +90,7 @@ def south(d, eve, run9=None):
 def south_info(r):
     """The extra information for a likely south day, in short sentences."""
     P, T = bundle()["south_past"], bundle()["south_" + r["kind"]]["test"]
-    fc = "" if r["dir_deg"] is None or r["mph"] is None else f"Forecast for 1–4pm: about {r['mph']} mph from the {PTS[round(r['dir_deg'] / 22.5) % 16]}. "
+    fc = "" if r["dir_deg"] is None or r["mph"] is None else f"HRRR forecast for 1–4pm: about {r['mph']} mph from the {PTS[round(r['dir_deg'] / 22.5) % 16]}. "
     return (fc + f"On {P['days']} past south days the Bluff was usually windy by {clock(round(P['start'] * 2) / 2)}, for about {P['hours']:.0f} hours, "
             f"peaking near {P['peak']:.0f} mph. The offshore buoy read 10 ft or more on {P['wave_10']} of {P['wave_days']} with a reading, and on {P['swing']} of {P['days']} the wind "
             f"swung west to northwest later that day, usually around {clock(round(P['swing_h']))}. That is wind speed only: it does not say the day was rideable.",

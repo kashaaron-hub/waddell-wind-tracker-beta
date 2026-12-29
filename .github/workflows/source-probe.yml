@@ -20,7 +20,7 @@ on:
         description: past dates to test the NWS text archive on
         default: '2026-07-15,2025-08-08,2021-06-10'
       what:
-        description: stations | marine | inversion | sounding | pge | erddap | both
+        description: stations | marine | inversion | sounding | pge | erddap | conditions | both
         default: 'both'
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Probe the stations
-        if: inputs.what != 'marine' && inputs.what != 'inversion' && inputs.what != 'sounding' && inputs.what != 'pge' && inputs.what != 'erddap'
+        if: inputs.what != 'marine' && inputs.what != 'inversion' && inputs.what != 'sounding' && inputs.what != 'pge' && inputs.what != 'erddap' && inputs.what != 'conditions'
         run: python backend/station_probe.py --box '${{ inputs.box }}' --years '${{ inputs.years }}' --also '${{ inputs.also }}'
       - name: Probe sounding and pressure archives (for the marine_layer_ft repair)
         if: inputs.what == 'sounding'
@@ -42,7 +42,7 @@ jobs:
         if: inputs.what == 'inversion'
         run: python backend/inversion_probe.py
       - name: Probe the NWS marine forecast (live feed and text archive)
-        if: inputs.what != 'stations' && inputs.what != 'inversion' && inputs.what != 'sounding' && inputs.what != 'pge' && inputs.what != 'erddap'
+        if: inputs.what != 'stations' && inputs.what != 'inversion' && inputs.what != 'sounding' && inputs.what != 'pge' && inputs.what != 'erddap' && inputs.what != 'conditions'
         run: python backend/marine_probe.py --dates '${{ inputs.marine_dates }}'
       - name: Probe the PG&E Ano Nuevo wind station (069PG) for a free live feed
         if: inputs.what == 'pge'
@@ -50,3 +50,15 @@ jobs:
       - name: Probe CeNCOOS ERDDAP stations beside Waddell (MBARI OA2 mooring, Santa Cruz wharf)
         if: inputs.what == 'erddap'
         run: python backend/erddap_probe.py
+      - name: Probe the current-conditions feeds (Half Moon Bay wind, sky, water temperature)
+        if: inputs.what == 'conditions'
+        run: pip install -q requests && python backend/conditions_probe.py
+      - name: Run the tracker once against the live feeds, publishing and alerting nothing
+        if: inputs.what == 'conditions'
+        env:
+          NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
+          OUT_DIR: /tmp/dry
+        run: |
+          mkdir -p /tmp/dry && git fetch origin status --depth=1
+          for f in state.json tides_cache.json; do git show origin/status:$f > /tmp/dry/$f; done
+          pip install -q -r backend/requirements.txt && cd backend && python dry_run.py
