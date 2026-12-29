@@ -69,6 +69,7 @@ def test_winter_uses_the_winter_model_and_reads_strong_south_wind():
     r = NC.nowcast(inputs(t, (24, 190), (26, 200), (20, 190)), t, sunset)
     calm = NC.nowcast(inputs(t, (4, 100), (5, 90), (2, 60)), t, sunset)
     assert r["trained_for"] == "winter" and r["est_mph"] > 16.7 > 8 > calm["est_mph"] and calm["status"] == "red"
+    assert r["kite_text"] is None and "experts only" in r["headline"] or r["status"] != "green"
     assert NC.nowcast(inputs(t, (24, 190), (26, 200), (20, 190)), t.replace(hour=7), sunset) is None
     june = datetime(2026, 6, 20, 15, tzinfo=PT)
     assert NC.nowcast(inputs(june, (18, 305), (20, 315), (14, 310)), june, june.replace(hour=20))["trained_for"] == "season"

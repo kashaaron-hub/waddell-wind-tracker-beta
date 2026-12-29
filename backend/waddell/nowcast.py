@@ -186,6 +186,11 @@ def nowcast(inputs, now_pt, sunset_pt):
         headline = f"Could go either way · if it's on: {label}"
     else:
         headline = f"Rideable · likely {label}"
+    south = winter and any(r.get("direction_deg") is not None and 120 <= r["direction_deg"] <= 240 for _, r in _rows((inputs.get("asos") or {}).get("KHAF"), now_pt.astimezone(timezone.utc))[:1])
+    if south and status != "red":                     # wind speed only: storm wind here is not a session to rig up for
+        kite = None
+        if status == "green":
+            headline = "Strong south wind: experts only"
     return {"status": status, "headline": headline, "rideable_pct": round(p_ride * 100),
             "zone_pair": names, "zone_label": label, "zone_probs": {Z.ZONES[i]: round(float(p[i]) * 100) for i in range(4)},
             "est_mph": None if est is None else round(est, 1), "too_close": bool(too_close),
