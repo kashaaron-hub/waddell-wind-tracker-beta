@@ -145,7 +145,7 @@ function lead() {
     /* the winter version catches only about half of the rideable half-hours, so it never says "not rideable" */
     const fits = winter() ? (n.too_close || n.status === "orange" ? "Could go either way" : n.status === "green" ? "Looks rideable" : "Looks light, but it can miss wind") : n.too_close ? "Right on the edge of rideable" : n.status === "green" ? "Rideable" : n.status === "red" ? "Not rideable" : "Could go either way";
     return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, line:fits + (winter() || n.too_close || stale() ? "" : " right now"),
-      note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(3)}.${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
+      note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(winter() ? 5 : 3)}.${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
   }
   const why = winter() ? "There is no live wind reading for Waddell in winter yet."
     : h < 10 ? "Our live estimate starts at 10 AM." : h >= sun ? "Our live estimate runs from 10 AM to sunset."
