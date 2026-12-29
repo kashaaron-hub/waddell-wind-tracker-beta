@@ -207,6 +207,7 @@ def history_record(s, now_pt):
             # [speed_kt, direction, gust_kt, observed_at] per nearby land station; None if it was down
             "near": ({k: ([v.get("speed_kt"), v.get("direction_deg"), v.get("gust_kt"), v.get("observed_at")] if v else None)
                       for k, v in nb.items()} if (nb := s.get("nearby")) else None),
+            "an_nw9": (s.get("upwind_nw") or {}).get("nw"),       # Ano Nuevo held NW for a full hour by 9am
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
             "summer_calls": ({c: {w: [v.get("rideable_pct"), v.get("status"), v.get("zone_pair"),
@@ -287,6 +288,17 @@ def main():
         s["nearby"] = SRC.nearby_wind(CFG.NEARBY_STATIONS)
     except Exception as e:
         print(f"Nearby stations failed (logging only, nothing depends on it): {type(e).__name__}: {e}")
+    try:                     # has Ano Nuevo turned NW? One line beside a yellow 9:15 call (engines.UPWIND_LINE); changes no call
+        from waddell import sources as SRC
+        if 9 <= now_pt.hour < 13:
+            was, today = state.get("upwind_nw") or {}, str(now_pt.date())
+            nw = was.get("nw") if was.get("date") == today else None
+            if not nw:                                       # the 8:50 reading can arrive late, so ask again until it is a yes
+                got = SRC.nw_by_nine("069PG", now_pt.date())
+                nw = nw if got is None else got
+            s["upwind_nw"] = state["upwind_nw"] = {"date": today, "nw": nw}
+    except Exception as e:
+        print(f"Ano Nuevo check failed (the line stays off): {type(e).__name__}: {e}")
     attach_hybrid(s, state, now_pt)
     try:
         from waddell import engines as ENG2

@@ -18,7 +18,7 @@ be empty is better than one filled with a guess.
 
     python training/replay_page.py --date 2026-07-15 --hour 11 --page index.html --out /tmp/replay
 """
-import argparse, csv, io, json, os, sys
+import argparse, csv, io, json, os, shutil, sys
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
@@ -229,7 +229,7 @@ def main():
     for f in os.listdir(os.path.join(REPO, "web")):
         src = os.path.join(REPO, "web", f)
         if os.path.isfile(src):
-            open(os.path.join(a.out, f), "w").write(open(src).read())
+            shutil.copy(src, a.out)              # the icons are binary
     with open(os.path.join(a.out, "status.json"), "w") as fh:
         # NaN is valid in Python's json output and invalid to the browser's JSON.parse, so a
         # single missing feature silently becomes "Could not reach status.json" on the page.

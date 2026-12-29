@@ -35,6 +35,12 @@ ML_ENGINES = {"ml_hybrid": "hybrid", "ml_base": "base", "ml_band": "band", "ml_a
 HEADLINE = {"green": "Likely on today", "orange": "Could go either way", "red": "Unlikely today"}
 
 
+# User, 2026-12-28: say so on a yellow day when Ano Nuevo has turned northwest. An observation, never a reason to change
+# the call. No odds are shown: on the days the live model leaves yellow the difference is inside noise
+# (training/anonuevo_line.py).
+UPWIND_LINE = "Año Nuevo has turned NW: the wind there held northwest for a full hour before 9am. It can still swing back."
+
+
 def summary(s):
     """Every engine's day call, for the log and status.json (not shown to riders)."""
     w2 = (s.get("models") or {}).get("WWF-WFM-2") or {}
@@ -292,6 +298,9 @@ def _apply(s, now_pt, engine=None):
         w2["watch_odds"], w2["watch"] = watch.odds(), watch.line()
         w2["watch_detail"], w2["watch_target"] = watch.detail(), watch.target()
         w2["watch_below"] = watch.below()
+        up = s.get("upwind_nw") or {}
+        if up.get("nw") and up.get("date") == str(now_pt.date()):
+            w2["upwind"] = UPWIND_LINE
     w2.update(kind="Trained model (6 summers of Bluff data)")   # name stays WWF-WFM-2: riders see one model,
     # whichever engine is behind it. Which engine ran is in `active_engine` in the log, not in the rider-facing name.
     if s.get("default_model", "WWF-WFM-2") == "WWF-WFM-2":

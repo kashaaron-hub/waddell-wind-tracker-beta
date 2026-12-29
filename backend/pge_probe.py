@@ -58,6 +58,17 @@ def main():
         else:
             print(f"  July 2026 window: {st} {body[:120]}")
 
+    # the page's Ano Nuevo line, through the live code, for today and the last few mornings
+    import os, sys
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from waddell import sources as S
+    today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    for k in range(5):
+        d = today - timedelta(days=k)
+        print(f"  069PG held NW for a full hour by 9am on {d}: {S.nw_by_nine('069PG', d)}")
+
 
 if __name__ == "__main__":
     main()
