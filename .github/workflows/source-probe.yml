@@ -53,3 +53,12 @@ jobs:
       - name: Probe the current-conditions feeds (Half Moon Bay wind, sky, water temperature)
         if: inputs.what == 'conditions'
         run: pip install -q requests && python backend/conditions_probe.py
+      - name: Run the tracker once against the live feeds, publishing and alerting nothing
+        if: inputs.what == 'conditions'
+        env:
+          NWS_USER_AGENT: ${{ vars.NWS_USER_AGENT }}
+          OUT_DIR: /tmp/dry
+        run: |
+          mkdir -p /tmp/dry && git fetch origin status --depth=1
+          for f in state.json tides_cache.json; do git show origin/status:$f > /tmp/dry/$f; done
+          pip install -q -r backend/requirements.txt && cd backend && python dry_run.py

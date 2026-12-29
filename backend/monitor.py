@@ -162,7 +162,7 @@ def history_record(s, now_pt):
             "models": mdl(s.get("models")), "models_alt": mdl(s.get("models_alt")),
             "eddy": {st["id"]: [st.get("speed_kt"), st.get("direction_deg"), st.get("southerly")] for st in e.get("stations", [])},
             "eddy_wfm1": e.get("wfm1_detected"),
-            "now": {k: nw.get(k) for k in ("status", "rideable_pct", "zone_probs")} if nw else None,
+            "now": {k: nw.get(k) for k in ("status", "rideable_pct", "zone_probs", "est_mph", "trained_for")} if nw else None,
             "surf": [(s.get("surf_est") or {}).get(k) for k in ("low_ft", "high_ft", "buoy_ft", "period_s")],
             "swell": {b["id"]: [b.get("height_ft"), b.get("period_s"), b.get("direction_deg")] for b in s.get("swell") or []},
             # The forecast as it stood at this moment, so a forecast history accumulates from
@@ -209,6 +209,7 @@ def history_record(s, now_pt):
                       for k, v in nb.items()} if (nb := s.get("nearby")) else None),
             # [speed_kt, direction, observed_at] at the MBARI buoy off Ano Nuevo; None if it was down
             "oa2": ([o.get("speed_kt"), o.get("direction_deg"), o.get("observed_at")] if (o := s.get("oa2")) else None),
+            "sky": (s.get("sky") or {}).get("kind"), "water": [(s.get("water") or {}).get("temp_f"), (s.get("water") or {}).get("station")],
             "an_nw9": (s.get("upwind_nw") or {}).get("nw"),       # Ano Nuevo held NW for a full hour by 9am
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
@@ -306,6 +307,11 @@ def main():
             s["upwind_nw"] = state["upwind_nw"] = {"date": today, "nw": nw}
     except Exception as e:
         print(f"Ano Nuevo check failed (the line stays off): {type(e).__name__}: {e}")
+    try:                     # what the top of the page shows: water, air temperature, wind direction, this morning's fog
+        from waddell import conditions as CO
+        CO.attach(s, state, now_pt)
+    except Exception as e:
+        print(f"Current conditions failed (those fields stay blank): {type(e).__name__}: {e}")
     attach_hybrid(s, state, now_pt)
     try:
         from waddell import engines as ENG2

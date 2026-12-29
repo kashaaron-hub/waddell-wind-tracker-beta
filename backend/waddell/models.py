@@ -147,7 +147,7 @@ REBOUND_DIR = (270, 345)      # rising pressure only counts with buoy wind from 
 SW_DIR = (200, 240)           # SSW–SW: frontal wind, side-onshore at Waddell — rideable for experts only
 SW_GO_KT = 17
 EXPERTS_ONLY = ("Experts only: frontal SSW/SW wind. Expect rain squalls, big lulls and violent gusts, fast direction "
-                "shifts, heavy disorganised surf and ~53°F water. If the wind shuts off you're self-rescuing in big surf. "
+                "shifts, heavy disorganised surf and cold water. If the wind shuts off you're self-rescuing in big surf. "
                 "Inside Monterey Bay (Seabright / Twin Lakes / Rio Del Mar) is the safer south-wind call.")
 UNTESTED = "Winter mode: rules from rider knowledge, not yet tested against winter Bluff data"
 
