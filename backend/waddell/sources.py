@@ -1,8 +1,10 @@
+import csv
+import io
 import json
 import os
 """Raw data fetchers. Each returns plain dicts, or None/[] on failure (never raises)."""
 import socket
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 import urllib3.util.connection as _conn
@@ -148,6 +150,32 @@ def nearby_wind(stations):
             print(f"Nearby station {sid} failed: {e}")
             out[sid] = None
     return out
+
+
+def parse_oa2(text):
+    """Newest OA2 row that has wind: speed (kt), direction, time. None when there is none. Spikes over 40 m/s are dropped."""
+    best = None
+    for row in list(csv.reader(io.StringIO(text)))[2:]:              # header, then units
+        try:
+            t, spd, d = row[0], float(row[1]), float(row[2])
+        except (IndexError, ValueError):
+            continue
+        if 0 <= spd <= 40 and d == d and (best is None or t > best[0]):
+            best = (t, spd, d)
+    return {"speed_kt": round(best[1] / 0.514444, 1), "direction_deg": round(best[2]), "observed_at": best[0]} if best else None
+
+
+def oa2_wind(now):
+    """The buoy off Ano Nuevo, last six hours. Never raises: logged only, nothing depends on it."""
+    since = (now.astimezone(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:                                                             # a raw > in the query gets HTTP 500 from this server
+        r = requests.get(f"{C.OA2_URL}?time,wind_speed,wind_from_direction&time%3E={since}",
+                         headers={"User-Agent": "Mozilla/5.0 (compatible; weather-reader)"}, timeout=10)
+        r.raise_for_status()
+        return parse_oa2(r.text)
+    except Exception as e:
+        print(f"OA2 buoy failed: {e}")
+        return None
 
 
 NW_SECTOR = (281.25, 348.75)            # WNW, NW and NNW, as the station's page names them

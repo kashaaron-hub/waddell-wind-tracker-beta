@@ -80,3 +80,8 @@ STALE_BUOY_H = 3.0
 # backend/pge_probe.py). LOGGED ONLY: no model, rule or page reads them. api.weather.gov keeps no
 # archive, so what is logged from now on is the only history there will be for the beta season.
 NEARBY_STATIONS = ["069PG", "229PG", "330PG"]      # Ano Nuevo, Last Chance Road, Swanton Road
+
+# MBARI's OA2 buoy, 1.5 miles off Ano Nuevo. LOGGED ONLY, to learn how late its readings arrive and how often it is
+# down before the live Bluff estimate is allowed to use it (2026-12-29, training/nowcast/oa2_test.py).
+# Never a 9am model input: it has no readings for 2023, 2024 and most of 2025.
+OA2_URL = "https://erddap.cencoos.org/erddap/tabledap/oa2-mbari-buoy.csv"

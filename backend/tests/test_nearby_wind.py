@@ -31,3 +31,22 @@ def test_a_dead_station_never_raises(monkeypatch):
         raise RuntimeError("down")
     monkeypatch.setattr(S.requests, "get", boom)
     assert S.nearby_wind(["069PG", "229PG"]) == {"069PG": None, "229PG": None}
+
+
+OA2 = ("time,wind_speed,wind_from_direction\nUTC,m s-1,degrees\n2026-12-29T14:00:00Z,5.14444,310.4\n"
+       "2026-12-29T14:10:00Z,NaN,NaN\n2026-12-29T14:20:00Z,150.0,300.0\n2026-12-29T13:00:00Z,1.0,90.0\n")
+
+
+def test_oa2_takes_the_newest_real_reading_and_drops_spikes():
+    assert S.parse_oa2(OA2) == {"speed_kt": 10.0, "direction_deg": 310, "observed_at": "2026-12-29T14:00:00Z"}
+    assert S.parse_oa2("time,wind_speed,wind_from_direction\nUTC,m s-1,degrees\n") is None
+    assert S.parse_oa2("") is None
+
+
+def test_oa2_down_is_none_not_a_failed_run(monkeypatch):
+    from datetime import datetime, timezone
+
+    def boom(*a, **k):
+        raise RuntimeError("down")
+    monkeypatch.setattr(S.requests, "get", boom)
+    assert S.oa2_wind(datetime(2026, 12, 29, tzinfo=timezone.utc)) is None

@@ -207,6 +207,8 @@ def history_record(s, now_pt):
             # [speed_kt, direction, gust_kt, observed_at] per nearby land station; None if it was down
             "near": ({k: ([v.get("speed_kt"), v.get("direction_deg"), v.get("gust_kt"), v.get("observed_at")] if v else None)
                       for k, v in nb.items()} if (nb := s.get("nearby")) else None),
+            # [speed_kt, direction, observed_at] at the MBARI buoy off Ano Nuevo; None if it was down
+            "oa2": ([o.get("speed_kt"), o.get("direction_deg"), o.get("observed_at")] if (o := s.get("oa2")) else None),
             "an_nw9": (s.get("upwind_nw") or {}).get("nw"),       # Ano Nuevo held NW for a full hour by 9am
             "ndf_engine": s.get("ndf_engine"),
             "engines": s.get("engines"), "active_engine": s.get("active_engine"),
@@ -288,6 +290,11 @@ def main():
         s["nearby"] = SRC.nearby_wind(CFG.NEARBY_STATIONS)
     except Exception as e:
         print(f"Nearby stations failed (logging only, nothing depends on it): {type(e).__name__}: {e}")
+    try:                     # MBARI buoy off Ano Nuevo: logged only, read by nothing (2026-12-29)
+        from waddell import sources as SRC
+        s["oa2"] = SRC.oa2_wind(now_pt)
+    except Exception as e:
+        print(f"OA2 buoy failed (logging only, nothing depends on it): {type(e).__name__}: {e}")
     try:                     # has Ano Nuevo turned NW? One line beside a yellow 9:15 call (engines.UPWIND_LINE); changes no call
         from waddell import sources as SRC
         if 9 <= now_pt.hour < 13:
