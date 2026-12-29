@@ -25,7 +25,7 @@ def test_the_track_record_describes_the_deployed_model():
 
 
 def test_every_view_converts_to_mph():
-    for f in ("index.html", "classic.html"):
+    for f in ("index.html", "previous.html", "classic.html"):
         assert "mphify(document.body)" in open(os.path.join(ROOT, "web", f)).read(), f
 
 

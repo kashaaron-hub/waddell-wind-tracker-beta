@@ -205,7 +205,7 @@ def test_page_does_not_hard_code_one_evening_model():
     # A mention inside classic.html's SAMPLE demo payload is data, not behaviour. What must not come
     # back is a LOOKUP or a COMPARISON against one id in view code.
     bad = re.compile(r'(\[\s*"WWF-NDF-[12]"\s*\]|[=!]==\s*"WWF-NDF-[12]"|"WWF-NDF-[12]"\s*[=!]==)')
-    for name in ("index.html", "classic.html"):
+    for name in ("index.html", "previous.html", "classic.html"):
         src = open(os.path.join(WEB, name)).read()
         hits = [m.group(0) for m in bad.finditer(src)]
         assert not hits, f"{name} pins an evening model id {hits}; use WB.eveModel / WB.isEve"

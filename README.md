@@ -16,8 +16,10 @@ GitHub Actions (every 15 min)                         iPhone (web app on home sc
 | `backend/waddell/forecast.py` | HRRR model forecast (Open-Meteo, free) |
 | `backend/monitor.py` | Cron job: writes status.json, sends Telegram stages |
 | `backend/backtest.py` | Replays a past season through the same rules |
-| `web/index.html` | The app, served by GitHub Pages — the NEW layout since 2026-12-21 |
-| `web/classic.html` | The previous layout, kept available and unchanged |
+| `web/index.html` | The app, served by GitHub Pages: current conditions, ride windows, forecast, detail (redesigned 2026-12-29) |
+| `web/waddell.css`, `web/art.js` | Styles, pictures and coastline for that page |
+| `web/previous.html` | The layout it replaced, kept available and unchanged |
+| `web/classic.html` | The first layout, kept available and unchanged |
 | `web/blocks.js`, `web/blocks.css` | Shared card renderers — one copy per block, used by every view |
 | `ios/` | SwiftUI app, kept for a later App Store release |
 

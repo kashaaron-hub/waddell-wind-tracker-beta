@@ -162,8 +162,9 @@ def test_every_view_renders_the_shared_blocks():
         page = open(f).read()
         if "blocks.js" not in page:
             continue                      # not a rider view
-        assert "WB.mount(" in page, f"{os.path.basename(f)} loads blocks.js but never mounts"
-        assert "WB.paint(" in page, f"{os.path.basename(f)} mounts blocks but never paints"
+        if os.path.basename(f) != "index.html":     # draws its own cards since 2026-12-29: test_new_page.py
+            assert "WB.mount(" in page, f"{os.path.basename(f)} loads blocks.js but never mounts"
+            assert "WB.paint(" in page, f"{os.path.basename(f)} mounts blocks but never paints"
         assert "WB.watch(" in page, f"{os.path.basename(f)} never renders the watch block"
 
 
