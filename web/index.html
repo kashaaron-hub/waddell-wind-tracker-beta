@@ -143,12 +143,11 @@ function lead() {
   if (n && n.est_mph != null && (!winter() || n.trained_for === "winter")) {
     const up = sensors().find(x => x.name === NAMES["069PG"]), d = n.direction_deg != null ? {deg:n.direction_deg, name:n.direction_from} : up || {};
     /* the winter version catches only about half of the rideable half-hours, so it never says "not rideable" */
-    const fits = winter() ? (n.too_close || n.status === "orange" ? "Could go either way" : n.status === "green" ? "Looks rideable" : "Looks light, but it can miss wind") : n.too_close ? "Right on the edge of rideable" : n.status === "green" ? "Rideable" : n.status === "red" ? "Not rideable" : "Could go either way";
-    return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, line:fits + (winter() || n.too_close || stale() ? "" : " right now"),
-      note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(winter() ? 5 : 3)}.${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
+    const fits = experts(n) ? n.headline : winter() ? (n.too_close || n.status === "orange" ? "Could go either way" : n.status === "green" ? "Looks rideable" : "Looks light, but it can miss wind") : n.too_close ? "Right on the edge of rideable" : n.status === "green" ? "Rideable" : n.status === "red" ? "Not rideable" : "Could go either way";
+    return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, line:fits + (experts(n) || winter() || n.too_close || stale() ? "" : " right now"),
+      note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(winter() ? 5 : 3)}.${winter() && n.est_mph >= 20 ? " It tends to read low in strong wind." : ""}${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
   }
-  const why = winter() ? "There is no live wind reading for Waddell in winter yet."
-    : h < 10 ? "Our live estimate starts at 10 AM." : h >= sun ? "Our live estimate runs from 10 AM to sunset."
+  const why = h < (winter() ? 8 : 10) ? `Our live estimate starts at ${winter() ? 8 : 10} AM.` : h >= sun ? "Our live estimate stops at sunset."
     : `Our live estimate is out${s.bluff_blocked ? `: ${s.bluff_blocked}.` : " because some nearby sensors are not reporting."}`;
   const f = [s.forecast, s.forecast_next].find(f => f && f.date === madeOn()), H = Math.floor(h), hit = ((f || {}).hours || []).filter(x => has(x.wind_kt) && (x.hour === H || x.hour === H + 1)).sort((a, b) => a.hour - b.hour)[0];
   if (!hit) return {v:null, at:s.generated_at, line:"No live wind reading", note:`${why} Nearby sensors are below.`};
@@ -190,13 +189,13 @@ const cells = a => a.length ? `<div class="cond c${a.length}">${a.map(([l, v, t,
 /* The water: this hour's reading when there is one, else the one the 9 AM model read at Monterey today. */
 function water() {
   const s = S.s, w = s.water, m = s.summer_ml;
-  if (w && w.temp_f != null && ageMin(w.observed_at) < 720) return ["Water", `${Math.round(w.temp_f)}°F`, w.station || "Nearest sensor"];
+  if (w && w.temp_f != null && ageMin(w.observed_at) < 1830) return ["Water", `${Math.round(w.temp_f)}°F`, (w.station || "Nearest sensor") + (dayOf(new Date(w.observed_at)) !== madeOn() ? ", yesterday" : "")];
   const f = m && m.date === madeOn() && m.features && m.features.wt_mry;
   return f ? ["Water", `${Math.round(f)}°F`, "Monterey, this morning"] : null;
 }
 function sky() {
   const s = S.s, k = s.sky, i = s.inversion || {};
-  if (k && k.kind && ageMin(k.observed_at) < 150) return ["Sky", k.label || cap(k.kind), k.temp_f != null ? `Air ${Math.round(k.temp_f)}°F` : k.station || "", k.kind];
+  if (k && k.kind && ageMin(k.observed_at) < 150) return ["Sky", k.label || cap(k.kind), k.temp_f != null ? `Air ${Math.round(k.temp_f)}°F` : k.station || "", k.kind === "sunny" && s.sunset && new Date(k.observed_at) >= new Date(s.sunset) ? "" : k.kind];
   return i.coast_temp_f != null && !stale() ? ["Air", `${Math.round(i.coast_temp_f)}°F`, i.coast_station === "KHAF" ? "Half Moon Bay" : "On the coast"] : null;
 }
 function swellNow() {
@@ -220,7 +219,7 @@ function hero() {
   if (live) {
     eye = L.fc ? `Waddell forecast for ${hrs(L.hour)}` : `${stale() ? "Last reading" : "Right now"} at Waddell, ${timeOf(L.at)}`;
     big = L.v == null ? "–" : (L.est ? "~" : "") + sp(L.v); deg = L.deg; line = L.line; note = L.note; row = conditions();
-    pic = experts(c) ? "storm" : L.est && S.s.now.status === "green" ? "on" : mood(c);
+    pic = experts(c) || L.est && experts(S.s.now) ? "storm" : L.est && S.s.now.status === "green" ? "on" : mood(c);
     more = [c.timing, c.upwind, c.call_note, c.untested];
   } else {
     const fc = fcDay(), f = series(fc), k = peak(f.wind), t = tides(tideDay()).filter(e => e.h > 6 && e.h < 20), at = hi => t.find(e => e.hi === hi), w = fc && fc.window;
