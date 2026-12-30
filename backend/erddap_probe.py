@@ -24,7 +24,29 @@ def get(url, n=30_000_000):
         return f"__ERR__ {type(e).__name__} {str(e)[:160]}"
 
 
+def latest():
+    """Is there a fresher copy of OA2? The oa2-mbari-buoy feed uploads about once a day (2026-12-29)."""
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc); print(f"NOW {now:%Y-%m-%dT%H:%MZ}")
+    since = (now - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found = get(f"{BASE}/search/index.csv?page=1&itemsPerPage=50&searchFor=mbari")
+    ids = [r[-1] for r in csv.reader(io.StringIO(found)) if r][1:] if not found.startswith("__ERR__") else []
+    print("CeNCOOS datasets naming MBARI:", ids or found[:200])
+    for ds in dict.fromkeys(["oa2-mbari-buoy", "oa2-3"] + [i for i in ids if "oa" in i.lower() or "m1" in i.lower()]):
+        info = get(f"{BASE}/info/{ds}/index.csv")
+        names = [r[1] for r in csv.reader(io.StringIO(info)) if r and r[0] == "variable"] if not info.startswith("__ERR__") else []
+        spd = next((n for n in names if n.startswith("wind_speed") and "gust" not in n and "qc" not in n), None)
+        if not spd:
+            print(f"  {ds}: no wind speed; {info[:120] if not names else names[:12]}"); continue
+        rows = list(csv.reader(io.StringIO(get(f"{BASE}/tabledap/{ds}.csv?time,{spd}&time%3E={since}&{spd}!=NaN"))))[2:]
+        print(f"  {ds}: {len(rows)} wind readings in 3 days, newest {max((r[0] for r in rows if r), default='none')}")
+    for u in ("https://odss.mbari.org/thredds/catalog/Activity/canon/offseason/Platforms/Moorings/OA2/catalog.html",
+              "https://odss.mbari.org/thredds/catalog/Other/routine/Platforms/Moorings/catalog.html"):
+        t = get(u); print(u); print("  ", " | ".join(x.strip() for x in __import__("re").sub("<[^>]+>", "\n", t).split("\n") if x.strip())[:1500])
+
+
 def main():
+    latest()
     for ds in SETS:
         print("=" * 78, f"\n{ds}\n", "=" * 78, sep="")
         info = get(f"{BASE}/info/{ds}/index.csv")

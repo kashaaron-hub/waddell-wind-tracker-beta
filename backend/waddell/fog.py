@@ -162,8 +162,10 @@ def interpret(series):
         return {"state": "unknown", "text": "No satellite data yet."}
     now = s[-1]
     was_foggy = any(x["coast"] >= 0.6 for x in s)
-    cleared = next((x["t"] for i, x in enumerate(s) if was_foggy and x["coast"] <= 0.3
-                    and any(y["coast"] >= 0.6 for y in s[:i])), None)
+    # Clear since the LAST foggy frame, not the first dip: the cloud mask often drops out for one frame around sunrise
+    # (2025-06-25: 0.96 at 6:00, 0.13 at 6:30, 1.0 at 7:30), which read as "clear since 06:30" on a morning that cleared at 11.
+    last_fog = max((i for i, x in enumerate(s) if x["coast"] >= 0.6), default=None)
+    cleared = None if last_fog is None else next((x["t"] for x in s[last_fog + 1:] if x["coast"] <= 0.3), None)
     eddy_fog = now.get("mbay") is not None and now["mbay"] >= 0.6 and now["coast"] >= 0.5
     bank = now.get("offshore") is not None and now["offshore"] >= 0.6
     if now["coast"] <= 0.3 and bank:

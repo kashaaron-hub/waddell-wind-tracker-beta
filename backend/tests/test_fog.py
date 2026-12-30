@@ -52,3 +52,16 @@ def test_grid_cells():
     g = FG.cloud_fractions(synth_file(True), grid=True)["grid"].split(";")
     assert len(g) == len(FG.GRID_LAT) * len(FG.GRID_LON)
     assert any(c not in ("", "0.0") for c in g)
+
+
+def _coast(*pairs):
+    return [{"t": t, "coast": c, "offshore": .9, "mbay": .2, "hills": 0} for t, c in pairs]
+
+
+def test_a_one_frame_dropout_at_sunrise_is_not_the_clearing():
+    s = _coast(("06:00", .96), ("06:30", .13), ("07:30", 1.0), ("10:30", .8), ("11:00", .1), ("11:30", .0))
+    assert FG.interpret(s)["cleared_at"] == "11:00"
+
+
+def test_fog_that_came_back_has_not_cleared():
+    assert FG.interpret(_coast(("06:00", .96), ("06:30", .13), ("07:30", 1.0)))["cleared_at"] is None
