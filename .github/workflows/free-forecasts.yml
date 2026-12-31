@@ -8,6 +8,9 @@ on:
         default: '2024-04-01'
       end:
         default: '2026-09-30'
+      what:
+        description: wind (several free models at the beach) | gfs_day1 (GFS the day before, no wind, six seasons)
+        default: 'wind'
 
 permissions:
   contents: write
@@ -23,8 +26,13 @@ jobs:
           python-version: '3.12'
       - run: pip install requests
       - name: Pull archived free forecasts
+        if: inputs.what != 'gfs_day1'
         working-directory: backend
         run: python free_forecasts.py --start ${{ inputs.start }} --end ${{ inputs.end }}
+      - name: Pull the GFS day-before forecast (queue item 21)
+        if: inputs.what == 'gfs_day1'
+        working-directory: backend
+        run: python gfs_dayahead.py
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}
