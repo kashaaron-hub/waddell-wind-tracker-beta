@@ -135,3 +135,5 @@ summary{grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px;gap:2px 
 .now.n3{grid-template-columns:repeat(2,minmax(0,1fr))}.now.n1{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:400px){.now>div:not(.odds) b{font-size:clamp(15.5px,4.35vw,17px)}.cond.c3 b{font-size:17px}.cond.c3{padding-inline:12px}.cond.c3>div+div{padding-left:10px}}
 .now .low{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:#4d6468}
+.top .place{margin-top:5px;font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.15em;text-transform:uppercase;color:#2f6f64}
+@media(max-width:640px){.top .place{margin-top:4px;font-size:9px;letter-spacing:.12em}}
