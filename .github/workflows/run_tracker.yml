@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p backend/public
           git fetch origin status --depth=1 2>/dev/null \
-            && { git show origin/status:state.json > backend/public/state.json 2>/dev/null; git show origin/status:tides_cache.json > backend/public/tides_cache.json 2>/dev/null; git --work-tree=backend/public checkout origin/status -- history 2>/dev/null; git reset -q 2>/dev/null; } || true
+            && { git show origin/status:state.json > backend/public/state.json 2>/dev/null; git show origin/status:tides_cache.json > backend/public/tides_cache.json 2>/dev/null; git show origin/status:week.json > backend/public/week.json 2>/dev/null; git --work-tree=backend/public checkout origin/status -- history 2>/dev/null; git reset -q 2>/dev/null; } || true
 
       - uses: actions/setup-python@v5
         with:
@@ -37,6 +37,15 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - run: pip install -r backend/requirements.txt
+
+      # The Week tab's forecast: real work about once a day, seconds otherwise. It may fail or run out of time
+      # without touching the 15-minute update, which then shows the last week-ahead run it has.
+      - name: Week-ahead forecast
+        if: ${{ !inputs.test_alert }}
+        continue-on-error: true
+        timeout-minutes: 4
+        working-directory: backend
+        run: python week_ahead.py
 
       - name: Run monitor
         working-directory: backend
@@ -67,6 +76,6 @@ jobs:
           git init -q -b status
           git config user.name  "waddell-bot"
           git config user.email "waddell-bot@users.noreply.github.com"
-          for f in ../../web/*; do git add "$(basename "$f")"; done; git add status.json state.json .nojekyll; git add tides_cache.json 2>/dev/null || true; git add history 2>/dev/null || true
+          for f in ../../web/*; do git add "$(basename "$f")"; done; git add status.json state.json .nojekyll; git add tides_cache.json 2>/dev/null || true; git add week.json 2>/dev/null || true; git add history 2>/dev/null || true
           git commit -qm "status $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" status

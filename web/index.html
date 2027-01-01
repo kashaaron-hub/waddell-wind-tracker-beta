@@ -13,6 +13,7 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <title>Waddell Wind</title>
 <link rel="stylesheet" href="waddell.css">
+<link rel="stylesheet" href="week.css">
 </head>
 <body>
 <header class="top"><div class="wrap"><img class="logo" src="logo.svg" alt="" width="44" height="44"><div><h1 class="name">Waddell Wind</h1><div class="place">Bluff Underground</div></div>
@@ -21,6 +22,7 @@
   <div class="seg days" role="tablist" aria-label="Day">
     <button type="button" role="tab" id="tabToday" aria-controls="view" aria-selected="true">Today<small id="dToday"></small></button>
     <button type="button" role="tab" id="tabTomorrow" aria-controls="view" aria-selected="false">Tomorrow<small id="dTomorrow"></small></button>
+    <button type="button" role="tab" id="tabWeek" aria-controls="week" aria-selected="false">Week<small>7 days out</small></button>
   </div>
   <div class="upd"><span id="ago">Loading…</span><button type="button" id="refresh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.200"/><path d="M20 4.500V11h-6.500"/></svg>Refresh</button></div>
   <div class="warn" id="warn" role="status" hidden></div>
@@ -33,10 +35,12 @@
     <div class="fh"><h2 id="ft"></h2><button type="button" id="all"></button></div>
     <section id="folds"></section>
   </div>
+  <div id="week" role="tabpanel" aria-labelledby="tabWeek" hidden></div>
   <footer>Waddell Creek, CA. Beta. Other layouts: <a href="previous.html">previous page</a>, <a href="classic.html">classic view</a>.</footer>
 </main>
 <script src="blocks.js"></script>
 <script src="art.js"></script>
+<script src="week.js"></script>
 <script>
 {
 /* The Waddell Wind page: what it is doing now, then the ride windows, then the detail in folding sections.
@@ -61,7 +65,7 @@ const WIN = [["Morning","10 AM–12","10–12",0,4,"morning"],["Midday","12–2 
 
 const S = {unit:"mph", tab:"today", win:2, at:null, s:null, src:"live"};
 try { if (localStorage.getItem("waddell:unit") === "kt") S.unit = "kt"; } catch (_) {}
-let TAB = null;                 // null = follow the day; "today"/"tomorrow" = the rider chose
+let TAB = null;                 // null = follow the day; "today"/"tomorrow"/"week" = the rider chose
 const open = new Set(["not", "sea", "chk", "fog", "sen"]);
 
 /* ---------- time, always Pacific ---------- */
@@ -422,10 +426,16 @@ const toUnits = () => { if (S.unit === "mph") WB.mphify(document.body); };
 
 /* ---------- everything ---------- */
 function showTab(which) {
-  S.tab = which === "tomorrow" ? "tomorrow" : "today";
+  S.tab = which === "tomorrow" || which === "week" ? which : "today";
   $("#tabToday").setAttribute("aria-selected", String(S.tab === "today"));
   $("#tabTomorrow").setAttribute("aria-selected", String(S.tab === "tomorrow"));
+  $("#tabWeek").setAttribute("aria-selected", String(S.tab === "week"));
   $("#view").setAttribute("aria-labelledby", S.tab === "today" ? "tabToday" : "tabTomorrow");
+}
+/* 2 to 7 days out: week.js draws it. After sunset the evening call owns tomorrow, so both tabs say the same. */
+function week() {
+  const c = eve() || {}, own = S.s.day_phase === "tomorrow" && c.chance_pct != null && c.forecast_date > madeOn();
+  WEEK.paint($("#week"), S.s, {sp, u, pt, tides, tideAt, shiftDay, TRI, scene, ago, ageMin, timeOf, narrow:innerWidth < 641, ride:RIDE, today:dayOf(now()), sunset:S.s.sunset ? hourOf(new Date(S.s.sunset)) : 19, evening:own ? {date:c.forecast_date, chance:c.chance_pct} : null});
 }
 /* one broken section must not take the rest of the page with it */
 const guard = f => { try { f(); } catch (e) { console.error("Section failed:", f.name, e); } };
@@ -446,15 +456,18 @@ function paint() {
   const a = live && s.surf_warning;                  // safety: above everything, whatever the wind call says
   $("#alert").hidden = !a; $("#alert").className = "alert " + (a && a.level === "caution" ? "caution" : ""); $("#alert").textContent = a ? a.text : "";
   $("#safety").hidden = !(experts(c) && c.if_condition); $("#safety").textContent = experts(c) ? c.if_condition || "" : "";
-  $("#view").hidden = false;
+  $("#view").hidden = S.tab === "week"; $("#week").hidden = S.tab !== "week";
+  if (S.tab === "week") { guard(week); return; }
   for (const f of [hero, panel, nearby]) guard(f);
   $("#ft").innerHTML = TRI + (live ? "Today in detail" : "Tomorrow in detail");
   guard(paintFolds);
 }
 $("#tabToday").addEventListener("click", () => { TAB = "today"; S.at = null; paint(); });
 $("#tabTomorrow").addEventListener("click", () => { TAB = "tomorrow"; S.at = null; paint(); });
+$("#tabWeek").addEventListener("click", () => { TAB = "week"; S.at = null; paint(); });
 $("#units").addEventListener("click", e => { const b = e.target.closest("[data-u]"); if (!b) return; S.unit = b.dataset.u; try { localStorage.setItem("waddell:unit", S.unit); } catch (_) {} paint(); });
-addEventListener("resize", tideArt); wide.addEventListener("change", paintFolds);
+addEventListener("resize", tideArt);
+{ let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; if (S.s && S.tab === "week") guard(week); } }); } wide.addEventListener("change", paintFolds);
 
 /* a record missing the number it exists to show is treated as not there */
 function usable(s) {

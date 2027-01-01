@@ -222,7 +222,7 @@ def fetch_raw(now_pt):
         # which before 2026-12-20 it could not do between noon and sunset.
         **_forecasts(now_pt),
         "sounding": S.fetch_sounding(now_pt.astimezone(timezone.utc)),
-        "tides": S.fetch_tides(now_pt.date()),
+        "tides": S.fetch_tides(now_pt.date(), days=9),
         "nowcast": NC.fetch_inputs(metars) if NC.start_hour(now_pt) <= now_pt.hour and now_pt < M.sunset_pt(now_pt.date()) else None,
         # satellite cloud mask: daylight only (5 min back so the file exists)
         "fog_now": (FG.fetch_fractions(now_pt.astimezone(timezone.utc) - timedelta(minutes=5), grid=True)

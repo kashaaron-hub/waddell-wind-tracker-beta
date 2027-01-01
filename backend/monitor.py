@@ -307,6 +307,11 @@ def main():
             s["upwind_nw"] = state["upwind_nw"] = {"date": today, "nw": nw}
     except Exception as e:
         print(f"Ano Nuevo check failed (the line stays off): {type(e).__name__}: {e}")
+    try:                     # the Week tab, 2 to 7 days out. Fetched by week_ahead.py just before this; changes no call (2027-01-01)
+        from waddell import week as WK
+        s["week"] = WK.block(os.path.join(OUT_DIR, "week.json"))
+    except Exception as e:
+        print(f"Week ahead failed (the Week tab says so): {type(e).__name__}: {e}")
     try:                     # what the top of the page shows: water, air temperature, wind direction, this morning's fog
         from waddell import conditions as CO
         CO.attach(s, state, now_pt)
