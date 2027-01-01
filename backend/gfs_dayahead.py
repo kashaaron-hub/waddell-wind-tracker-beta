@@ -1,6 +1,8 @@
 """Export the GFS forecast as it stood the day before, everything except wind, for the evening model (queue item 21).
 
-    python gfs_dayahead.py --years 2021,2022,2023,2024,2025,2026
+    python gfs_dayahead.py --years 2021,2022,2023,2024,2025,2026 --have old/
+
+--have is a folder with files from an earlier run: only the months a point is missing are asked for, and what was there is kept.
 
 Open-Meteo PREVIOUS RUNS API (free). Not the Historical Forecast API: that one joins the first hours of successive runs, so
 it is nearly an analysis and would leak. `_previous_day1` is the value forecast about 24 hours ahead, so for tomorrow
@@ -21,6 +23,8 @@ POINTS = {"waddell_off": (37.05, -122.38), "sac": (38.507, -121.495), "modesto":
 FIELDS = ["temperature_2m", "dew_point_2m", "pressure_msl", "cloud_cover", "cloud_cover_low", "shortwave_radiation",
           "precipitation", "temperature_850hPa", "geopotential_height_500hPa"]
 
+
+NEVER = ["cloud_cover_low", "temperature_850hPa", "geopotential_height_500hPa"]   # blank or refused in all six seasons (2026-12-31): not asked for
 
 MISSES = 0            # requests in a row that got no answer; the run stops at 4 rather than hang (2026-12-31: a whole-season request did)
 
@@ -62,22 +66,41 @@ def rows_from(h, point, fields):
     return out
 
 
+def read_rows(path):
+    """An earlier export back as {(time, point): {field: value}}; blanks stay None. {} if there is no file."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, newline="") as fh:
+        return {(r["time_pt"], r["point"]): {f: float(r[f]) if r.get(f) else None for f in FIELDS} for r in csv.DictReader(fh)}
+
+
+def missing(got, year):
+    """[(point, first day, last day)] in half months, for every point that has under 90% of a half month's temperatures."""
+    out = []
+    for m in range(4, 10):
+        for a, b in ((1, 15), (16, calendar.monthrange(year, m)[1])):
+            days = [f"{year}-{m:02d}-{d:02d}" for d in range(a, b + 1)]
+            for pt in POINTS:
+                n = sum((got.get((f"{d}T{h:02d}:00", pt)) or {}).get("temperature_2m") is not None for d in days for h in range(9, 19))
+                if n < .9 * 10 * len(days):
+                    out.append((pt, days[0], days[-1]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--years", default="2021,2022,2023,2024,2025,2026")
+    ap.add_argument("--have", default="")
     a = ap.parse_args()
     os.makedirs("export", exist_ok=True)
-    good = list(FIELDS)
-    for f in FIELDS:                                          # which fields does the archive know at all? (one week each)
-        if fetch("sac", "2025-06-01", "2025-06-07", [f]) is None:
-            good.remove(f)
-    print("fields served:", good, flush=True)
+    good = [f for f in FIELDS if f not in NEVER]
     for y in a.years.split(","):
-        got = {}
-        for m in range(4, 10):
-            for pt in POINTS:
-                got.update(rows_from(fetch(pt, f"{y}-{m:02d}-01", f"{y}-{m:02d}-{calendar.monthrange(int(y), m)[1]}", good) or {}, pt, good))
-                time.sleep(.5)
+        got = read_rows(f"{a.have}/{y}_gfs_day1.csv") if a.have else {}
+        for pt, start, end in missing(got, int(y)):
+            got.update(rows_from(fetch(pt, start, end, good) or {}, pt, good))
+            time.sleep(.5)
+        left = missing(got, int(y))
+        print(y, "still missing:", left or "nothing", flush=True)
         with open(f"export/{y}_gfs_day1.csv", "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["time_pt", "point"] + FIELDS)

@@ -32,7 +32,10 @@ jobs:
       - name: Pull the GFS day-before forecast (queue item 21)
         if: inputs.what == 'gfs_day1'
         working-directory: backend
-        run: python gfs_dayahead.py
+        run: |
+          mkdir -p /tmp/have && git fetch -q --depth 1 origin data
+          for y in 2021 2022 2023 2024 2025 2026; do git show FETCH_HEAD:${y}_gfs_day1.csv > /tmp/have/${y}_gfs_day1.csv || rm -f /tmp/have/${y}_gfs_day1.csv; done
+          python gfs_dayahead.py --have /tmp/have
       - name: Save to the data branch (keeps existing files, retries on conflict)
         env:
           GH_TOKEN: ${{ github.token }}
