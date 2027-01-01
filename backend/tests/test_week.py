@@ -134,6 +134,13 @@ def test_the_page_has_the_tab_and_its_styles_stay_in_it():
     assert not re.search(r"\bit['’]s (on|off)\b", JS, re.I) and "https:" not in JS
 
 
+def test_the_week_tab_gets_every_tide_it_needs():
+    """`tides` holds two days, so the later cards were blank on the first live run (2027-01-01)."""
+    eng = open(os.path.join(ROOT, "backend", "waddell", "engine.py")).read()
+    assert 'out["tides_week"] = _all_tides' in eng and "fetch_tides(now_pt.date(), days=9)" in eng
+    assert "tides(d, S.s.tides_week" in PAGE
+
+
 NODE = shutil.which("node")
 HELP = """const H={sp:v=>Math.round(v),u:()=>"mph",pt:()=>"NW",tides:()=>[],tideAt:()=>null,shiftDay:(d,n)=>{const t=new Date(d+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)},
 TRI:"",scene:()=>"",ago:()=>"a while ago",ageMin:()=>AGE,timeOf:()=>"1:00 PM",narrow:false,ride:16.7,today:"2026-07-10",sunset:20,evening:EVE};const el={};WEEK.paint(el,S,H);console.log(el.innerHTML)"""

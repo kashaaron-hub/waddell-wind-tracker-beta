@@ -344,6 +344,7 @@ def build_status(now=None, raw=None, prior_good=None):
     _all_tides = raw.get("tides") or []
     _lo = (now_pt - timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
     _hi = (now_pt + timedelta(hours=48)).strftime("%Y-%m-%d %H:%M")
+    out["tides_week"] = _all_tides                      # the Week tab; `tides` stays two days for everything else
     out["tides"] = [t for t in _all_tides if _lo <= t.get("time", "") <= _hi]
     out["swell"] = S.swell_report(raw.get("waves") or {}, now)
     out["tide_now"] = S.tide_now(_all_tides, now_pt)

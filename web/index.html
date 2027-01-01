@@ -159,8 +159,8 @@ function lead() {
 }
 
 /* ---------- tide ---------- */
-function tides(date) {
-  return ((S.s.tides) || []).map(t => { const [d, c] = t.time.split(" "), [H, M] = c.split(":"); return {h:(new Date(d + "T00:00:00Z") - new Date(date + "T00:00:00Z")) / 36e5 + +H + M / 60, ft:t.height_ft, hi:t.type === "high"}; }).sort((a, b) => a.h - b.h);
+function tides(date, all = S.s.tides) {
+  return (all || []).map(t => { const [d, c] = t.time.split(" "), [H, M] = c.split(":"); return {h:(new Date(d + "T00:00:00Z") - new Date(date + "T00:00:00Z")) / 36e5 + +H + M / 60, ft:t.height_ft, hi:t.type === "high"}; }).sort((a, b) => a.h - b.h);
 }
 function tideAt(x, h) {
   const k = x.findIndex(p => p.h > h); if (k < 1) return null;
@@ -435,7 +435,7 @@ function showTab(which) {
 /* 2 to 7 days out: week.js draws it. After sunset the evening call owns tomorrow, so both tabs say the same. */
 function week() {
   const c = eve() || {}, own = S.s.day_phase === "tomorrow" && c.chance_pct != null && c.forecast_date > madeOn();
-  WEEK.paint($("#week"), S.s, {sp, u, pt, tides, tideAt, shiftDay, TRI, scene, ago, ageMin, timeOf, narrow:innerWidth < 641, ride:RIDE, today:dayOf(now()), sunset:S.s.sunset ? hourOf(new Date(S.s.sunset)) : 19, evening:own ? {date:c.forecast_date, chance:c.chance_pct} : null});
+  WEEK.paint($("#week"), S.s, {sp, u, pt, tides:d => tides(d, S.s.tides_week && S.s.tides_week.length ? S.s.tides_week : S.s.tides), tideAt, shiftDay, TRI, scene, ago, ageMin, timeOf, narrow:innerWidth < 641, ride:RIDE, today:dayOf(now()), sunset:S.s.sunset ? hourOf(new Date(S.s.sunset)) : 19, evening:own ? {date:c.forecast_date, chance:c.chance_pct} : null});
 }
 /* one broken section must not take the rest of the page with it */
 const guard = f => { try { f(); } catch (e) { console.error("Section failed:", f.name, e); } };
@@ -473,6 +473,7 @@ addEventListener("resize", tideArt);
 function usable(s) {
   s = tidy(s);
   s.tides = (s.tides || []).filter(t => t.time && has(t.height_ft));
+  s.tides_week = (s.tides_week || []).filter(t => t.time && has(t.height_ft));
   s.swell = Array.isArray(s.swell) ? s.swell.filter(b => b.name && has(b.height_ft)) : s.swell;
   if (s.surf_est && !(has(s.surf_est.low_ft) && has(s.surf_est.high_ft))) s.surf_est = null;
   if (s.now && !has(s.now.rideable_pct)) s.now = null;
