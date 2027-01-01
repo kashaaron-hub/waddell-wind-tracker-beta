@@ -38,8 +38,10 @@ ZONE_WORDS = ("pigeon point to point pinos", "pigeon point to pt pinos")
 DIRS = r"(?:N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)"
 # ".TONIGHT...NW wind 15 to 20 kt. Seas 6 to 7 ft." -- also "NW winds 5 to 15 kt" (2021 wording)
 RE_PERIOD = re.compile(r"^\.([A-Z][A-Z \.]*?)\.\.\.(.*)$")
-RE_WIND = re.compile(rf"\b({DIRS})\s+winds?\s+(\d+)(?:\s+to\s+(\d+))?\s*kt", re.I)
-RE_GUST = re.compile(r"gusts?\s+(?:up\s+)?to\s+(\d+)\s*kt", re.I)
+# "knots" was the wording from late 2022 to early 2024 and "around 5 kt" has come and gone: until 2027-01-01 neither was read, so
+# the speed columns were blank on all of 2023 and a third of 2024. The verbatim text was kept, so old files are re-read, not re-pulled.
+RE_WIND = re.compile(rf"\b({DIRS})\s+winds?\s+(?:around\s+|up\s+to\s+)?(\d+)(?:\s+to\s+(\d+))?\s*(?:kt|knots?)", re.I)
+RE_GUST = re.compile(r"gusts?\s+(?:up\s+)?(?:to|around)\s+(\d+)\s*(?:kt|knots?)", re.I)
 RE_SEAS = re.compile(r"\bSeas\s+(\d+)(?:\s+to\s+(\d+))?\s*ft", re.I)
 
 

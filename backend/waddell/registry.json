@@ -31,7 +31,7 @@
    ],
    "substitution": "separate",
    "status": "shipped",
-   "risk": "Checked 2026-12-22: HRRR was NOT retired when RRFS went operational (NOAA SCN 26-48 keeps it as two REFS members); it is to be replaced when RRFS v2 launches, no date given. NDF-2 is 100% HRRR, so run RRFS alongside during the beta season. Measured: the model FED a blank for the HRRR forecast columns loses 0.306 log loss (0.64 on eddy days)."
+   "risk": "Checked 2026-12-22: HRRR was NOT retired when RRFS went operational (NOAA SCN 26-48 keeps it as two REFS members); it is to be replaced when RRFS v2 launches, no date given. NDF-2 is 100% HRRR, so the swap was measured on 2027-01-01 over 49 days of Aug-Sep 2026 (backend/rrfs_history.py, training/rrfs_swap.py): RRFS in place of HRRR did not worsen the 00Z evening call, though about 1 call in 3 changed, mostly to or from yellow. RRFS has a full file every 3 hours only, so there is no 7 AM run. Measured: the model FED a blank for the HRRR forecast columns loses 0.306 log loss (0.64 on eddy days)."
   },
   {
    "id": "hrrr_mslp",

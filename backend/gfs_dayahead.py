@@ -96,8 +96,13 @@ def main():
     good = [f for f in FIELDS if f not in NEVER]
     for y in a.years.split(","):
         got = read_rows(f"{a.have}/{y}_gfs_day1.csv") if a.have else {}
+        dead = None
         for pt, start, end in missing(got, int(y)):
-            got.update(rows_from(fetch(pt, start, end, good) or {}, pt, good))
+            try:
+                got.update(rows_from(fetch(pt, start, end, good) or {}, pt, good))
+            except SystemExit as e:                           # the server is gone: still write what came in, then stop
+                dead = e
+                break
             time.sleep(.5)
         left = missing(got, int(y))
         print(y, "still missing:", left or "nothing", flush=True)
@@ -108,6 +113,9 @@ def main():
                 w.writerow([t, p] + ["" if v.get(f) is None else v[f] for f in FIELDS])
         n = max(len(got), 1)
         print(y, len(got), "rows; filled:", {f: round(sum(v.get(f) is not None for v in got.values()) / n, 2) for f in FIELDS}, flush=True)
+        if dead:
+            print(dead, flush=True)
+            break
 
 
 if __name__ == "__main__":

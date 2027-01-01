@@ -1,117 +1,62 @@
-"""Does the human forecaster beat our evening model? (queue item 16a, the benchmark)
+"""Does the human forecaster beat our evening model, or help it? (queue item 23, was 16a)
 
-The Coastal Waters Forecast for the Waddell zone is written the evening before by Monterey
-forecasters who account for coastal eddies by hand. WWF-NDF-2 is our trained evening model, issued
-at the same time for the same day, and the scoreboard already names its claim as the one least
-worth believing. So the human forecast is the strongest free external check this project has.
-
-Judged exactly the way NDF-1 was replayed on 2026-12-22, so the comparison is like for like:
-  * the human forecast is turned into a good/not-good call by a rule with ONE free parameter
-    (the knot threshold), and that threshold is fitted LEAVE-ONE-YEAR-OUT -- training years only;
-  * the same days, the same truth, the same scorer, reported side by side with NDF-2;
-  * a direction gate, because Waddell needs NW: a 25 kt southerly is not a good day.
-
-Second question, the user's own (2026-12-24): is it useful on the days the MODEL is unsure? That is
-the watch_item.py question, and it gets watch_item.py's rule -- the undecided band is defined out of
-fold, and a tell is only reported if it beats labels shuffled within year over the same search.
-
-    python training/marine_bench.py --marine /tmp/dat/2026_marine.csv --truth /tmp/tr
+The NWS Coastal Waters Forecast for Pigeon Point to Point Pinos out to 10 miles (PZZ560) is written at about 8:30 PM by Monterey
+forecasters who allow for coastal eddies by hand. Scored here on the same days, truth, held-out seasons and cutoffs as our model:
+    human rule     good if the forecast northwest wind is strong enough (chance read off the other seasons)
+    human model    a small linear model on everything the text says for tomorrow daytime
+    evening        our evening model; `+ human` adds the text's numbers to it, against runs of random columns
+`--issue night` is the 8-9 PM issue against the evening model; `--issue dawn` is the 2-3 AM issue against the 9 AM model.
+Numbers are read from the stored text, never from the exported speed columns: those were blank on all of 2023 (see marine_history.py).
+    OMP_NUM_THREADS=1 python training/marine_bench.py --issue night
 """
-import argparse, glob, json, os, sys
-import numpy as np, pandas as pd
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "backend")]
-
-NW = ("WNW", "NW", "NNW", "N")          # Waddell's rideable quarter, as the zone text words it
-NIGHT = ("NIGHT", "TONIGHT", "OVERNIGHT")
-
-
-def tomorrow_period(g):
-    """From one evening issuance, the period covering TOMORROW DAYTIME.
-
-    Periods come in order: .TONIGHT..., then the next day by weekday name, then .<DAY> NIGHT...
-    So tomorrow daytime is the first period that is not a night period. Derived from the ordering
-    rather than from a hard-coded weekday list, and the chosen name is reported so a format drift
-    across seasons shows up instead of silently picking the wrong day.
-    """
-    for _, r in g.iterrows():
-        nm = str(r.period).upper()
-        if not any(w in nm for w in NIGHT):
-            return r
-    return None
+import argparse, re
+from hybrid import *  # noqa: F401,F403
+from eddy_track_perturb import shown
+from joblib import Parallel, delayed
+from marine_history import DIRS, RE_GUST, RE_WIND
+from sklearn.metrics import log_loss
+HOURS = {"night": ("03", "04"), "dawn": ("09", "10")}
+COMPASS = dict(zip("N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(), np.arange(16) * 22.5))
+NIGHT = ("NIGHT", "OVERNIGHT")
+RE_SPEED = re.compile(r"(?<!gusts to )(?<!gusts up to )(?<!gusts around )\b(\d+)(?:\s+to\s+(\d+))?\s*(?:kt|knots?)\b", re.I)
 
 
-def to_calls(mar):
-    """One row per forecast DAY: the evening-before call for that day."""
-    mar = mar.copy()
-    mar["date"] = pd.to_datetime(mar.date).dt.date
-    rows = []
-    for (d, pid), g in mar.groupby(["date", "product_id"], sort=True):
-        r = tomorrow_period(g)
-        if r is None:
-            continue
-        rows.append({"issued": d, "target": d + pd.Timedelta(days=1).to_pytimedelta(),
-                     "product_id": pid, "period": r.period, "dir": r["dir"],
-                     "kt_lo": pd.to_numeric(r.kt_lo, errors="coerce"),
-                     "kt_hi": pd.to_numeric(r.kt_hi, errors="coerce"),
-                     "gust": pd.to_numeric(r.gust_kt, errors="coerce"), "text": r.text})
-    out = pd.DataFrame(rows)
-    if out.empty:
-        return out
-    # several issuances a day: keep the LAST one before midnight, which is what a rider would read
-    out = out.sort_values(["target", "product_id"]).groupby("target", as_index=False).last()
-    return out
+def read(text):
+    """(direction first named, strongest sustained top speed, strongest gust or that speed) in the wind part of one period."""
+    w = re.split(r"\b(?:Seas|Wind waves|Combined seas)\b", str(text))[0]; m = RE_WIND.search(w)
+    if not m: return None, np.nan, np.nan
+    hi = max(int(b or a) for a, b in RE_SPEED.findall(w)); g = [int(x) for x in RE_GUST.findall(w)]
+    return COMPASS[m[1].upper()], hi, max(g + [hi])
 
 
-def labels(truth_dir):
-    """good/not-good per day, from the same truth files the model trains on."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "figures_truth", os.path.join(HERE, "..", "backend", "waddell", "truth.py"))
-    rows = {}
-    for fn in sorted(glob.glob(os.path.join(truth_dir, "ikitesurf_bluff_*.json"))):
-        with open(fn) as f:
-            rows.update(json.load(f))
-    return rows
-
-
-def score(pred_good, good, label):
-    pred_good, good = np.asarray(pred_good, bool), np.asarray(good, bool)
-    n = len(good)
-    red_miss = float((~pred_good & good).sum() / max(good.sum(), 1))
-    green_right = float((pred_good & good).sum() / max(pred_good.sum(), 1))
-    return {"model": label, "days": n, "called_good": int(pred_good.sum()),
-            "red_miss": red_miss, "green_right": green_right,
-            "right": float((pred_good == good).mean())}
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--marine", required=True, help="glob of exported marine CSVs")
-    ap.add_argument("--truth", default="/tmp/tr")
-    ap.add_argument("--min-minutes", type=int, default=120)
-    a = ap.parse_args()
-
-    files = sorted(glob.glob(a.marine))
-    if not files:
-        sys.exit(f"no marine CSVs matched {a.marine}")
-    mar = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-    print(f"{len(files)} file(s), {len(mar)} period rows")
-    print("zone names:", mar.zone_name.dropna().unique()[:4])
-    print("periods chosen per issuance will be reported below\n")
-
-    calls = to_calls(mar)
-    if calls.empty:
-        sys.exit("no tomorrow-daytime periods found -- check the period wording")
-    print(f"{len(calls)} forecast days, period names used: "
-          f"{calls.period.value_counts().head(8).to_dict()}")
-    print(f"direction parsed on {calls['dir'].ne('').mean() * 100:.1f}%, "
-          f"knots on {calls.kt_hi.notna().mean() * 100:.1f}%")
-    print(f"direction mix: {calls['dir'].value_counts().head(8).to_dict()}\n")
-    calls.to_csv("/tmp/work/marine_calls.csv", index=False)
-    print("-> /tmp/work/marine_calls.csv  (join to truth and score next)")
+def calls(hours, dat="/tmp/dat"):
+    """One row per day: what the last issue in those UTC hours said about that day's daytime. In those hours the UTC date of the
+    issue IS the day forecast, and the first period that is not a night is its daytime; the weekday is checked."""
+    x = pd.concat([pd.read_csv(f"{dat}/{y}_marine.csv") for y in range(2021, 2027)]); x = x[x.product_id.str[8:10].isin(hours) & x.zone.isin(["PZZ560", "PZZ535"])]
+    x = x[~x.period.str.upper().apply(lambda p: any(n in p for n in NIGHT))].groupby(["product_id", "zone"], sort=False).first().reset_index()
+    x["date"] = pd.to_datetime(x.product_id.str[:8]).dt.strftime("%Y-%m-%d"); wd = pd.to_datetime(x.date).dt.strftime("%a").str.upper()
+    named = x.period.isin(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]); off = named & (x.period != wd); print("weekday does not match:", int(off.sum()), "of", int(named.sum())); x = x[~off]
+    x = x.sort_values("product_id").groupby(["date", "zone"]).last().reset_index(); v = x.text.apply(read); d, x["hi"], x["gust"] = v.str[0].astype(float), v.str[1], v.str[2]
+    x["nw"] = x.hi * np.cos(np.radians(d - 315)); P = x.pivot(index="date", columns="zone", values=["hi", "gust", "nw"])
+    return pd.DataFrame({"hm_nw": P["nw"]["PZZ560"], "hm_gust": P["gust"]["PZZ560"], "hm_bay_nw": P["nw"]["PZZ535"]}).reset_index()
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(); ap.add_argument("--issue", default="night"); ap.add_argument("--nulls", type=int, default=12); a = ap.parse_args()
+    t, C, _, ev, _ = table(); t = t.merge(calls(HOURS[a.issue]), on="date", how="left"); g, yr = t.good.values.astype(int), t.year.values; hm = ["hm_nw", "hm_gust", "hm_bay_nw"]
+    print("share blank by season", t[hm].isna().groupby(t.year).mean().round(3).T.to_dict("list"))
+    print("good days by forecast northwest wind, kt:", t.groupby(pd.cut(t.hm_nw, [-50, 5, 10, 15, 20, 25, 60]), observed=True).good.agg(["mean", "size"]).round(2).T.to_dict())
+    base = ev + ["doy"] if a.issue == "night" else C; k = len(hm)
+    sets = {"our model": t[base], "our model + human": t[base + hm]}
+    for s in range(a.nulls): r = np.random.RandomState(s); sets[f"random {s}"] = t[base].assign(**{f"_r{i}": r.normal(size=len(t)) for i in range(k)})
+    J = [("human rule", 0, t[["hm_nw"]], lambda: make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression())), ("human model", 0, t[hm + ["doy"]], lambda: make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression()))]
+    J += [(n, l, X, gb(l2_regularization=l)) for l in (1., 20.) for n, X in sets.items()]
+    M = Parallel(n_jobs=4)(delayed(member)(X.values.astype(float), g, yr, mk) for _, _, X, mk in J); rows = []; L0 = {}
+    for (n, l, _, _), m in zip(J, M):
+        r, c = np.zeros(len(g)), np.zeros(len(g))
+        for z in np.unique(yr): b = yr != z; r[~b], c[~b] = thresholds(m[1][z][b], g[b], .06, .94)
+        o = score(m[0], g, (r, c), np.ones(len(g), bool)); L = np.array([ll(m[0][yr == z], g[yr == z]).mean() for z in np.unique(yr)])
+        if n == "our model": L0[l] = L
+        rows.append((l, n, log_loss(g, m[0]), shown(m, g, yr), 100 * o["red_miss"], 100 * o["green_right"], 100 * o["decided"], 100 * o["right"], int((L < L0[l]).sum()) if l else -1))
+    d = pd.DataFrame(rows, columns="l2 model log_loss calibrated red_miss greens decided right seasons_better".split()); q = d.model.str.startswith("random")
+    print(d[~q].round(4).to_string(index=False)); print("random columns"); print(d[q].drop(columns="model").groupby("l2").agg(["min", "max"]).round(4).T.to_string())
