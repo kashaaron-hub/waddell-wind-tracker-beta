@@ -552,7 +552,7 @@ def ndf2_card(res, now_pt):
     from . import ndf2 as N2
     target = datetime.fromisoformat(res["date"]).date()
     lbl = _day_label(target, now_pt)
-    fig = N2.test_figures() or {}
+    fig = N2.test_figures(m.get("variant")) or {}
     pct = m["chance"]
     n_missing = len(m.get("missing") or [])
     checks = [
@@ -586,5 +586,5 @@ def ndf2_card(res, now_pt):
         "calibration": (f"Held out, each season predicted from the other five: greens right "
                         f"{fig.get('green_right', 0) * 100:.1f}%, {fig.get('red_miss', 0) * 100:.1f}% "
                         f"of good days called red, {fig.get('decided', 0) * 100:.0f}% of evenings "
-                        f"decided. Cutoffs target 6% / 94%, the same policy as the 9am call."),
+                        f"decided. Cutoffs target " + ("5% / 95%." if m.get("variant") == "six" else "6% / 94%, the same policy as the 9am call.")),
     }

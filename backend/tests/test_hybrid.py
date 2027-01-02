@@ -138,12 +138,12 @@ def test_the_winter_model_never_hides_the_experts_only_south_wind_call():
     assert ENG.apply(s, at(10)) == "rules" and s["status"] == "orange" and s["models"]["WWF-WFM-2"]["headline"] == head
 
 
-def test_the_week_model_joins_the_evening_percentage_only():
-    """A sixth member behind the evening percentage (2027-01-02). It never touches the call, and its absence changes nothing."""
+def test_the_week_model_joins_the_evening_average():
+    """A sixth member in the evening average (2027-01-02); its absence changes nothing."""
     f, m = feats(), {"status": "orange", "chance": 50}
     a, hi, lo = HY.refine("evening", m, f), HY.refine("evening", m, f, None, .97), HY.refine("evening", m, f, None, .03)
     assert lo["chance"] <= a["chance"] <= hi["chance"] and lo["chance"] < hi["chance"]
-    assert {a["status"], hi["status"], lo["status"]} == {"orange"} and "avg_week" not in a and hi["avg"] == a["avg"]
+    assert a["status"] == "orange" and "avg_week" not in a and "pair" not in a and hi["avg"] == a["avg"]
     B, z = HY.bundle()["evening"], lambda p: math.log(p / (1 - p))
     row = {"doy": float(f["doy"]), **HY.run_row("ev_", f)}
     five = [z(HY._avg([x], row)) for x in B["chance"]]
@@ -161,3 +161,26 @@ def test_the_week_chance_must_be_for_that_day_and_from_the_run_before_it(tmp_pat
     assert W.day_one(date(2026, 7, 10), str(p)) == .8
     assert W.day_one(date(2026, 7, 11), str(p)) is None          # no run from the day before
     assert W.day_one(date(2026, 12, 10), str(p)) is None and W.day_one(date(2026, 7, 10), str(tmp_path / "none.json")) is None
+
+
+def test_six_models_make_tomorrows_call_in_season(monkeypatch):
+    """Owner's approval 2027-01-02. The pair's call is kept beside it, and makes the call when the Week run is missing."""
+    f, six = feats(), HY.bundle()["evening"]["six"]; pair = {"status": "red", "chance": 9, "variant": "blend"}
+    for p, want in ((six["red"] - .01, "red"), (six["red"] + .01, "orange"), (six["green"] + .01, "green")):
+        second(monkeypatch, p); r = HY.refine("evening", pair, f, None, .5)
+        assert r["status"] == want and r["pair"] == [9, "red"] and r["variant"] == "six"
+        assert HY.refine("evening", pair, f)["status"] == "red" and HY.refine("early", {**pair}, f, None, .5).get("pair") is None
+    assert "96% of greens" in ndf2.record("six") and "misses 4%" in ndf2.record("six") and ndf2.record("blend") != ndf2.record("six")
+
+
+def test_the_percentage_agrees_with_the_six_model_lines():
+    """Right at each line the shown chance must be on the same side as the call, or the page would fall back to the pair's number."""
+    e = HY.bundle()["evening"]
+    assert np.interp(e["six"]["red"], *e["calib_week"]) <= .40 and np.interp(e["six"]["green"], *e["calib_week"]) >= .60
+
+
+def test_the_tomorrow_card_quotes_the_figures_of_the_model_that_called():
+    from waddell import models
+    res = lambda v: {"date": "2026-07-15", "features_present": 57, "features_total": 57, "hrrr_run": "x", "model": {"status": "green", "chance": 88, "missing": [], "variant": v}}
+    now = datetime(2026, 7, 14, 19, tzinfo=PT); a, b = models.ndf2_card(res("six"), now), models.ndf2_card(res("blend"), now)
+    assert "95.9%" in a["calibration"] and "5% / 95%" in a["calibration"] and "6% / 94%" in b["calibration"]

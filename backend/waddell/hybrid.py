@@ -4,8 +4,9 @@ SUMMER 9AM  The main model's call stands. A second opinion (forest, linear, the 
             night's forecast alone) can do two things: turn an undecided day green past a line set on past
             undecided days (never red: there it was right 12 of 16 times), and make a day undecided when it
             calls the exact opposite. It never turns an eddy morning green. This changes about 1 day in 120.
-EVENING     NDF-2's call is untouched. Its percentage is the average of five models, which is better calibrated,
-            and of the Week tab's model for the same day once that day's run is in (2027-01-02).
+EVENING     April to September, six models averaged make the call and the percentage: five on the HRRR run plus the Week
+            tab's model for the same day (owner's approval 2027-01-02). Without the Week run, NDF-2's pair makes the
+            call, as it did until then, and the five make the percentage.
 EARLY       A better single model, and an averaged percentage.
 WINTER      Four models averaged, on last evening's forecast run, plus the 9am run once it lands.
 
@@ -108,7 +109,8 @@ def nine(main, feats9, early, last):
 def refine(kind, pred, feats, last=None, week=None):
     """Better percentage (and for the early call, a better model) for ndf2's evening and early results.
     week: the Week tab's chance for the same day (evening only). It reads GEFS, GFS and ECMWF where the other five read HRRR, and as
-    a sixth equal member it improved the held-out chance in 6 of 6 seasons (training/global_final.py, 2027-01-02). Never the call."""
+    a sixth equal member it improved the held-out chance in 6 of 6 seasons (training/global_final.py). Since 2027-01-02 the six also make the
+    call, on lines at 5% missed / 95% right: 40 wrong calls against the pair's 45 on the same days. The pair's own call is kept in "pair"."""
     B = bundle().get(kind)
     if not B or not pred or not pred.get("status") or not _has(feats) or any(
             isinstance(v, float) and v != v for k, v in feats.items() if k.startswith("ex_")):
@@ -123,6 +125,10 @@ def refine(kind, pred, feats, last=None, week=None):
             return pred
         row.update(run_row("ev_", last))
     week = week if kind == "evening" else None
+    if week is not None and (six := B.get("six")):
+        p = _avg(B["chance"], row, [week])
+        pred = {**pred, "pair": [pred["chance"], pred["status"]], "variant": "six", "raw_chance": round(p * 100, 1),
+                "status": "red" if p < six["red"] else "green" if p >= six["green"] else "orange"}
     return {**pred, "chance": _chance(B, row, pred["status"], pred["chance"], week), "avg": round(_avg(B["chance"], row), 4),
             **({"week": round(week, 4), "avg_week": round(_avg(B["chance"], row, [week]), 4)} if week is not None else {})}
 

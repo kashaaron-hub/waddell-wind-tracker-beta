@@ -24,6 +24,12 @@ def week_member(path, dates, yr, full):
     return o, inn
 
 
+def six_call(m, g, yr, miss=.05, green=.95):
+    """Lines for the six-model evening call, and its held-out record. Approved by the owner 2027-01-02."""
+    r, k = thresholds(m[0], g, miss, green); c = calls(m, g, yr, miss, green)
+    return {"red": float(r), "green": float(k), "test": {"green_right": float(g[c == 2].mean()), "red_miss": float((c[g == 1] == 0).mean()), "decided": float((c != 1).mean()), "right": float(((m[0] >= .5) == (g == 1)).mean())}}
+
+
 if __name__ == "__main__":
     e, g, yr = HC.e, HC.g, HC.yr; _, M = pickle.load(open(F5, "rb")); W = {n: week_member(sys.argv[1], e.date.values, yr, f) for n, f in (("full", True), ("noaa", False))}; pickle.dump(W, open(OUTF, "wb"))
     five = [M[n] for n in FIVE]; live = mix([M["ev gb"], M["ev gb vis"]]); D = {"live call": live, "live %: five": avg(five), "week alone": W["full"], "six": avg(five + [W["full"]]), "six, NOAA only": avg(five + [W["noaa"]]), "pair + week": mix([live, W["full"]])}
@@ -50,4 +56,4 @@ if __name__ == "__main__":
     if "--write" in sys.argv:                                  # add the six-member calibration to the live bundle, touching nothing else
         import joblib
         f = os.path.join(HERE, "..", "backend", "waddell", "hybrid.joblib"); B = joblib.load(f); i = IsotonicRegression(out_of_bounds="clip", y_min=.01, y_max=.99).fit(D["six"][0], g)
-        B["evening"]["calib_week"] = [i.X_thresholds_.tolist(), i.y_thresholds_.tolist()]; joblib.dump(B, f, compress=3); print("wrote calib_week,", len(i.X_thresholds_), "points")
+        B["evening"]["calib_week"] = [i.X_thresholds_.tolist(), i.y_thresholds_.tolist()]; B["evening"]["six"] = six_call(D["six"], g, yr); joblib.dump(B, f, compress=3); print(B["evening"]["six"], "wrote calib_week,", len(i.X_thresholds_), "points")

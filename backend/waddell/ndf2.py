@@ -158,6 +158,9 @@ def predict(feats, variant=None):
 
 def test_figures(variant=None):
     """The held-out figures recorded in the bundle, for generated accuracy strings."""
+    if variant == "six":
+        from . import hybrid
+        return ((hybrid.bundle().get("evening") or {}).get("six") or {}).get("test")
     M = _bundle()
     if not M:
         return None
@@ -230,6 +233,8 @@ def _call(now_pt, d, issued, variant, key, state, also=()):
     except Exception as e:
         print(f"Hybrid refine failed ({key}): {type(e).__name__}: {e}")
     res["challengers"] = {k: [c.get("chance"), c.get("status")] for k in also if (c := predict(feats, k))}
+    if (res["model"] or {}).get("pair"):                   # the call the two-model NDF-2 would have made, kept in the log
+        res["challengers"]["blend"] = res["model"]["pair"]
     if state is not None and res["complete"]:
         state[key] = res
     return res
@@ -295,6 +300,8 @@ def record(variant):
     if variant == "early+":
         from . import hybrid
         f = (hybrid.bundle().get("early") or {}).get("test")
+    if variant == "six":
+        f = test_figures("six")
     if not f:
         return None
     return (f"6 seasons, all days: {f['green_right'] * 100:.0f}% of greens were right · misses "
