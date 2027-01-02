@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Waddell Wind">
+  <rect width="100" height="100" rx="22.6" fill="#ACE0D0"/>
+  <g fill="none" stroke="#1C383E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17.6 38.7H53A12 12 0 1 0 41 26.7V28.4"/>
+    <path d="M13.1 51.8H72.9A9.65 9.65 0 1 0 63.25 42.15V44"/>
+    <path d="M22.1 65.8H50A9.05 9.05 0 1 1 40.95 74.85V73.2"/>
+  </g>
+</svg>

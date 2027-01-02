@@ -1,0 +1,2254 @@
+{
+  "generated_at": "2027-01-02T17:45:36Z",
+  "status": "orange",
+  "headline": "Stations look good, forecast disagrees \u00b7 4% chance",
+  "season": "winter",
+  "phase": "standby",
+  "standby_met": null,
+  "go_met": false,
+  "checks": [
+    {
+      "id": "gradient",
+      "stage": "go",
+      "label": "SFO\u2212SAC gradient",
+      "ok": false,
+      "passes": false,
+      "detail": "0.3 mb (\u22653.0)"
+    },
+    {
+      "id": "wind",
+      "stage": "go",
+      "label": "Beach wind",
+      "ok": null,
+      "passes": false,
+      "detail": "\u2014 kt (\u226514.5)"
+    },
+    {
+      "id": "direction",
+      "stage": "go",
+      "label": "Wind direction",
+      "ok": null,
+      "passes": false,
+      "detail": "\u2014\u00b0 (280\u2013345\u00b0)"
+    },
+    {
+      "id": "gusts",
+      "stage": "go",
+      "label": "Gust spread (winter)",
+      "ok": null,
+      "passes": true,
+      "detail": "\u2014 kt (\u22648.7)"
+    },
+    {
+      "id": "eddy",
+      "stage": "go",
+      "label": "No eddy",
+      "ok": false,
+      "passes": false,
+      "detail": "KWVI: 21.0 kt @ 200\u00b0"
+    }
+  ],
+  "reasons": [
+    "\u2717 SFO\u2212SAC gradient: 0.3 mb (\u22653.0)",
+    "\u2717 No eddy: KWVI: 21.0 kt @ 200\u00b0"
+  ],
+  "gradient": {
+    "sfo_mb": 1012.87,
+    "sac_mb": 1012.53,
+    "delta_mb": 0.34,
+    "threshold_mb": 3.0,
+    "met": false,
+    "acv_mry_mb": -2.02,
+    "observed_at": "2027-01-02T17:30:00Z"
+  },
+  "buoy": {
+    "speed_kt": null,
+    "gust_kt": null,
+    "direction_deg": null,
+    "trend_kt": 1.9,
+    "threshold_kt": 14.5,
+    "dir_range": [
+      280,
+      345
+    ],
+    "met": false,
+    "observed_at": "2026-12-15T23:00:00Z",
+    "age_h": 426.8,
+    "stale": true
+  },
+  "inversion": {
+    "coast_station": "KHAF",
+    "coast_temp_f": 53.6,
+    "coast_dewpoint_f": 44.6,
+    "mountain_station": "OAK balloon 2000 ft",
+    "mountain_temp_f": 42.9,
+    "delta_f": -10.7,
+    "present": false,
+    "fog_spread_f": 9.0,
+    "marine_layer_ft": 10,
+    "balloon_inversion_f": 1.4,
+    "balloon_valid": "2027-01-02T12:00:00Z"
+  },
+  "eddy": {
+    "detected": true,
+    "wfm1_detected": true,
+    "source": "KWVI",
+    "stations": [
+      {
+        "id": "KHAF",
+        "label": "Half Moon Bay",
+        "direction_deg": 340,
+        "speed_kt": 9.9,
+        "southerly": false
+      },
+      {
+        "id": "46042",
+        "label": "Monterey Bay buoy",
+        "direction_deg": 310,
+        "speed_kt": 19.4,
+        "southerly": false
+      },
+      {
+        "id": "KWVI",
+        "label": "Watsonville",
+        "direction_deg": 200,
+        "speed_kt": 21.0,
+        "southerly": true
+      }
+    ]
+  },
+  "models": {
+    "WWF-WFM-1": {
+      "id": "WWF-WFM-1",
+      "name": "WWF-WFM-1 Beta",
+      "kind": "Original 3-stage rules",
+      "status": "red",
+      "headline": "Eddy active",
+      "summary": "Pressure gradient, inversion, inland heat and eddy rules from the original tracker.",
+      "checks": [
+        {
+          "id": "gradient",
+          "stage": "go",
+          "label": "SFO\u2212SAC gradient",
+          "ok": false,
+          "passes": false,
+          "detail": "0.3 mb (\u22653.0)"
+        },
+        {
+          "id": "wind",
+          "stage": "go",
+          "label": "Beach wind",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt (\u226514.5)"
+        },
+        {
+          "id": "direction",
+          "stage": "go",
+          "label": "Wind direction",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014\u00b0 (280\u2013345\u00b0)"
+        },
+        {
+          "id": "gusts",
+          "stage": "go",
+          "label": "Gust spread (winter)",
+          "ok": null,
+          "passes": true,
+          "detail": "\u2014 kt (\u22648.7)"
+        },
+        {
+          "id": "eddy",
+          "stage": "go",
+          "label": "No eddy",
+          "ok": false,
+          "passes": false,
+          "detail": "KWVI: 21.0 kt @ 200\u00b0"
+        }
+      ],
+      "go_met": false,
+      "standby_met": null,
+      "valid_until": "2027-01-02T17:02:25.115566-08:00",
+      "backtest_2026_may_aug": "9am call right 60% \u00b7 go alerts 18/18 right \u00b7 caught 31% of good days",
+      "chance_pct": 43,
+      "chance_basis": "45 of 104 similar 2026 mornings turned into a session"
+    },
+    "WWF-WFM-2": {
+      "id": "WWF-WFM-2",
+      "name": "WWF-WFM-2 Beta",
+      "kind": "Trained winter model",
+      "mode": "winter",
+      "untested": "Winter model is new: tested on five past winters, not yet on live days.",
+      "status": "orange",
+      "headline": "Stations look good, forecast disagrees \u00b7 4% chance",
+      "if_condition": null,
+      "summary": "Chance of 2+ rideable hours of northwest clearing wind today, from the last evening forecast run.",
+      "checks": [
+        {
+          "id": "w_front",
+          "stage": "model",
+          "label": "Front has cleared (no southerly)",
+          "ok": true,
+          "passes": true,
+          "detail": "buoy 46026 17.5 kt @ 320\u00b0 \u00b7 Half Moon Bay 9.9 kt @ 340\u00b0"
+        },
+        {
+          "id": "w_dir",
+          "stage": "model",
+          "label": "Direction 285\u2013335\u00b0 (WNW\u2013NW)",
+          "ok": true,
+          "passes": true,
+          "detail": "320\u00b0"
+        },
+        {
+          "id": "w_speed",
+          "stage": "model",
+          "label": "Buoy \u2265 17 kt",
+          "ok": true,
+          "passes": true,
+          "detail": "17.5 kt"
+        },
+        {
+          "id": "w_gust",
+          "stage": "model",
+          "label": "Gusts \u2264 9 kt over average",
+          "ok": true,
+          "passes": true,
+          "detail": "gust 21.4 kt, spread 3.9 kt"
+        },
+        {
+          "id": "w_rebound",
+          "stage": "model",
+          "label": "Pressure rising \u2265 1.5 mb / 3 h (SFO)",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014"
+        },
+        {
+          "id": "w_cons",
+          "stage": "model",
+          "label": "A second station agrees it's NW",
+          "ok": true,
+          "passes": true,
+          "detail": "buoy 320\u00b0 \u00b7 Half Moon Bay 340\u00b0 \u00b7 Monterey 310\u00b0"
+        },
+        {
+          "id": "w_eddy",
+          "stage": "model",
+          "label": "Monterey Bay not southerly",
+          "ok": true,
+          "passes": true,
+          "detail": "46042 19.4 kt @ 310\u00b0"
+        }
+      ],
+      "go_met": false,
+      "bluff_estimate": null,
+      "eddy": false,
+      "go_window_end": "2027-01-02T17:02:25.115566-08:00",
+      "chance_pct": 4,
+      "engine": "winter",
+      "chance_basis": "trained on five winters",
+      "call_note": "Stations right now: Clearing wind is on: get out there.",
+      "accuracy": "5 winters (Nov\u2013Feb): 15 of 19 greens right \u00b7 missed 3 of 54 good days \u00b7 yellow on 19% of days.",
+      "timing": null
+    },
+    "WWF-NDF-1": {
+      "id": "WWF-NDF-1",
+      "name": "WWF-NDF-1 Beta",
+      "kind": "Next-day forecast (evening), winter mode",
+      "mode": "winter",
+      "untested": "Winter mode: rules from rider knowledge, not yet tested against winter Bluff data",
+      "status": "orange",
+      "headline": "Tomorrow: possible clearing session",
+      "if_condition": "Turns green in the morning if the front has cleared and the buoy holds 17+ kt from 285\u2013335\u00b0. Check back after 9:00 AM.",
+      "forecast_date": "2027-01-03",
+      "summary": "Winter forecast for tomorrow: forecast NW peak 14 kt. Clearing winds are hard to time a day out; the morning call settles it.",
+      "checks": [
+        {
+          "id": "w_fc",
+          "stage": "model",
+          "label": "Forecast WNW\u2013NW \u2265 12 kt",
+          "ok": true,
+          "passes": true,
+          "detail": "forecast NW peak 14 kt"
+        }
+      ],
+      "check_back": "9:00 AM"
+    }
+  },
+  "mode": "winter",
+  "models_alt": {
+    "WWF-WFM-1": {
+      "id": "WWF-WFM-1",
+      "name": "WWF-WFM-1 Beta",
+      "kind": "Original 3-stage rules",
+      "status": "red",
+      "headline": "Eddy active",
+      "summary": "Pressure gradient, inversion, inland heat and eddy rules from the original tracker.",
+      "checks": [
+        {
+          "id": "preload",
+          "stage": "standby",
+          "label": "Pressure preload",
+          "ok": false,
+          "passes": false,
+          "detail": "SFO\u2212SAC 0.3 (\u22651.5) or ACV\u2212MRY -2.0 (\u22652.5) mb"
+        },
+        {
+          "id": "buoy_aligned",
+          "stage": "standby",
+          "label": "Buoy clocked NW",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt @ \u2014\u00b0 (\u226510 kt, 280\u2013335\u00b0)"
+        },
+        {
+          "id": "storm",
+          "stage": "standby",
+          "label": "No storm gusts",
+          "ok": null,
+          "passes": true,
+          "detail": "gust spread \u2014 kt (\u22649)"
+        },
+        {
+          "id": "inversion",
+          "stage": "standby",
+          "label": "Inversion present",
+          "ok": false,
+          "passes": false,
+          "detail": "OAK balloon 2000 ft 42.9\u00b0 \u2212 KHAF 53.6\u00b0 = -10.7\u00b0F"
+        },
+        {
+          "id": "fog",
+          "stage": "standby",
+          "label": "No fog lock",
+          "ok": true,
+          "passes": true,
+          "detail": "temp\u2212dew spread 9.0\u00b0F, inversion -10.7\u00b0F"
+        },
+        {
+          "id": "eddy",
+          "stage": "standby",
+          "label": "No eddy",
+          "ok": false,
+          "passes": false,
+          "detail": "KWVI: 21.0 kt @ 200\u00b0"
+        },
+        {
+          "id": "gradient",
+          "stage": "go",
+          "label": "SFO\u2212SAC gradient",
+          "ok": false,
+          "passes": false,
+          "detail": "0.3 mb (\u22652.8)"
+        },
+        {
+          "id": "wind",
+          "stage": "go",
+          "label": "Beach wind",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt (\u226514.5)"
+        },
+        {
+          "id": "direction",
+          "stage": "go",
+          "label": "Wind direction",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014\u00b0 (280\u2013330\u00b0)"
+        },
+        {
+          "id": "eddy",
+          "stage": "go",
+          "label": "No eddy",
+          "ok": false,
+          "passes": false,
+          "detail": "KWVI: 21.0 kt @ 200\u00b0"
+        }
+      ],
+      "go_met": false,
+      "standby_met": false,
+      "valid_until": "2027-01-02T17:02:25.115566-08:00",
+      "backtest_2026_may_aug": "9am call right 60% \u00b7 go alerts 18/18 right \u00b7 caught 31% of good days",
+      "chance_pct": 43,
+      "chance_basis": "45 of 104 similar 2026 mornings turned into a session"
+    },
+    "WWF-WFM-2": {
+      "chance_pct": 95,
+      "chance_basis": "20 of 20 similar 2026 mornings turned into a session (with satellite fog)",
+      "id": "WWF-WFM-2",
+      "name": "WWF-WFM-2 Beta",
+      "kind": "Station model (buoys + Half Moon Bay)",
+      "status": "green",
+      "headline": "Normal: ~20 mph (14\u201325) \u00b7 10m",
+      "zone_now": {
+        "zone": "normal",
+        "label": "Normal",
+        "avg_mph": 20,
+        "gust_mph": 25,
+        "lull_mph": 14,
+        "lully": false,
+        "measured_gust": false,
+        "kite": {
+          "size_m": 10,
+          "text": "10m"
+        }
+      },
+      "call": {
+        "id": "morning",
+        "label": "Morning outlook",
+        "time": "9:00 AM"
+      },
+      "next_call": {
+        "id": "midday",
+        "label": "Midday call",
+        "time": "12:30 PM"
+      },
+      "outlook": [
+        {
+          "window": "midday",
+          "label": "12\u20132",
+          "none": 1,
+          "light": 3,
+          "normal": 51,
+          "nuking": 45,
+          "rideable_pct": 99,
+          "likely": "normal",
+          "likely_label": "Normal"
+        },
+        {
+          "window": "afternoon",
+          "label": "2\u20135",
+          "none": 1,
+          "light": 0,
+          "normal": 32,
+          "nuking": 67,
+          "rideable_pct": 99,
+          "likely": "nuking",
+          "likely_label": "Nuking"
+        },
+        {
+          "window": "evening",
+          "label": "5\u2013sunset",
+          "none": 8,
+          "light": 9,
+          "normal": 59,
+          "nuking": 25,
+          "rideable_pct": 93,
+          "likely": "normal",
+          "likely_label": "Normal"
+        }
+      ],
+      "call_note": null,
+      "summary": "Morning: buoy 46012 \u2265 8 kt NW with no southerly at Half Moon Bay \u2192 likely on. Day: estimated Bluff wind from buoys + Half Moon Bay \u2265 14.5 kt \u2192 go.",
+      "checks": [
+        {
+          "id": "hmb_south",
+          "stage": "model",
+          "label": "Half Moon Bay not southerly",
+          "ok": true,
+          "passes": true,
+          "detail": "KHAF 9.9 kt @ 340\u00b0 (9am southerly: 14% of such days good, 2021\u201326)"
+        },
+        {
+          "id": "b42_south",
+          "stage": "model",
+          "label": "Monterey Bay buoy not southerly",
+          "ok": true,
+          "passes": true,
+          "detail": "46042 19.4 kt @ 310\u00b0"
+        },
+        {
+          "id": "buoy_nw",
+          "stage": "model",
+          "label": "Buoy 46012 \u2265 8 kt NW",
+          "ok": null,
+          "passes": false,
+          "detail": "\u2014 kt @ \u2014\u00b0 (9am rule: right 74% of days, 2021\u201326 (46012 offline 2023\u201325))"
+        },
+        {
+          "id": "estimate",
+          "stage": "model",
+          "label": "Estimated Bluff \u2265 14.5 kt",
+          "ok": true,
+          "passes": true,
+          "detail": "\u2248 17.2 kt (19.8 mph) \u00b1 ~3 kt"
+        },
+        {
+          "id": "fog",
+          "stage": "model",
+          "label": "Coast clear of fog (satellite)",
+          "ok": false,
+          "passes": false,
+          "detail": "70% cloud A\u00f1o Nuevo\u2013Waddell (clear by 10am: 67% of days good; never cleared: 13%)"
+        }
+      ],
+      "go_met": true,
+      "bluff_estimate": {
+        "mph": 19.8,
+        "kt": 17.2,
+        "sources": 1,
+        "typical_error_mph": 3.5,
+        "note": "Estimate from buoys + Half Moon Bay (2026 calibration)"
+      },
+      "eddy": false,
+      "go_window_end": "2027-01-02T17:02:25.115566-08:00",
+      "accuracy": "6 seasons, all days: 97% of greens were right \u00b7 misses 56% of good days \u00b7 calls green on 15% of good days."
+    },
+    "WWF-NDF-1": {
+      "id": "WWF-NDF-1",
+      "name": "WWF-NDF-1 Beta",
+      "kind": "Next-day forecast (evening)",
+      "status": "green",
+      "headline": "Tomorrow: 70% chance",
+      "forecast_date": "2027-01-03",
+      "chance_pct": 70,
+      "needs_hourly_forecast": true,
+      "expected_peak_kt": 18,
+      "expected_start": "10:00",
+      "fog_clear_estimate": "10:00\u201310:00",
+      "summary": "70% chance of \u2265 14.5 kt at the Bluff tomorrow, peaking near 18 kt, wind likely from about 10:00. Check back after 9:00 AM for the morning model (WWF-WFM-2), which is much more accurate.",
+      "checks": [
+        {
+          "id": "persistence",
+          "stage": "model",
+          "label": "Yesterday's session (today's not known yet)",
+          "ok": true,
+          "passes": true,
+          "detail": "good today \u2192 70% next day; bad today \u2192 30% (2021\u201326)"
+        },
+        {
+          "id": "season",
+          "stage": "model",
+          "label": "Season base rate",
+          "ok": false,
+          "passes": false,
+          "detail": "30% of January days were good"
+        },
+        {
+          "id": "forecast",
+          "stage": "model",
+          "label": "Forecast wind",
+          "ok": true,
+          "passes": true,
+          "detail": "forecast NW peak 14 kt"
+        }
+      ],
+      "check_back": "9:00 AM",
+      "windows": [
+        {
+          "window": "midday",
+          "label": "12\u20132",
+          "zone": "none",
+          "zone_label": "Not enough wind",
+          "avg_mph": 15,
+          "kite": null
+        },
+        {
+          "window": "afternoon",
+          "label": "2\u20135",
+          "zone": "none",
+          "zone_label": "Not enough wind",
+          "avg_mph": 0,
+          "kite": null
+        },
+        {
+          "window": "evening",
+          "label": "5\u2013sunset",
+          "zone": "none",
+          "zone_label": "Not enough wind",
+          "avg_mph": 0,
+          "kite": null
+        }
+      ],
+      "calibration": "Heuristic: persistence and season are measured over six seasons of Bluff data; forecast weighting not yet backtested."
+    }
+  },
+  "default_model": "WWF-WFM-2",
+  "sunset": "2027-01-02T17:02:25.115566-08:00",
+  "day_phase": "morning",
+  "surf": null,
+  "fog_now": {
+    "coast": 0.7,
+    "offshore": 0.21,
+    "mbay": 0.27,
+    "hills": 0.1,
+    "time": "2027-01-02T17:41:19.0Z",
+    "grid": "0.72;0.38;0.12;0.18;0.69;0.24;0.6;0.62;0.6;0.27;0.38;0.12;0.0;0.04;0.56;0.6;0.96;0.6;0.12;0.08;0.4;0.18;0.0;0.16;0.52;0.92;0.72;0.12;0.0;0.0;0.86;0.35;0.0;0.56;0.77;0.64;0.56;0.0;0.0;0.0;0.6;0.28;0.62;0.92;0.48;0.69;0.64;0.04;0.0;0.0;0.48;0.58;0.36;0.28;0.23;0.8;0.22;0.0;0.0;0.0;0.88;0.76;0.68;0.72;0.56;0.91;0.18;0.0;0.0;0.0;0.16;0.08;0.56;0.62;0.5;0.21;0.04;0.04;0.0;0.0",
+    "key": "OR_ABI-L2-ACMC-M6_G18_s20270021741190_e20270021743563_c20270021744317.nc"
+  },
+  "hmb": {
+    "speed_kt": 9.9,
+    "direction_deg": 340,
+    "observed_at": "2027-01-02T17:15:00Z"
+  },
+  "tides_week": [
+    {
+      "time": "2027-01-02 05:59",
+      "height_ft": 5.5,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-02 13:34",
+      "height_ft": 0.1,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-02 20:31",
+      "height_ft": 3.2,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-03 00:03",
+      "height_ft": 2.8,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-03 06:41",
+      "height_ft": 5.6,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-03 14:19",
+      "height_ft": -0.3,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-03 21:28",
+      "height_ft": 3.4,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-04 00:55",
+      "height_ft": 3.0,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-04 07:21",
+      "height_ft": 5.6,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-04 14:58",
+      "height_ft": -0.5,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-04 22:09",
+      "height_ft": 3.5,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-05 01:40",
+      "height_ft": 3.1,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-05 07:59",
+      "height_ft": 5.7,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-05 15:34",
+      "height_ft": -0.6,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-05 22:43",
+      "height_ft": 3.6,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-06 02:21",
+      "height_ft": 3.0,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-06 08:36",
+      "height_ft": 5.7,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-06 16:08",
+      "height_ft": -0.7,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-06 23:13",
+      "height_ft": 3.6,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-07 03:00",
+      "height_ft": 3.0,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-07 09:11",
+      "height_ft": 5.6,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-07 16:40",
+      "height_ft": -0.7,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-07 23:41",
+      "height_ft": 3.7,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-08 03:38",
+      "height_ft": 2.9,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-08 09:46",
+      "height_ft": 5.5,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-08 17:11",
+      "height_ft": -0.6,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-09 00:09",
+      "height_ft": 3.7,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-09 04:18",
+      "height_ft": 2.8,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-09 10:20",
+      "height_ft": 5.3,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-09 17:41",
+      "height_ft": -0.5,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-10 00:38",
+      "height_ft": 3.8,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-10 05:01",
+      "height_ft": 2.7,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-10 10:55",
+      "height_ft": 5.1,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-10 18:10",
+      "height_ft": -0.3,
+      "type": "low"
+    }
+  ],
+  "tides": [
+    {
+      "time": "2027-01-02 05:59",
+      "height_ft": 5.5,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-02 13:34",
+      "height_ft": 0.1,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-02 20:31",
+      "height_ft": 3.2,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-03 00:03",
+      "height_ft": 2.8,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-03 06:41",
+      "height_ft": 5.6,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-03 14:19",
+      "height_ft": -0.3,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-03 21:28",
+      "height_ft": 3.4,
+      "type": "high"
+    },
+    {
+      "time": "2027-01-04 00:55",
+      "height_ft": 3.0,
+      "type": "low"
+    },
+    {
+      "time": "2027-01-04 07:21",
+      "height_ft": 5.6,
+      "type": "high"
+    }
+  ],
+  "swell": [
+    {
+      "id": "46214",
+      "name": "Point Reyes",
+      "height_ft": 13.1,
+      "period_s": 15.0,
+      "direction_deg": 301,
+      "trend_3h_ft": -1.3,
+      "distance_nm": 76,
+      "lead_h": 3.3,
+      "observed_at": "2027-01-02T16:56:00Z"
+    },
+    {
+      "id": "46026",
+      "name": "San Francisco",
+      "height_ft": 10.8,
+      "period_s": 16.0,
+      "direction_deg": 275,
+      "trend_3h_ft": -0.7,
+      "distance_nm": 48,
+      "lead_h": 2.0,
+      "observed_at": "2027-01-02T17:20:00Z"
+    },
+    {
+      "id": "46042",
+      "name": "Monterey Bay",
+      "height_ft": 18.0,
+      "period_s": 16.0,
+      "direction_deg": 301,
+      "trend_3h_ft": 0.0,
+      "distance_nm": 19,
+      "lead_h": null,
+      "observed_at": "2027-01-02T16:50:00Z"
+    }
+  ],
+  "tide_now": {
+    "height_ft": 2.8,
+    "rising": false,
+    "level": "mid",
+    "favorable": false,
+    "next": {
+      "type": "low",
+      "time": "13:34",
+      "height_ft": 0.1
+    },
+    "note": "Dropping toward low: shape and depth get worse as it falls."
+  },
+  "surf_est": {
+    "low_ft": 9,
+    "high_ft": 12,
+    "size": "2\u00d7 overhead",
+    "buoy": "46026",
+    "buoy_ft": 10.8,
+    "period_s": 16.0,
+    "direction_deg": 275,
+    "note": "Rough estimate from buoy 46026 (10.8 ft @ 16 s); not yet checked against the beach."
+  },
+  "surf_warning": {
+    "level": "danger",
+    "text": "Dangerous surf: about 9\u201312 ft at Waddell plus leftover chop from the storm front. The wind looks good, but these waves are too big for almost everyone. Check local surf forecasts before heading out to the Bluff!",
+    "low_ft": 9,
+    "high_ft": 12
+  },
+  "surf_call": null,
+  "alert_channel_url": "",
+  "show_tomorrow": false,
+  "bluff_estimate": null,
+  "now": {
+    "status": "orange",
+    "headline": "Could go either way \u00b7 if it's on: Light\u2013Normal",
+    "rideable_pct": 10,
+    "zone_pair": [
+      "light",
+      "normal"
+    ],
+    "zone_label": "Light\u2013Normal",
+    "zone_probs": {
+      "none": 90,
+      "light": 5,
+      "normal": 5,
+      "nuking": 0
+    },
+    "est_mph": 13.5,
+    "too_close": false,
+    "band_note": null,
+    "trained_for": "winter",
+    "kite_text": "Rig the 12m (big kite), have the 9\u201310m ready",
+    "sources": [
+      "46042",
+      "46026",
+      "KHAF",
+      "KSFO",
+      "KMRY",
+      "KSQL",
+      "KPAO",
+      "KOAK"
+    ],
+    "basis": "Live estimate from buoys 46042 & 46026 and 2 coastal airports, trained on past winters of Bluff readings. Not a forecast.",
+    "accuracy": "Tested on past winters (each predicted by the others): typically 2.3 mph off, within 5 mph 79% of the time. When it said rideable it was right 77% of the time, but it missed 49% of rideable half-hours, and it reads about 5 mph low when the Bluff is over 20.",
+    "direction_deg": 5,
+    "direction_from": "A\u00f1o Nuevo"
+  },
+  "now_feats": null,
+  "now_night": null,
+  "bluff_blocked": null,
+  "sky": {
+    "kind": "partly",
+    "label": "Partly cloudy",
+    "temp_f": 52.2,
+    "station": "Satellite over Waddell",
+    "observed_at": "2027-01-02T17:41:19Z",
+    "temp_station": "A\u00f1o Nuevo"
+  },
+  "rules_status": "red",
+  "rules_headline": "Eddy active",
+  "forecast": {
+    "date": "2027-01-02",
+    "model": "NWS hourly forecast",
+    "hours": [
+      {
+        "hour": 9,
+        "wind_kt": 11.3,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 10,
+        "wind_kt": 11.3,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 11,
+        "wind_kt": 11.3,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 12,
+        "wind_kt": 11.3,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 13,
+        "wind_kt": 10.4,
+        "gust_kt": null,
+        "direction_deg": 292,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 14,
+        "wind_kt": 8.7,
+        "gust_kt": null,
+        "direction_deg": 292,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 15,
+        "wind_kt": 7.8,
+        "gust_kt": null,
+        "direction_deg": 292,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 16,
+        "wind_kt": 6.1,
+        "gust_kt": null,
+        "direction_deg": 292,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 17,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 270,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 18,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 225,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 19,
+        "wind_kt": 5.2,
+        "gust_kt": null,
+        "direction_deg": 202,
+        "gradient_mb": null,
+        "rideable": false
+      }
+    ],
+    "window": null,
+    "peak_wind_kt": 11.3,
+    "peak_gradient_mb": null
+  },
+  "forecast_next": {
+    "date": "2027-01-03",
+    "model": "NWS hourly forecast",
+    "hours": [
+      {
+        "hour": 8,
+        "wind_kt": 17.4,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 9,
+        "wind_kt": 15.6,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 10,
+        "wind_kt": 13.9,
+        "gust_kt": null,
+        "direction_deg": 292,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 11,
+        "wind_kt": 10.4,
+        "gust_kt": null,
+        "direction_deg": 315,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 12,
+        "wind_kt": 8.7,
+        "gust_kt": null,
+        "direction_deg": 292,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 13,
+        "wind_kt": 7.8,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 14,
+        "wind_kt": 7.0,
+        "gust_kt": null,
+        "direction_deg": 225,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 15,
+        "wind_kt": 7.0,
+        "gust_kt": null,
+        "direction_deg": 225,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 16,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 17,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 18,
+        "wind_kt": 4.3,
+        "gust_kt": null,
+        "direction_deg": 248,
+        "gradient_mb": null,
+        "rideable": false
+      },
+      {
+        "hour": 19,
+        "wind_kt": 2.6,
+        "gust_kt": null,
+        "direction_deg": 225,
+        "gradient_mb": null,
+        "rideable": false
+      }
+    ],
+    "window": null,
+    "peak_wind_kt": 17.4,
+    "peak_gradient_mb": null
+  },
+  "missing_sources": [],
+  "summer_ml": {
+    "date": "2027-01-02",
+    "v": 4,
+    "as_of": "09:00",
+    "hrrr_run": "2027-01-02 15Z",
+    "features_present": 131,
+    "features_total": 155,
+    "models": {
+      "base": {
+        "chance": 23,
+        "raw_chance": 11.6,
+        "status": "red",
+        "status_old": "red",
+        "eddy": false,
+        "stand_in": null,
+        "missing": [
+          "KMRY_spd",
+          "KMRY_nw",
+          "KMRY_south",
+          "KSFO_spd",
+          "KSFO_nw",
+          "KSFO_south",
+          "KSQL_spd",
+          "KSQL_south",
+          "46012_spd",
+          "46012_nw",
+          "grad",
+          "grad_trend",
+          "grad_mry",
+          "grad_acv_mry",
+          "grad_rbl_sfo",
+          "grad_sfo_sjc",
+          "grad_sfo_mod",
+          "grad_mry_sns"
+        ]
+      },
+      "band": {
+        "chance": 31,
+        "raw_chance": 12.2,
+        "status": "red",
+        "status_old": "red",
+        "eddy": false,
+        "stand_in": null,
+        "missing": [
+          "KMRY_spd",
+          "KMRY_nw",
+          "KMRY_south",
+          "KSFO_spd",
+          "KSFO_nw",
+          "KSFO_south",
+          "KSQL_spd",
+          "KSQL_south",
+          "46012_spd",
+          "46012_nw",
+          "grad",
+          "grad_trend",
+          "grad_mry",
+          "grad_acv_mry",
+          "grad_rbl_sfo",
+          "grad_sfo_sjc",
+          "grad_sfo_mod",
+          "grad_mry_sns"
+        ]
+      },
+      "plain": {
+        "chance": 38,
+        "raw_chance": 29.9,
+        "status": "orange",
+        "status_old": "orange",
+        "eddy": false,
+        "stand_in": null,
+        "missing": [
+          "KMRY_spd",
+          "KMRY_nw",
+          "KMRY_south",
+          "KSFO_spd",
+          "KSFO_nw",
+          "KSFO_south",
+          "KSQL_spd",
+          "KSQL_south",
+          "46012_spd",
+          "46012_nw",
+          "grad",
+          "grad_trend",
+          "grad_mry",
+          "grad_acv_mry",
+          "grad_rbl_sfo",
+          "grad_sfo_sjc",
+          "grad_sfo_mod",
+          "grad_mry_sns"
+        ]
+      },
+      "analog": {
+        "chance": 87,
+        "raw_chance": 90.1,
+        "status": "green",
+        "status_old": "green",
+        "eddy": false,
+        "year_weights": {
+          "2021": 1.0,
+          "2022": 1.0,
+          "2023": 1.0,
+          "2024": 1.0,
+          "2025": 1.0,
+          "2026": 1.0
+        },
+        "profile_used": false
+      },
+      "hybrid": {
+        "chance": 29,
+        "raw_chance": 11.6,
+        "status": "red",
+        "status_old": "red",
+        "eddy": false,
+        "stand_in": null,
+        "missing": [
+          "KMRY_spd",
+          "KMRY_nw",
+          "KMRY_south",
+          "KSFO_spd",
+          "KSFO_nw",
+          "KSFO_south",
+          "KSQL_spd",
+          "KSQL_south",
+          "46012_spd",
+          "46012_nw",
+          "grad",
+          "grad_trend",
+          "grad_mry",
+          "grad_acv_mry",
+          "grad_rbl_sfo",
+          "grad_sfo_sjc",
+          "grad_sfo_mod",
+          "grad_mry_sns"
+        ],
+        "second": {
+          "says": "red",
+          "raw": 33.0
+        },
+        "main_status": "red",
+        "avg": 0.3153
+      }
+    },
+    "input_warnings": [],
+    "features": {
+      "doy": 2.0,
+      "KHAF_spd": 14.0,
+      "KHAF_nw": 13.522961568046956,
+      "KHAF_south": 0.0,
+      "KMRY_spd": null,
+      "KMRY_nw": null,
+      "KMRY_south": null,
+      "KWVI_spd": null,
+      "KWVI_nw": null,
+      "KWVI_south": null,
+      "KSFO_spd": null,
+      "KSFO_nw": null,
+      "KSFO_south": null,
+      "KOAK_spd": 7.0,
+      "KOAK_nw": 6.761480784023478,
+      "KOAK_south": 0.0,
+      "KSQL_spd": null,
+      "KSQL_nw": null,
+      "KSQL_south": null,
+      "46012_spd": null,
+      "46012_nw": null,
+      "46042_spd": 19.4,
+      "46042_nw": 19.326177142979862,
+      "46026_spd": 15.6,
+      "46026_nw": 15.54063729023123,
+      "grad": null,
+      "grad_trend": null,
+      "grad_mry": null,
+      "sac_t": 39.2,
+      "sac_sfo_dt": -14.399999999999999,
+      "sac_tmax_yday": 51.8,
+      "fog_coast_08": 0.35,
+      "fog_offshore_08": 0.72,
+      "fog_mbay_08": 0.49,
+      "fog_hills_08": 0.83,
+      "grad_acv_mry": null,
+      "grad_rbl_sfo": null,
+      "grad_sfo_sjc": null,
+      "grad_sfo_mod": null,
+      "grad_mry_sns": null,
+      "KLVK_t": 44.6,
+      "KSJC_t": 46.4,
+      "KMOD_t": 39.2,
+      "KSNS_t": 48.2,
+      "lvk_haf_dt": -9.0,
+      "dwp_valley": 40.28,
+      "dwp_n": 5.0,
+      "h_b46012_nw": 20.3471961086471,
+      "h_b46012_spd": 20.5,
+      "h_b46042_nw": 21.92668116121206,
+      "h_b46042_spd": 22.2,
+      "h_b46026_nw": 18.241559653988734,
+      "h_b46026_spd": 18.8,
+      "h_waddell_off_nw": 20.68739011929528,
+      "h_waddell_off_spd": 20.7,
+      "h_anonuevo_off_nw": 20.896816828768575,
+      "h_anonuevo_off_spd": 20.9,
+      "h_waddell_nw": 5.936631048153976,
+      "h_waddell_spd": 10.1,
+      "h_hmb_nw": 14.189358573867217,
+      "h_hmb_spd": 15.1,
+      "h_grad_off_sjc": -0.1999999999999318,
+      "h_grad_off_sal": -0.10000000000002274,
+      "h_grad_46012_mod": 1.1000000000000227,
+      "h_grad_sfo_sac": 0.8999999999999773,
+      "h_ridge_minus_beach": -5.5,
+      "h_fc_nw_mean": 9.30357598768451,
+      "h_fc_nw_max": 10.87540796021992,
+      "h_eve_nw_mean": 12.315638790473333,
+      "me_anonuevo_off_nw_mean": 8.457499948445822,
+      "me_anonuevo_off_nw_max": 9.516231763884825,
+      "me_anonuevo_off_spd_mean": 9.625,
+      "me_b46012_nw_mean": 8.479386990835128,
+      "me_b46012_nw_max": 13.332508652169798,
+      "me_b46012_spd_mean": 12.475,
+      "me_b46026_nw_mean": 7.85404908343583,
+      "me_b46026_nw_max": 12.762875457448171,
+      "me_b46026_spd_mean": 11.75,
+      "me_b46042_nw_mean": 11.961608374612954,
+      "me_b46042_nw_max": 15.026692957463426,
+      "me_b46042_spd_mean": 13.799999999999999,
+      "me_hmb_nw_mean": 6.91395776178773,
+      "me_hmb_nw_max": 9.167699272251504,
+      "me_hmb_spd_mean": 8.475,
+      "me_modesto_nw_mean": 0.4495044696273399,
+      "me_modesto_nw_max": 2.570016474920629,
+      "me_modesto_spd_mean": 2.375,
+      "me_ridge_nw_mean": 4.125592905973938,
+      "me_ridge_nw_max": 5.943657395189935,
+      "me_ridge_spd_mean": 5.2,
+      "me_sac_nw_mean": -2.5631757867623177,
+      "me_sac_nw_max": -1.0125553387976844,
+      "me_sac_spd_mean": 3.075,
+      "me_salinas_nw_mean": 3.3829995393048953,
+      "me_salinas_nw_max": 4.853487850015503,
+      "me_salinas_spd_mean": 4.175000000000001,
+      "me_sfo_nw_mean": 5.414414035609459,
+      "me_sfo_nw_max": 7.976942799398884,
+      "me_sfo_spd_mean": 6.7,
+      "me_sjc_nw_mean": 1.375347973979315,
+      "me_sjc_nw_max": 1.940591452551993,
+      "me_sjc_spd_mean": 2.25,
+      "me_waddell_nw_mean": 7.326928012259485,
+      "me_waddell_nw_max": 10.524557352802173,
+      "me_waddell_spd_mean": 7.975,
+      "me_waddell_off_nw_mean": 9.30357598768451,
+      "me_waddell_off_nw_max": 10.87540796021992,
+      "me_waddell_off_spd_mean": 10.575,
+      "me_grad_off_sjc": 0.3000000000000682,
+      "me_grad_off_sal": 0.02500000000009095,
+      "me_grad_46012_mod": -0.27500000000009095,
+      "me_grad_sfo_sac": 0.0,
+      "me_grad_46026_sjc": -0.2999999999999545,
+      "me_ridge_minus_beach": -4.849999999999994,
+      "me_sjc_minus_beach": -1.2749999999999986,
+      "me_sac_minus_beach": -4.974999999999994,
+      "me_off_build": -2.5,
+      "me_band_diff": -2.5999999999999996,
+      "mx_pbl_off": 4499.25,
+      "mx_pbl_coast": 4307.125,
+      "mx_pbl_inland": 3788.125,
+      "mx_so_coast": 217.775,
+      "mx_so_inland": 303.0,
+      "mx_vi_off": 22.36125,
+      "mx_vi_coast": 18.56375,
+      "band_ratio": 0.6392785571142284,
+      "band_diff": -4.5,
+      "g9_tot": 0.37324999999999997,
+      "g9_lon": -122.4580709979906,
+      "g9_lat": 37.168988613529805,
+      "g9_near": 0.6566666666666666,
+      "g9_far": 0.31583333333333335,
+      "g7_tot": 0.6214999999999999,
+      "g7_lon": -122.52230490748191,
+      "g7_lat": 37.150201126307316,
+      "g7_near": 0.86,
+      "g7_far": 0.9170833333333333,
+      "fog_move_east": 0.06423390949130692,
+      "fog_move_north": 0.018787487222489574,
+      "fog_tot_change": -0.24824999999999997,
+      "fog_near_change": -0.20333333333333337,
+      "fog_coast_09": 0.26,
+      "fog_coast_07": 0.83,
+      "fog_offshore_09": 0.5,
+      "fog_offshore_07": 0.7,
+      "fog_mbay_09": 0.18,
+      "fog_mbay_07": 0.42,
+      "fog_hills_09": 0.4,
+      "fog_hills_07": 0.83,
+      "fog_clearing": 0.57,
+      "wt_mry": 63.7,
+      "wt_sf": null,
+      "wt_sc": null,
+      "fp_nw": 2.567627195483337,
+      "marine_layer_ft": 10.0
+    }
+  },
+  "summer_calls": {
+    "date": "2027-01-02",
+    "v": 9,
+    "calls": {
+      "morning": {
+        "windows": {
+          "midday": {
+            "avg_mph": 17.8,
+            "nuke_pct": 12,
+            "status": "orange",
+            "status_old": "orange",
+            "rideable_pct": 53,
+            "raw_rideable_pct": 29.5,
+            "probs": {
+              "none": 71,
+              "light": 1,
+              "normal": 13,
+              "nuking": 15
+            },
+            "zone_pair": [
+              "normal",
+              "nuking"
+            ]
+          },
+          "afternoon": {
+            "avg_mph": 10.3,
+            "nuke_pct": 1,
+            "status": "orange",
+            "status_old": "orange",
+            "rideable_pct": 70,
+            "raw_rideable_pct": 60.6,
+            "probs": {
+              "none": 39,
+              "light": 27,
+              "normal": 28,
+              "nuking": 6
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          },
+          "evening": {
+            "avg_mph": 6.2,
+            "nuke_pct": 0,
+            "status": "red",
+            "status_old": "red",
+            "rideable_pct": 10,
+            "raw_rideable_pct": 1.0,
+            "probs": {
+              "none": 99,
+              "light": 0,
+              "normal": 1,
+              "nuking": 0
+            },
+            "zone_pair": [
+              "light",
+              "normal"
+            ]
+          }
+        },
+        "eddy": false,
+        "inputs_missing": 18,
+        "inputs_total": 89,
+        "as_of": "9:00"
+      }
+    }
+  },
+  "window_strength": {
+    "call": "morning",
+    "as_of": "9:00",
+    "windows": {
+      "midday": {
+        "avg_mph": 17.8,
+        "nuke_pct": 12
+      },
+      "afternoon": {
+        "avg_mph": 10.3,
+        "nuke_pct": 1
+      },
+      "evening": {
+        "avg_mph": 6.2,
+        "nuke_pct": 0
+      }
+    },
+    "note": "Expected strength and the chance it nukes, for planning. Not part of the call."
+  },
+  "ndf2": {
+    "date": "2027-01-03",
+    "v": 5,
+    "hrrr_run": "2027-01-03 00Z",
+    "complete": false,
+    "features_present": 0,
+    "features_total": 0,
+    "model": null,
+    "waiting": "the forecast run is not out yet"
+  },
+  "before_nine": [
+    "early",
+    {
+      "date": "2027-01-02",
+      "v": 5,
+      "hrrr_run": "2027-01-02 13Z",
+      "complete": true,
+      "features_present": 57,
+      "features_total": 57,
+      "model": {
+        "chance": 18,
+        "raw_chance": 18.8,
+        "status": "red",
+        "missing": [],
+        "variant": "early+",
+        "avg": 0.1887
+      },
+      "features": {
+        "e_anonuevo_off_nw_mean": 11.179942126893321,
+        "e_anonuevo_off_nw_max": 16.2571808513716,
+        "e_anonuevo_off_spd_mean": 12.6,
+        "e_b46012_nw_mean": 7.9889096887066025,
+        "e_b46012_nw_max": 13.775878362957078,
+        "e_b46012_spd_mean": 12.575000000000001,
+        "e_b46026_nw_mean": 7.758292885380283,
+        "e_b46026_nw_max": 13.41335524814242,
+        "e_b46026_spd_mean": 11.975000000000001,
+        "e_b46042_nw_mean": 12.199932885081564,
+        "e_b46042_nw_max": 16.42073904691416,
+        "e_b46042_spd_mean": 13.675,
+        "e_hmb_nw_mean": 6.940145994271391,
+        "e_hmb_nw_max": 11.762548498345337,
+        "e_hmb_spd_mean": 8.8,
+        "e_modesto_nw_mean": 0.7455604147382378,
+        "e_modesto_nw_max": 2.6983552329515588,
+        "e_modesto_spd_mean": 2.0,
+        "e_ridge_nw_mean": 4.645789833664144,
+        "e_ridge_nw_max": 6.1520748540052415,
+        "e_ridge_spd_mean": 5.2,
+        "e_sac_nw_mean": -4.0220258358915455,
+        "e_sac_nw_max": -2.274011238562429,
+        "e_sac_spd_mean": 4.1499999999999995,
+        "e_salinas_nw_mean": 3.9974321969644215,
+        "e_salinas_nw_max": 7.36220387585748,
+        "e_salinas_spd_mean": 4.2749999999999995,
+        "e_sfo_nw_mean": 5.142030127611466,
+        "e_sfo_nw_max": 7.971655896529645,
+        "e_sfo_spd_mean": 7.2,
+        "e_sjc_nw_mean": -0.3089229309383633,
+        "e_sjc_nw_max": 4.397319638884022,
+        "e_sjc_spd_mean": 3.1,
+        "e_waddell_nw_mean": 9.18496555718767,
+        "e_waddell_nw_max": 12.208023538416649,
+        "e_waddell_spd_mean": 10.2,
+        "e_waddell_off_nw_mean": 11.441458269924912,
+        "e_waddell_off_nw_max": 16.448441802564208,
+        "e_waddell_off_spd_mean": 12.9,
+        "e_grad_off_sjc": 0.27500000000009095,
+        "e_grad_off_sal": -0.17499999999984084,
+        "e_grad_46012_mod": -0.20000000000004547,
+        "e_grad_sfo_sac": 0.10000000000002274,
+        "e_grad_46026_sjc": -0.4249999999999545,
+        "e_ridge_minus_beach": -6.050000000000004,
+        "e_sjc_minus_beach": -3.1999999999999957,
+        "e_sac_minus_beach": -7.800000000000004,
+        "e_off_build": -8.1,
+        "e_band_diff": -2.700000000000001,
+        "ex_pbl_off": 5705.5,
+        "ex_pbl_coast": 5567.125,
+        "ex_pbl_inland": 3607.625,
+        "ex_so_coast": 312.55,
+        "ex_so_inland": 275.47499999999997,
+        "ex_vi_off": 23.208750000000002,
+        "ex_vi_coast": 22.26125,
+        "doy": 2.0
+      },
+      "winter": {
+        "w0_e_anonuevo_off_nw_mean": 11.179942126893321,
+        "w0_e_anonuevo_off_nw_max": 16.2571808513716,
+        "w0_e_anonuevo_off_spd_mean": 12.6,
+        "w0_e_b46012_nw_mean": 7.9889096887066025,
+        "w0_e_b46012_nw_max": 13.775878362957078,
+        "w0_e_b46012_spd_mean": 12.575000000000001,
+        "w0_e_b46026_nw_mean": 7.758292885380283,
+        "w0_e_b46026_nw_max": 13.41335524814242,
+        "w0_e_b46026_spd_mean": 11.975000000000001,
+        "w0_e_b46042_nw_mean": 12.199932885081564,
+        "w0_e_b46042_nw_max": 16.42073904691416,
+        "w0_e_b46042_spd_mean": 13.675,
+        "w0_e_hmb_nw_mean": 6.940145994271391,
+        "w0_e_hmb_nw_max": 11.762548498345337,
+        "w0_e_hmb_spd_mean": 8.8,
+        "w0_e_modesto_nw_mean": 0.7455604147382378,
+        "w0_e_modesto_nw_max": 2.6983552329515588,
+        "w0_e_modesto_spd_mean": 2.0,
+        "w0_e_ridge_nw_mean": 4.645789833664144,
+        "w0_e_ridge_nw_max": 6.1520748540052415,
+        "w0_e_ridge_spd_mean": 5.2,
+        "w0_e_sac_nw_mean": -4.0220258358915455,
+        "w0_e_sac_nw_max": -2.274011238562429,
+        "w0_e_sac_spd_mean": 4.1499999999999995,
+        "w0_e_salinas_nw_mean": 3.9974321969644215,
+        "w0_e_salinas_nw_max": 7.36220387585748,
+        "w0_e_salinas_spd_mean": 4.2749999999999995,
+        "w0_e_sfo_nw_mean": 5.142030127611466,
+        "w0_e_sfo_nw_max": 7.971655896529645,
+        "w0_e_sfo_spd_mean": 7.2,
+        "w0_e_sjc_nw_mean": -0.3089229309383633,
+        "w0_e_sjc_nw_max": 4.397319638884022,
+        "w0_e_sjc_spd_mean": 3.1,
+        "w0_e_waddell_nw_mean": 9.18496555718767,
+        "w0_e_waddell_nw_max": 12.208023538416649,
+        "w0_e_waddell_spd_mean": 10.2,
+        "w0_e_waddell_off_nw_mean": 11.441458269924912,
+        "w0_e_waddell_off_nw_max": 16.448441802564208,
+        "w0_e_waddell_off_spd_mean": 12.9,
+        "w0_e_grad_off_sjc": 0.27500000000009095,
+        "w0_e_grad_off_sal": -0.17499999999984084,
+        "w0_e_grad_46012_mod": -0.20000000000004547,
+        "w0_e_grad_sfo_sac": 0.10000000000002274,
+        "w0_e_grad_46026_sjc": -0.4249999999999545,
+        "w0_e_ridge_minus_beach": -6.050000000000004,
+        "w0_e_sjc_minus_beach": -3.1999999999999957,
+        "w0_e_sac_minus_beach": -7.800000000000004,
+        "w0_e_off_build": -8.1,
+        "w0_e_band_diff": -2.700000000000001,
+        "w0_e_waddell_x_mean": -3.443518887529931,
+        "w0_e_waddell_off_x_mean": -5.538983001863202,
+        "w0_e_b46012_x_mean": -8.639224824572606,
+        "w0_e_b46026_x_mean": -8.05457887995449,
+        "w0_e_waddell_off_dp": 0.8999999999999773,
+        "w0_e_sfo_dp": 0.7999999999999545,
+        "w0_e_sac_dp": 0.7999999999999545
+      },
+      "challengers": {},
+      "last_night": {
+        "status": "orange",
+        "chance": 43
+      }
+    }
+  ],
+  "early": {
+    "date": "2027-01-02",
+    "v": 5,
+    "hrrr_run": "2027-01-02 13Z",
+    "complete": true,
+    "features_present": 57,
+    "features_total": 57,
+    "model": {
+      "chance": 18,
+      "raw_chance": 18.8,
+      "status": "red",
+      "missing": [],
+      "variant": "early+",
+      "avg": 0.1887
+    },
+    "features": {
+      "e_anonuevo_off_nw_mean": 11.179942126893321,
+      "e_anonuevo_off_nw_max": 16.2571808513716,
+      "e_anonuevo_off_spd_mean": 12.6,
+      "e_b46012_nw_mean": 7.9889096887066025,
+      "e_b46012_nw_max": 13.775878362957078,
+      "e_b46012_spd_mean": 12.575000000000001,
+      "e_b46026_nw_mean": 7.758292885380283,
+      "e_b46026_nw_max": 13.41335524814242,
+      "e_b46026_spd_mean": 11.975000000000001,
+      "e_b46042_nw_mean": 12.199932885081564,
+      "e_b46042_nw_max": 16.42073904691416,
+      "e_b46042_spd_mean": 13.675,
+      "e_hmb_nw_mean": 6.940145994271391,
+      "e_hmb_nw_max": 11.762548498345337,
+      "e_hmb_spd_mean": 8.8,
+      "e_modesto_nw_mean": 0.7455604147382378,
+      "e_modesto_nw_max": 2.6983552329515588,
+      "e_modesto_spd_mean": 2.0,
+      "e_ridge_nw_mean": 4.645789833664144,
+      "e_ridge_nw_max": 6.1520748540052415,
+      "e_ridge_spd_mean": 5.2,
+      "e_sac_nw_mean": -4.0220258358915455,
+      "e_sac_nw_max": -2.274011238562429,
+      "e_sac_spd_mean": 4.1499999999999995,
+      "e_salinas_nw_mean": 3.9974321969644215,
+      "e_salinas_nw_max": 7.36220387585748,
+      "e_salinas_spd_mean": 4.2749999999999995,
+      "e_sfo_nw_mean": 5.142030127611466,
+      "e_sfo_nw_max": 7.971655896529645,
+      "e_sfo_spd_mean": 7.2,
+      "e_sjc_nw_mean": -0.3089229309383633,
+      "e_sjc_nw_max": 4.397319638884022,
+      "e_sjc_spd_mean": 3.1,
+      "e_waddell_nw_mean": 9.18496555718767,
+      "e_waddell_nw_max": 12.208023538416649,
+      "e_waddell_spd_mean": 10.2,
+      "e_waddell_off_nw_mean": 11.441458269924912,
+      "e_waddell_off_nw_max": 16.448441802564208,
+      "e_waddell_off_spd_mean": 12.9,
+      "e_grad_off_sjc": 0.27500000000009095,
+      "e_grad_off_sal": -0.17499999999984084,
+      "e_grad_46012_mod": -0.20000000000004547,
+      "e_grad_sfo_sac": 0.10000000000002274,
+      "e_grad_46026_sjc": -0.4249999999999545,
+      "e_ridge_minus_beach": -6.050000000000004,
+      "e_sjc_minus_beach": -3.1999999999999957,
+      "e_sac_minus_beach": -7.800000000000004,
+      "e_off_build": -8.1,
+      "e_band_diff": -2.700000000000001,
+      "ex_pbl_off": 5705.5,
+      "ex_pbl_coast": 5567.125,
+      "ex_pbl_inland": 3607.625,
+      "ex_so_coast": 312.55,
+      "ex_so_inland": 275.47499999999997,
+      "ex_vi_off": 23.208750000000002,
+      "ex_vi_coast": 22.26125,
+      "doy": 2.0
+    },
+    "winter": {
+      "w0_e_anonuevo_off_nw_mean": 11.179942126893321,
+      "w0_e_anonuevo_off_nw_max": 16.2571808513716,
+      "w0_e_anonuevo_off_spd_mean": 12.6,
+      "w0_e_b46012_nw_mean": 7.9889096887066025,
+      "w0_e_b46012_nw_max": 13.775878362957078,
+      "w0_e_b46012_spd_mean": 12.575000000000001,
+      "w0_e_b46026_nw_mean": 7.758292885380283,
+      "w0_e_b46026_nw_max": 13.41335524814242,
+      "w0_e_b46026_spd_mean": 11.975000000000001,
+      "w0_e_b46042_nw_mean": 12.199932885081564,
+      "w0_e_b46042_nw_max": 16.42073904691416,
+      "w0_e_b46042_spd_mean": 13.675,
+      "w0_e_hmb_nw_mean": 6.940145994271391,
+      "w0_e_hmb_nw_max": 11.762548498345337,
+      "w0_e_hmb_spd_mean": 8.8,
+      "w0_e_modesto_nw_mean": 0.7455604147382378,
+      "w0_e_modesto_nw_max": 2.6983552329515588,
+      "w0_e_modesto_spd_mean": 2.0,
+      "w0_e_ridge_nw_mean": 4.645789833664144,
+      "w0_e_ridge_nw_max": 6.1520748540052415,
+      "w0_e_ridge_spd_mean": 5.2,
+      "w0_e_sac_nw_mean": -4.0220258358915455,
+      "w0_e_sac_nw_max": -2.274011238562429,
+      "w0_e_sac_spd_mean": 4.1499999999999995,
+      "w0_e_salinas_nw_mean": 3.9974321969644215,
+      "w0_e_salinas_nw_max": 7.36220387585748,
+      "w0_e_salinas_spd_mean": 4.2749999999999995,
+      "w0_e_sfo_nw_mean": 5.142030127611466,
+      "w0_e_sfo_nw_max": 7.971655896529645,
+      "w0_e_sfo_spd_mean": 7.2,
+      "w0_e_sjc_nw_mean": -0.3089229309383633,
+      "w0_e_sjc_nw_max": 4.397319638884022,
+      "w0_e_sjc_spd_mean": 3.1,
+      "w0_e_waddell_nw_mean": 9.18496555718767,
+      "w0_e_waddell_nw_max": 12.208023538416649,
+      "w0_e_waddell_spd_mean": 10.2,
+      "w0_e_waddell_off_nw_mean": 11.441458269924912,
+      "w0_e_waddell_off_nw_max": 16.448441802564208,
+      "w0_e_waddell_off_spd_mean": 12.9,
+      "w0_e_grad_off_sjc": 0.27500000000009095,
+      "w0_e_grad_off_sal": -0.17499999999984084,
+      "w0_e_grad_46012_mod": -0.20000000000004547,
+      "w0_e_grad_sfo_sac": 0.10000000000002274,
+      "w0_e_grad_46026_sjc": -0.4249999999999545,
+      "w0_e_ridge_minus_beach": -6.050000000000004,
+      "w0_e_sjc_minus_beach": -3.1999999999999957,
+      "w0_e_sac_minus_beach": -7.800000000000004,
+      "w0_e_off_build": -8.1,
+      "w0_e_band_diff": -2.700000000000001,
+      "w0_e_waddell_x_mean": -3.443518887529931,
+      "w0_e_waddell_off_x_mean": -5.538983001863202,
+      "w0_e_b46012_x_mean": -8.639224824572606,
+      "w0_e_b46026_x_mean": -8.05457887995449,
+      "w0_e_waddell_off_dp": 0.8999999999999773,
+      "w0_e_sfo_dp": 0.7999999999999545,
+      "w0_e_sac_dp": 0.7999999999999545
+    },
+    "challengers": {}
+  },
+  "nearby": {
+    "069PG": {
+      "speed_kt": 3.6,
+      "direction_deg": 5,
+      "gust_kt": null,
+      "observed_at": "2027-01-02T17:00:00Z",
+      "temp_f": 52.2
+    },
+    "229PG": {
+      "speed_kt": 7.2,
+      "direction_deg": 317,
+      "gust_kt": 11.7,
+      "observed_at": "2027-01-02T09:50:00Z",
+      "temp_f": 50.9
+    },
+    "330PG": {
+      "speed_kt": 6.9,
+      "direction_deg": 332,
+      "gust_kt": 16.1,
+      "observed_at": "2027-01-02T09:50:00Z",
+      "temp_f": 50.4
+    }
+  },
+  "oa2": {
+    "speed_kt": 4.5,
+    "direction_deg": 24,
+    "observed_at": "2027-01-01T17:00:40Z"
+  },
+  "upwind_nw": {
+    "date": "2027-01-02",
+    "nw": true
+  },
+  "week": {
+    "made": "2027-01-01T23:34:40Z",
+    "run": "2027-01-01 12Z",
+    "days": [
+      {
+        "date": "2027-01-02",
+        "chance_pct": 26,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          11.7,
+          23.3
+        ],
+        "wind_deg": 302,
+        "offshore_nw_mph": 18.5,
+        "pressure_mb": 1.2,
+        "inland_f": 50,
+        "surf_ft": [
+          9,
+          12
+        ],
+        "swell_ft": 9.6,
+        "swell_s": 14,
+        "swell_deg": 284
+      },
+      {
+        "date": "2027-01-03",
+        "chance_pct": 4,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          7.0,
+          19.6
+        ],
+        "wind_deg": 294,
+        "offshore_nw_mph": 11.7,
+        "pressure_mb": 1.0,
+        "inland_f": 47,
+        "surf_ft": [
+          6,
+          9
+        ],
+        "swell_ft": 9.8,
+        "swell_s": 11,
+        "swell_deg": 277
+      },
+      {
+        "date": "2027-01-04",
+        "chance_pct": 1,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          4.1,
+          18.1
+        ],
+        "wind_deg": 164,
+        "offshore_nw_mph": -8.3,
+        "pressure_mb": -0.5,
+        "inland_f": 52,
+        "surf_ft": [
+          8,
+          11
+        ],
+        "swell_ft": 8.3,
+        "swell_s": 14,
+        "swell_deg": 285
+      },
+      {
+        "date": "2027-01-05",
+        "chance_pct": 1,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          8.9,
+          23.9
+        ],
+        "wind_deg": 165,
+        "offshore_nw_mph": -18.3,
+        "pressure_mb": -0.9,
+        "inland_f": 53,
+        "surf_ft": [
+          9,
+          13
+        ],
+        "swell_ft": 9.4,
+        "swell_s": 14,
+        "swell_deg": 282
+      },
+      {
+        "date": "2027-01-06",
+        "chance_pct": 1,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          3.0,
+          18.6
+        ],
+        "wind_deg": 207,
+        "offshore_nw_mph": -10.2,
+        "pressure_mb": -0.1,
+        "inland_f": 56,
+        "surf_ft": [
+          9,
+          13
+        ],
+        "swell_ft": 11.3,
+        "swell_s": 13,
+        "swell_deg": 269
+      },
+      {
+        "date": "2027-01-07",
+        "chance_pct": 4,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          3.0,
+          19.8
+        ],
+        "wind_deg": 284,
+        "offshore_nw_mph": -2.5,
+        "pressure_mb": 0.7,
+        "inland_f": 59,
+        "surf_ft": [
+          11,
+          16
+        ],
+        "swell_ft": 13.1,
+        "swell_s": 13,
+        "swell_deg": 268
+      },
+      {
+        "date": "2027-01-08",
+        "chance_pct": 1,
+        "season": "winter",
+        "ecmwf": true,
+        "wind_mph": [
+          1.7,
+          19.7
+        ],
+        "wind_deg": 201,
+        "offshore_nw_mph": -3.7,
+        "pressure_mb": -0.5,
+        "inland_f": 58,
+        "surf_ft": [
+          10,
+          15
+        ],
+        "swell_ft": 12.0,
+        "swell_s": 15,
+        "swell_deg": 272
+      }
+    ],
+    "past": [
+      {
+        "run": "2026-12-27",
+        "chances": {
+          "2026-12-28": 0,
+          "2026-12-29": 0,
+          "2026-12-30": 1,
+          "2026-12-31": 1,
+          "2027-01-01": 15,
+          "2027-01-02": 6,
+          "2027-01-03": 1
+        }
+      },
+      {
+        "run": "2026-12-28",
+        "chances": {
+          "2026-12-29": 0,
+          "2026-12-30": 1,
+          "2026-12-31": 1,
+          "2027-01-01": 5,
+          "2027-01-02": 13,
+          "2027-01-03": 1,
+          "2027-01-04": 4
+        }
+      },
+      {
+        "run": "2026-12-29",
+        "chances": {
+          "2026-12-30": 1,
+          "2026-12-31": 0,
+          "2027-01-01": 17,
+          "2027-01-02": 19,
+          "2027-01-03": 1,
+          "2027-01-04": 3,
+          "2027-01-05": 1
+        }
+      },
+      {
+        "run": "2026-12-30",
+        "chances": {
+          "2026-12-31": 1,
+          "2027-01-01": 5,
+          "2027-01-02": 28,
+          "2027-01-03": 1,
+          "2027-01-04": 1,
+          "2027-01-05": 1,
+          "2027-01-06": 1
+        }
+      },
+      {
+        "run": "2026-12-31",
+        "chances": {
+          "2027-01-01": 4,
+          "2027-01-02": 31,
+          "2027-01-03": 1,
+          "2027-01-04": 1,
+          "2027-01-05": 1,
+          "2027-01-06": 2,
+          "2027-01-07": 10
+        }
+      }
+    ],
+    "trust": {
+      "winter": {
+        "days": 815,
+        "first": 2021,
+        "last": 2026,
+        "right": [
+          90,
+          91,
+          89,
+          89,
+          88,
+          87,
+          87
+        ],
+        "green_right": [
+          67,
+          77,
+          66,
+          64,
+          63,
+          50,
+          53
+        ],
+        "good_caught": [
+          43,
+          46,
+          30,
+          28,
+          18,
+          12,
+          9
+        ],
+        "good_usual": 13,
+        "maybe_good": 41,
+        "good_at_maybe": [
+          69,
+          67,
+          60,
+          60,
+          52,
+          42,
+          33
+        ],
+        "mph_err": [
+          5.8,
+          6.3,
+          7.0,
+          7.5,
+          7.8,
+          8.4,
+          9.0
+        ]
+      }
+    },
+    "needs": {
+      "offshore_nw_mph": 17,
+      "pressure_mb": null
+    }
+  },
+  "water": {
+    "temp_f": 62.7,
+    "station": "Buoy off A\u00f1o Nuevo",
+    "observed_at": "2027-01-01T17:07:30Z"
+  },
+  "fog_frames": [
+    {
+      "t": "06:15",
+      "coast": 0.91,
+      "offshore": 0.89,
+      "mbay": 0.65,
+      "grid": "0.96;1.0;1.0;1.0;0.96;1.0;0.96;0.81;1.0;0.77;0.96;0.8;0.77;0.96;1.0;1.0;0.92;0.8;0.44;0.35;0.92;0.91;0.88;0.92;1.0;1.0;0.72;0.08;0.0;0.12;1.0;0.96;0.76;0.96;1.0;1.0;0.92;0.5;0.04;0.75;0.88;0.68;0.81;0.84;0.8;1.0;0.96;0.92;0.38;0.12;0.92;0.77;0.96;1.0;0.96;0.96;0.74;0.38;0.12;0.0;0.88;1.0;1.0;0.72;0.6;0.55;0.23;0.0;0.04;0.0;1.0;1.0;0.92;0.33;0.65;0.08;0.28;0.27;0.32;0.04"
+    },
+    {
+      "t": "06:45",
+      "coast": 0.87,
+      "offshore": 0.48,
+      "mbay": 0.6,
+      "grid": "1.0;0.96;0.72;0.91;0.88;1.0;0.96;1.0;1.0;0.69;1.0;1.0;0.91;0.77;1.0;1.0;1.0;0.8;0.48;0.27;0.96;1.0;0.46;0.12;0.92;1.0;0.72;0.4;0.0;0.0;1.0;1.0;0.36;0.48;0.96;0.92;1.0;0.65;0.0;0.1;0.8;0.76;0.65;0.92;0.76;0.92;0.92;0.38;0.0;0.08;0.84;0.69;0.52;0.8;0.69;0.88;0.48;0.0;0.0;0.0;1.0;0.72;0.72;0.8;0.8;0.27;0.0;0.04;0.08;0.0;1.0;0.76;0.92;0.42;0.4;0.04;0.08;0.23;0.28;0.0"
+    },
+    {
+      "t": "07:22",
+      "coast": 0.87,
+      "offshore": 0.84,
+      "mbay": 0.35,
+      "grid": "1.0;1.0;1.0;1.0;1.0;0.92;1.0;0.77;0.76;0.42;0.96;1.0;0.95;0.96;0.8;0.68;1.0;0.52;0.32;0.27;0.96;0.95;0.88;0.84;0.84;1.0;0.76;0.28;0.0;0.0;0.9;0.96;0.88;0.64;0.81;0.8;0.96;0.65;0.04;0.0;0.96;1.0;1.0;0.68;0.68;1.0;0.8;0.17;0.0;0.0;1.0;1.0;0.92;0.6;0.69;1.0;0.52;0.0;0.0;0.0;1.0;1.0;0.96;0.64;0.72;0.45;0.09;0.08;0.08;0.0;1.0;1.0;1.0;0.54;0.8;0.21;0.12;0.27;0.44;0.0"
+    },
+    {
+      "t": "07:45",
+      "coast": 0.65,
+      "offshore": 0.69,
+      "mbay": 0.47,
+      "grid": "0.8;0.92;0.92;0.95;0.96;0.96;0.76;0.96;0.84;0.62;0.96;0.92;0.86;0.69;0.72;0.92;0.96;0.72;0.24;0.27;0.92;0.73;0.5;0.6;0.84;0.92;0.6;0.36;0.0;0.0;1.0;0.73;0.76;0.96;0.62;0.64;0.92;0.81;0.12;0.0;0.96;0.96;0.85;0.64;0.24;0.85;0.88;0.67;0.05;0.0;0.8;0.81;0.76;0.88;0.65;1.0;0.65;0.1;0.0;0.0;0.92;0.96;0.68;0.76;0.8;0.91;0.27;0.04;0.12;0.08;0.88;0.72;0.88;0.54;0.65;0.42;0.24;0.19;0.4;0.12"
+    },
+    {
+      "t": "08:15",
+      "coast": 0.13,
+      "offshore": 0.69,
+      "mbay": 0.45,
+      "grid": "0.88;0.65;1.0;0.68;0.81;0.8;0.56;0.92;0.84;0.58;0.81;0.68;0.86;0.27;0.92;1.0;0.81;0.6;0.32;0.19;0.8;0.5;0.73;0.72;1.0;0.69;0.28;0.44;0.65;0.0;0.81;0.58;0.48;0.6;0.92;0.48;0.44;0.58;0.08;0.1;0.48;0.76;0.92;1.0;0.84;0.85;0.84;0.54;0.0;0.08;0.76;0.96;1.0;0.88;0.54;0.6;0.48;0.1;0.0;0.0;1.0;0.96;0.8;0.68;0.88;0.55;0.14;0.08;0.04;0.0;1.0;0.96;0.72;0.38;0.6;0.0;0.0;0.08;0.16;0.0"
+    },
+    {
+      "t": "08:56",
+      "coast": 0.7,
+      "offshore": 0.59,
+      "mbay": 0.25,
+      "grid": "0.84;0.38;0.28;0.32;0.73;0.76;0.96;1.0;0.56;0.27;0.69;0.6;0.32;0.27;0.72;0.92;0.92;0.32;0.2;0.15;0.28;0.5;0.31;0.52;1.0;0.96;0.76;0.64;0.23;0.0;0.24;0.12;0.48;0.8;0.88;0.48;0.56;0.35;0.08;0.0;0.04;0.08;0.65;1.0;0.44;0.54;0.76;0.33;0.0;0.0;0.24;0.12;0.72;0.96;0.46;0.88;0.43;0.0;0.0;0.0;0.88;0.6;0.64;0.88;0.4;0.82;0.14;0.0;0.0;0.0;0.44;0.08;0.4;0.71;0.4;0.12;0.04;0.04;0.04;0.0"
+    },
+    {
+      "t": "09:15",
+      "coast": 0.52,
+      "offshore": 0.41,
+      "mbay": 0.24,
+      "grid": "0.64;0.12;0.24;0.09;0.12;0.48;0.76;0.88;0.6;0.12;0.69;0.0;0.14;0.04;0.4;0.96;0.88;0.72;0.2;0.15;0.28;0.05;0.04;0.52;0.92;0.85;0.24;0.12;0.04;0.0;0.0;0.0;0.0;0.8;0.88;0.6;0.4;0.65;0.17;0.0;0.4;0.16;0.23;0.96;0.48;0.62;0.76;0.62;0.05;0.0;0.68;0.38;0.52;0.88;0.65;0.92;0.39;0.14;0.0;0.0;0.96;0.4;0.12;0.36;0.68;0.27;0.09;0.0;0.0;0.0;0.96;0.76;0.28;0.5;0.7;0.0;0.0;0.04;0.0;0.0"
+    },
+    {
+      "t": "09:45",
+      "coast": 0.7,
+      "offshore": 0.21,
+      "mbay": 0.27,
+      "grid": "0.72;0.38;0.12;0.18;0.69;0.24;0.6;0.62;0.6;0.27;0.38;0.12;0.0;0.04;0.56;0.6;0.96;0.6;0.12;0.08;0.4;0.18;0.0;0.16;0.52;0.92;0.72;0.12;0.0;0.0;0.86;0.35;0.0;0.56;0.77;0.64;0.56;0.0;0.0;0.0;0.6;0.28;0.62;0.92;0.48;0.69;0.64;0.04;0.0;0.0;0.48;0.58;0.36;0.28;0.23;0.8;0.22;0.0;0.0;0.0;0.88;0.76;0.68;0.72;0.56;0.91;0.18;0.0;0.0;0.0;0.16;0.08;0.56;0.62;0.5;0.21;0.04;0.04;0.0;0.0"
+    }
+  ],
+  "winter_today": {
+    "status": "red",
+    "raw": 6.3,
+    "chance": 4,
+    "kind": "evening"
+  },
+  "south_today": {
+    "status": "red",
+    "raw": 1.6,
+    "kind": "eve",
+    "chance": 1,
+    "dir_deg": 297,
+    "mph": 14
+  },
+  "ndf_engine": "ndf1",
+  "later": null,
+  "engines": {
+    "rules": {
+      "status": "green",
+      "chance": null
+    },
+    "ml_hybrid": {
+      "status": "red",
+      "chance": 29,
+      "eddy": false
+    },
+    "ml_base": {
+      "status": "red",
+      "chance": 23,
+      "eddy": false
+    },
+    "ml_band": {
+      "status": "red",
+      "chance": 31,
+      "eddy": false
+    },
+    "ml_analog": {
+      "status": "green",
+      "chance": 87,
+      "eddy": false
+    },
+    "ml_plain": {
+      "status": "orange",
+      "chance": 38,
+      "eddy": false
+    }
+  },
+  "active_engine": "winter",
+  "fog": {
+    "state": "fogged_in",
+    "text": "Coast still fogged in (70% cloud over A\u00f1o Nuevo\u2013Waddell).",
+    "cleared_at": null,
+    "coast": 0.7,
+    "offshore": 0.21,
+    "mbay": 0.27,
+    "as_of": "09:45"
+  },
+  "notes": {
+    "phase": "morning",
+    "headline": "Stations look good, forecast disagrees \u00b7 4% chance",
+    "summary": "Chance of 2+ rideable hours of northwest clearing wind today, from the last evening forecast run.",
+    "conditions": "",
+    "how": [
+      "Front has cleared (no southerly): buoy 46026 17.5 kt @ 320\u00b0 \u00b7 Half Moon Bay 9.9 kt @ 340\u00b0. Before a winter front the wind blows from the south with rain; once it passes, high pressure builds in and the wind snaps to WNW/NW.",
+      "Direction 285\u2013335\u00b0 (WNW\u2013NW): 320\u00b0. Waddell wants WNW\u2013NW. Past about 335\u00b0 the wind comes off the bluffs gusty and side-offshore; Gazos Creek usually handles a true north better.",
+      "Buoy \u2265 17 kt: 17.5 kt. Post-frontal air is cold and dense, so 17 kt in winter pulls harder than 17 kt in July.",
+      "Gusts \u2264 9 kt over average: gust 21.4 kt, spread 3.9 kt. Clearing winds come with sharper lulls and gusts than summer thermals; a big gust spread means punchy, erratic conditions.",
+      "Pressure rising \u2265 1.5 mb / 3 h (SFO): \u2014. A pressure rise of 1.5\u20133 mb in 3 hours after the low passes is the sign of high pressure pushing in behind the front.",
+      "A second station agrees it's NW: buoy 320\u00b0 \u00b7 Half Moon Bay 340\u00b0 \u00b7 Monterey 310\u00b0. ",
+      "Monterey Bay not southerly: 46042 19.4 kt @ 310\u00b0. A southerly in Monterey Bay can still stall the NW line near A\u00f1o Nuevo."
+    ],
+    "watch": [
+      "The snap: buoy 46012 swinging from S/SE to WNW/NW and holding 15\u201318+ kt.",
+      "Pressure at SFO rising 1.5+ mb over 3 hours after the low.",
+      "Direction creeping past 335\u00b0 (NNW/N): gusty at Waddell, check Gazos instead.",
+      "Strong S/SW before the front: Waddell's off, but spots inside Monterey Bay (Seabright, Twin Lakes, Rio Del Mar) work."
+    ],
+    "review": "This morning's call was 'Unlikely today \u00b7 4% chance' (wrong). The morning call was too pessimistic: the Bluff estimate reached go around 15:15.",
+    "author": "template",
+    "untested": "Winter model is new: tested on five past winters, not yet on live days."
+  },
+  "review": {
+    "text": "This morning's call was 'Unlikely today \u00b7 4% chance' (wrong). The morning call was too pessimistic: the Bluff estimate reached go around 15:15.",
+    "why": "The morning call was too pessimistic: the Bluff estimate reached go around 15:15.",
+    "ndf_chance": null,
+    "morning_status": "red",
+    "today_good": true
+  }
+}

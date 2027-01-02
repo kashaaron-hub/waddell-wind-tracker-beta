@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Wind, surf, tide and fog at Waddell Creek right now, with ride windows for today and tomorrow.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Waddell">
+<meta name="theme-color" content="#fffdf7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<title>Waddell Wind</title>
+<link rel="stylesheet" href="waddell.css">
+<link rel="stylesheet" href="week.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><img class="logo" src="logo.svg" alt="" width="44" height="44"><div><h1 class="name">Waddell Wind</h1><div class="place">Bluff Underground</div></div>
+<div class="seg" id="units" role="group" aria-label="Units"><button type="button" data-u="mph">mph</button><button type="button" data-u="kt">knots</button></div></div></header>
+<main class="wrap">
+  <div class="seg days" role="tablist" aria-label="Day">
+    <button type="button" role="tab" id="tabToday" aria-controls="view" aria-selected="true">Today<small id="dToday"></small></button>
+    <button type="button" role="tab" id="tabTomorrow" aria-controls="view" aria-selected="false">Tomorrow<small id="dTomorrow"></small></button>
+    <button type="button" role="tab" id="tabWeek" aria-controls="week" aria-selected="false">Week<small>7 days out</small></button>
+  </div>
+  <div class="upd"><span id="ago">Loading…</span><button type="button" id="refresh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.200"/><path d="M20 4.500V11h-6.500"/></svg>Refresh</button></div>
+  <div class="warn" id="warn" role="status" hidden></div>
+  <div class="alert" id="alert" role="alert" hidden></div>
+  <div id="view" role="tabpanel" aria-labelledby="tabToday" hidden>
+    <section class="hero lt" id="hero" aria-label="Conditions"></section>
+    <div class="alert caution" id="safety" hidden></div>
+    <section class="panel" id="panel"></section>
+    <section class="now" id="now" aria-label="Nearby sensors"></section>
+    <div class="fh"><h2 id="ft"></h2><button type="button" id="all"></button></div>
+    <section id="folds"></section>
+  </div>
+  <div id="week" role="tabpanel" aria-labelledby="tabWeek" hidden></div>
+  <footer>Waddell Creek, CA. Beta. Other layouts: <a href="previous.html">previous page</a>, <a href="classic.html">classic view</a>.</footer>
+</main>
+<script src="blocks.js"></script>
+<script src="art.js"></script>
+<script src="week.js"></script>
+<script>
+{
+/* The Waddell Wind page: what it is doing now, then the ride windows, then the detail in folding sections.
+ *
+ * Rules this page keeps:
+ *  - Nothing is invented. A reading that is missing or old is left out or named as missing.
+ *  - The big number is either the Waddell estimate or a named sensor, never one dressed as the other.
+ *  - The estimate leads only in season. It learned from April to September wind, and on a south storm day in winter
+ *    it reads near calm (2026-12-29, 10:00: 2% rideable with 17 to 21 kt from the south on the sensors around it).
+ *  - The evening model is asked for through WB (blocks.js), never by id.
+ */
+const STATUS_URL = "status.json", TZ = "America/Los_Angeles", K = 1.15078;
+const RIDE = 16.7, STALE_MIN = 45;
+const $ = (q, r = document) => r.querySelector(q);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const PTS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const pt = d => d == null ? "" : PTS[Math.round(d / 22.5) % 16];
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : "";
+const fx = (v, n = 1) => v == null ? "–" : Number(v).toFixed(n).replace("-", "−");
+const TRI = `<svg class="tri" viewBox="0 0 30 21" aria-hidden="true"><path fill="#dd6a3f" d="M7 0h6L6 21H0z"/><path fill="#ecb04c" d="M15.500 0h6l-7 21h-6z"/><path fill="#3f836f" d="M24 0h6l-7 21h-6z"/></svg>`;
+const WIN = [["Morning","10 AM–12","10–12",0,4,"morning"],["Midday","12–2 PM","12–2",4,8,"midday"],["Afternoon","2–5 PM","2–5",8,14,"afternoon"],["Evening","5–7:30 PM","5–7:30",14,19,"evening"]];
+
+const S = {unit:"mph", tab:"today", win:2, at:null, s:null, src:"live"};
+try { if (localStorage.getItem("waddell:unit") === "kt") S.unit = "kt"; } catch (_) {}
+let TAB = null;                 // null = follow the day; "today"/"tomorrow"/"week" = the rider chose
+const open = new Set(["not", "sea", "chk", "fog", "sen"]);
+
+/* ---------- time, always Pacific ---------- */
+const now = () => window.WADDELL_NOW ? new Date(window.WADDELL_NOW) : new Date();
+const parts = d => Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:TZ, hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"}).formatToParts(d).map(p => [p.type, p.value]));
+const dayOf = d => { const p = parts(d); return `${p.year}-${p.month}-${p.day}`; };
+const hourOf = d => { const p = parts(d); return +p.hour + p.minute / 60; };
+const hrs = h => { const m = ((Math.round(h * 60) % 1440) + 1440) % 1440, H = Math.floor(m / 60); return `${H % 12 || 12}:${String(m % 60).padStart(2, "0")} ${H < 12 ? "AM" : "PM"}`; };
+const timeOf = iso => hrs(hourOf(new Date(iso)));
+const clock = i => hrs(10 + i / 2).replace(":00", "");
+const shiftDay = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const niceDay = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {timeZone:"UTC", weekday:"short", month:"short", day:"numeric"});
+const ageMin = iso => iso ? (now() - new Date(iso)) / 6e4 : Infinity;
+const ago = iso => { const m = Math.round(ageMin(iso)); return m < 1 ? "just now" : m < 60 ? `${m} minute${m === 1 ? "" : "s"} ago` : m < 2880 ? `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? "" : "s"} ago` : `${Math.round(m / 1440)} days ago`; };
+
+/* ---------- units ---------- */
+const mph = kt => kt == null ? null : kt * K;
+const sp = v => v == null ? "–" : String(Math.round(S.unit === "mph" ? v : v / K));
+const u = () => S.unit === "mph" ? "mph" : "kt";
+
+/* ---------- from status.json to what the page draws ---------- */
+const call = () => (S.s.models || {})[S.s.default_model] || {};
+const winter = () => S.s.mode === "winter";
+const madeOn = () => dayOf(new Date(S.s.generated_at));
+const stale = () => ageMin(S.s.generated_at) > STALE_MIN;
+const eve = () => WB.eveModel(S.s, S.s.models || {});
+const experts = c => /experts only/i.test((c || {}).headline || "");
+const fcDay = () => S.tab === "today" ? [S.s.forecast, S.s.forecast_next].find(f => f && f.date === madeOn()) || null : WB.nextForecast(S.s, S.s.models || {});
+
+/* The hourly forecast on the graph's half-hour scale, 10 AM to 7:30 PM, in mph. Hours the feed has dropped stay empty. */
+function series(fc) {
+  const by = new Map(((fc || {}).hours || []).map(h => [h.hour, h]));
+  const line = k => Array.from({length:20}, (_, i) => {
+    const a = mph(by.get(10 + (i >> 1))?.[k]), b = mph(by.get(11 + (i >> 1))?.[k]);
+    return i % 2 ? (a == null ? null : b == null ? (i === 19 ? a : null) : (a + b) / 2) : a;
+  });
+  const wind = line("wind_kt"), gust = line("gust_kt");
+  return {wind, gust: gust.some(v => v != null) ? gust : null, deg:i => by.get(10 + (i >> 1))?.direction_deg ?? null, any:wind.some(v => v != null)};
+}
+const has = v => v != null;
+const avg = (a, i, j) => { const x = a.slice(i, j + 1).filter(has); return x.length ? x.reduce((p, q) => p + q, 0) / x.length : null; };
+const peak = a => { let k = -1; a.forEach((v, i) => { if (has(v) && (k < 0 || v > a[k])) k = i; }); return k; };
+const trend = (w, i, j) => { const x = w.slice(i, j + 1).filter(has); if (x.length < 2) return ""; const d = x[x.length - 1] - x[0]; return d > 1.6 ? "Building" : d < -1.6 ? "Easing" : "Steady"; };
+const nowI = () => S.tab === "today" && madeOn() === dayOf(now()) ? (hourOf(now()) - 10) * 2 : null;
+const past = j => nowI() != null && nowI() >= j;
+/* same guide as backend/waddell/zones.py kite() */
+const kite = (v, g) => v < RIDE ? "" : v < 19 ? "12 m" : v < 25 && g < 30 ? (v >= 22 ? "9 to 10 m" : "10 m") : v >= 32 || g >= 38 ? "5 m" : v >= 28 || g >= 34 ? "6 m" : "7 to 8 m";
+
+/* Our own model's strength and odds by window. In season only: these are summer models, and in winter they read wrong. */
+function odds() {
+  const sc = S.s.summer_calls, ws = S.s.window_strength;
+  if (S.tab !== "today" || winter() || !sc || !sc.calls || sc.date !== madeOn()) return null;
+  const key = ws && ws.call && sc.calls[ws.call] ? ws.call : ["evening", "afternoon", "midday", "morning"].find(k => sc.calls[k]);
+  return key ? {w:sc.calls[key].windows || {}, at:sc.calls[key].as_of} : null;
+}
+
+/* ---------- sensors ---------- */
+const NAMES = {"069PG":"Año Nuevo", "229PG":"Last Chance Road", "330PG":"Swanton Road"};
+function sensors() {
+  const s = S.s, near = s.nearby || {}, st = Object.fromEntries(((s.eddy || {}).stations || []).map(x => [x.id, x])), out = [];
+  const add = (name, o, limit, says) => { if (!o || o.speed_kt == null || (o.observed_at && ageMin(o.observed_at) > limit)) return; out.push({name, v:mph(o.speed_kt), g:mph(o.gust_kt), deg:o.direction_deg, at:o.observed_at, says}); };
+  const eddy = o => !o ? "" : o.southerly ? "Southerly, an eddy or storm sign" : "No southerly";
+  add(NAMES["069PG"], near["069PG"], 100, "Closest up the coast, but reads low when it's windy");
+  add("Half Moon Bay", s.hmb, 130, eddy(st.KHAF));
+  if (s.buoy && !s.buoy.stale) add("Pigeon Point buoy", s.buoy, 180, "Wind offshore");
+  add("Monterey Bay buoy", st["46042"], 180, eddy(st["46042"]));
+  add(NAMES["229PG"], near["229PG"], 100, "In the hills above Waddell");
+  add(NAMES["330PG"], near["330PG"], 100, "South of Waddell");
+  add("Watsonville", st.KWVI, 130, eddy(st.KWVI));
+  return out;
+}
+
+/* The number at the top is always about Waddell: our estimate when it can be trusted, otherwise the beach
+   forecast for this hour, labelled as a forecast. Never a nearby sensor. Checked 2026-12-29 on 2023-26 mornings:
+   when the Bluff averaged 17 to 20 mph, Año Nuevo read about 11 low, so it would tell riders it is calm when it is on. */
+function lead() {
+  const s = S.s, n = s.now, made = new Date(s.generated_at), h = hourOf(made);
+  if (ageMin(s.generated_at) > 180) return {v:null, at:s.generated_at, line:"No current wind number", note:`The last update was ${ago(s.generated_at)}, too old to call it the wind now.`};
+  if (n && n.est_mph != null && (!winter() || n.trained_for === "winter")) {
+    const up = sensors().find(x => x.name === NAMES["069PG"]), d = n.direction_deg != null ? {deg:n.direction_deg, name:n.direction_from} : up || {};
+    /* the winter version catches only about half of the rideable half-hours, so it never says "not rideable" */
+    const fits = experts(n) ? n.headline : winter() ? (n.too_close || n.status === "orange" ? "Could go either way" : n.status === "green" ? "Looks rideable" : "Looks light, but it can miss wind") : n.too_close ? "Right on the edge of rideable" : n.status === "green" ? "Rideable" : n.status === "red" ? "Not rideable" : "Could go either way";
+    return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, line:fits + (experts(n) || winter() || n.too_close || stale() ? "" : " right now"),
+      note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(winter() ? 5 : 3)}.${winter() && n.est_mph >= 20 ? " It tends to read low in strong wind." : ""}${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
+  }
+  /* before the day estimate starts and after sunset: a speed and a direction, and no word on whether it is rideable */
+  const z = s.now_night;
+  if (z) return {night:true, v:z.est_mph, deg:z.direction_deg, at:s.generated_at, line:h >= 5 && h < 12 ? "Early estimate" : "Night estimate",
+    note:`From nearby sensors, give or take ${sp(z.give_or_take_mph)}. Rougher than our daytime estimate, and it reads low when it's windy.${z.direction_deg != null && z.direction_from ? ` Direction is from ${z.direction_from}.` : ""}`};
+  const why = `Our live estimate is out${s.bluff_blocked ? `: ${s.bluff_blocked}.` : " because some nearby sensors are not reporting."}`;
+  const f = [s.forecast, s.forecast_next].find(f => f && f.date === madeOn()), H = Math.floor(h), hit = ((f || {}).hours || []).filter(x => has(x.wind_kt) && (x.hour === H || x.hour === H + 1)).sort((a, b) => a.hour - b.hour)[0];
+  if (!hit) return {v:null, at:s.generated_at, line:"No live wind reading", note:`${why} Nearby sensors are below.`};
+  return {fc:true, v:mph(hit.wind_kt), deg:hit.direction_deg, hour:hit.hour, line:"Forecast, not a live reading", note:`${why} This is the ${f.model || "hourly forecast"} for the beach.`};
+}
+
+/* ---------- tide ---------- */
+function tides(date, all = S.s.tides) {
+  return (all || []).map(t => { const [d, c] = t.time.split(" "), [H, M] = c.split(":"); return {h:(new Date(d + "T00:00:00Z") - new Date(date + "T00:00:00Z")) / 36e5 + +H + M / 60, ft:t.height_ft, hi:t.type === "high"}; }).sort((a, b) => a.h - b.h);
+}
+function tideAt(x, h) {
+  const k = x.findIndex(p => p.h > h); if (k < 1) return null;
+  const a = x[k - 1], b = x[k], q = (1 - Math.cos(Math.PI * (h - a.h) / (b.h - a.h))) / 2;
+  return {ft:a.ft + (b.ft - a.ft) * q, up:b.ft > a.ft, next:b};
+}
+const tideDay = () => S.tab === "today" ? madeOn() : (eve() || {}).forecast_date || shiftDay(madeOn(), 1);
+function tideArt() {
+  const el = $("#tide"); if (!el || !el.clientWidth) return;
+  const x = tides(tideDay()), W = el.clientWidth, X = h => (h - 7) / 13 * W, fts = x.map(p => p.ft), lo = Math.min(0, ...fts), hi = Math.max(5, ...fts), Y = f => 84 - (f - lo) / (hi - lo) * 56;
+  let p = "", g = "", a = null, z = 0;
+  for (let h = 7; h <= 20; h += .25) { const t = tideAt(x, h); if (!t) continue; a ??= h; z = h; p += `${p ? "L" : "M"}${X(h)} ${Y(t.ft)}`; }
+  if (!p) return;
+  g += `<path d="${p}L${X(z)} 86L${X(a)} 86Z" fill="#cfe5f2"/><path d="${p}" fill="none" stroke="#437692" stroke-width="3"/>`;
+  x.filter(e => e.h > 7.5 && e.h < 19.5).forEach(e => g += `<text x="${Math.max(54, Math.min(W - 54, X(e.h)))}" y="${Y(e.ft) - 11}" text-anchor="middle" style="paint-order:stroke;stroke:#fffdf7;stroke-width:4px">${e.ft.toFixed(1)} ft, ${hrs(e.h)}</text>`);
+  const h = hourOf(now()), t = S.tab === "today" && nowI() != null && h > 7 && h < 20 && tideAt(x, h);
+  if (t) g += `<path d="M${X(h)} ${Y(t.ft)}V86" stroke="#dd6a3f" stroke-width="2"/><circle cx="${X(h)}" cy="${Y(t.ft)}" r="5" fill="#dd6a3f" stroke="#fff" stroke-width="2"/>`;
+  [8, 12, 16, 19].forEach(h => g += `<text x="${X(h)}" y="104" text-anchor="middle">${h % 12 || 12}${h < 12 ? "am" : "pm"}</text>`);
+  el.setAttribute("viewBox", `0 0 ${W} 110`); el.innerHTML = g;
+}
+
+/* ---------- the top: conditions over the picture ---------- */
+const ICON = {sunny:`<circle cx="16" cy="16" r="6.500" fill="#ecb04c"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.800 6.800l2.800 2.800M22.400 22.400l2.800 2.800M25.200 6.800l-2.800 2.800M9.600 22.400l-2.800 2.800" stroke="#dd6a3f" stroke-width="2.500" stroke-linecap="round"/>`,
+  partly:`<circle cx="21" cy="11" r="6.500" fill="#ecb04c"/><path d="M9 26a5.500 5.500 0 0 1 .5-11 7 7 0 0 1 13 2A4.500 4.500 0 0 1 22 26Z" fill="#9fb3ae"/>`,
+  cloudy:`<path d="M9 24a6 6 0 0 1 .6-12 8 8 0 0 1 14.800 2.200A5 5 0 0 1 24 24Z" fill="#7f9a9a"/>`,
+  foggy:`<path d="M7 8h18M4 14h20M8 20h20M5 26h16" stroke="#7f9a9a" stroke-width="2.800" stroke-linecap="round"/>`,
+  rain:`<path d="M9 19a6 6 0 0 1 .6-12 8 8 0 0 1 14.800 2.200A5 5 0 0 1 24 19Z" fill="#7f9a9a"/><path d="M10 23l-2 5M17 23l-2 5M24 23l-2 5" stroke="#437692" stroke-width="2.500" stroke-linecap="round"/>`};
+const flow = deg => deg == null ? "" : `<svg class="flow" viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(${deg + 180} 20 20)"><path d="M20 3L32 21L23.500 18.500V37H16.500V18.500L8 21Z" fill="#dd6a3f" stroke="#1c383e" stroke-width="2" stroke-linejoin="round"/></g></svg>`;
+const cells = a => a.length ? `<div class="cond c${a.length}">${a.map(([l, v, t, ic], i) => `<div>${i ? TRI : ""}<div class="lab">${l}</div><b>${ICON[ic] ? `<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">${ICON[ic]}</svg>` : ""}${esc(v)}</b><span>${esc(t)}</span></div>`).join("")}</div>` : "";
+/* The water: this hour's reading when there is one, else the one the 9 AM model read at Monterey today. */
+function water() {
+  const s = S.s, w = s.water, m = s.summer_ml;
+  if (w && w.temp_f != null && ageMin(w.observed_at) < 1830) return ["Water", `${Math.round(w.temp_f)}°F`, (w.station || "Nearest sensor") + (dayOf(new Date(w.observed_at)) !== madeOn() ? ", yesterday" : "")];
+  const f = m && m.date === madeOn() && m.features && m.features.wt_mry;
+  return f ? ["Water", `${Math.round(f)}°F`, "Monterey, this morning"] : null;
+}
+function sky() {
+  const s = S.s, k = s.sky, i = s.inversion || {};
+  if (k && k.kind && ageMin(k.observed_at) < 150) return ["Sky", k.label || cap(k.kind), k.temp_f != null ? `Air ${Math.round(k.temp_f)}°F` : k.station || "", k.kind === "sunny" && s.sunset && new Date(k.observed_at) >= new Date(s.sunset) ? "" : k.kind];
+  return i.coast_temp_f != null && !stale() ? ["Air", `${Math.round(i.coast_temp_f)}°F`, i.coast_station === "KHAF" ? "Half Moon Bay" : "On the coast"] : null;
+}
+function swellNow() {
+  const a = S.s.swell || [], id = (S.s.surf_est || {}).buoy;
+  return a.find(b => b.id === "46012") || a.find(b => b.id === id) || a[a.length - 1];
+}
+function conditions() {
+  const s = S.s, se = s.surf_est, w = swellNow(), t = tideAt(tides(madeOn()), nowI() == null ? hourOf(new Date(s.generated_at)) : hourOf(now()));
+  return [se && ["Surf", `${se.low_ft}–${se.high_ft} ft`, cap(se.size)],
+    w && ["Swell", `${w.height_ft} ft`, [w.period_s ? `${Math.round(w.period_s)} s` : "", w.direction_deg != null ? `from ${pt(w.direction_deg)}` : ""].filter(Boolean).join(" ") || w.name],
+    t ? ["Tide", `${t.ft.toFixed(1)} ft`, `${t.up ? "Rising, high" : "Falling, low"} ${hrs(t.next.h)}`] : s.tide_now && ["Tide", `${s.tide_now.height_ft} ft`, s.tide_now.rising ? "Rising" : "Falling"],
+    water(), sky()].filter(Boolean);
+}
+const mood = c => experts(c) ? "storm" : c.status === "green" ? "rig" : c.status === "orange" ? (c.chance_pct != null && c.chance_pct < 60 ? "watch" : "rig") : "off";
+const dot = c => experts(c) ? "storm" : {green:"on", orange:"maybe", red:"off"}[c.status] || "off";
+/* the top gets one sentence of a long explanation; Forecast notes carries all of it */
+const short = x => x.length > 140 ? (/^.*?[.!?](?=\s|$)/.exec(x) || [x])[0] : x;
+function hero() {
+  const live = S.tab === "today", c = live ? call() : eve() || {}, L = live ? lead() : null;
+  let eye, big, deg, line, note, row, pic, more;
+  if (live) {
+    eye = L.fc ? `Waddell forecast for ${hrs(L.hour)}` : `${stale() ? "Last reading" : "Right now"} at Waddell, ${timeOf(L.at)}`;
+    big = L.v == null ? "–" : (L.est || L.night ? "~" : "") + sp(L.v); deg = L.deg; line = L.line; note = L.note; row = conditions();
+    pic = experts(c) || L.est && experts(S.s.now) ? "storm" : L.est && S.s.now.status === "green" ? "on" : mood(c);
+    more = [c.timing, c.upwind, c.call_note, c.untested];
+  } else {
+    const fc = fcDay(), f = series(fc), k = peak(f.wind), t = tides(tideDay()).filter(e => e.h > 6 && e.h < 20), at = hi => t.find(e => e.hi === hi), w = fc && fc.window;
+    /* What a missing hourly forecast means depends on which evening model is leading: one reads it, the other never does. */
+    const eveNeedsHourly = c.needs_hourly_forecast !== false;
+    eye = `Tomorrow's strongest wind, ${niceDay(tideDay())}`; big = k < 0 ? "–" : sp(f.wind[k]); deg = k < 0 ? null : f.deg(k);
+    line = k < 0 ? "No hourly forecast for tomorrow yet" : `Around ${clock(k)}, on the beach forecast`;
+    note = k >= 0 ? (c.check_back ? `The morning call settles it after ${c.check_back}.` : "The morning call settles it.")
+      : eveNeedsHourly ? "It has not arrived yet, so the chance below rests on yesterday's session and the season alone." : "The chance below does not depend on it. It comes from this afternoon's forecast run.";
+    const h12 = h => hrs(h).replace(":00", "").replace(/ [AP]M/, "");
+    row = [fc && ["Rideable", w ? `${h12(w.start_hour)}–${h12(w.end_hour)}` : "None", w ? `${w.end_hour - w.start_hour} hour${w.end_hour - w.start_hour === 1 ? "" : "s"} of NW wind` : "No NW wind"],
+      at(true) && ["High tide", hrs(at(true).h), `${at(true).ft.toFixed(1)} ft`], at(false) && ["Low tide", hrs(at(false).h), `${at(false).ft.toFixed(1)} ft`]].filter(Boolean);
+    pic = mood(c); more = [c.timing, c.untested];
+  }
+  const head = (c.headline || "No call yet").replace(/^[^:]{0,20}omorrow: /, "").replace(/^Today: /, "");
+  $("#hero").innerHTML = `<div class="art">${scene(pic)}</div><div class="say"><div class="eye">${esc(eye)}</div><p class="spd">${big}<small>${big === "–" ? "" : u()}</small>${flow(deg)}<span>${pt(deg)}</span></p><p class="line">${esc(line)}</p><p class="nt">${esc(note)}</p></div>
+   ${cells(row)}<div class="chance ${dot(c)}"><span class="dot"></span><b>${live ? "Today" : "Tomorrow"}</b><span>${esc(cap(head))}</span>${more.some(Boolean) ? `<small>${more.filter(Boolean).map(short).map(x => esc(/[.!?]$/.test(x) ? x : x + ".")).join(" ")}</small>` : ""}</div>`;
+}
+
+/* ---------- ride windows sitting on the graph: one time scale ---------- */
+function windows(el, f, o) {
+  el.innerHTML = WIN.map(([n, t, s, i, j, id], k) => {
+    const m = o && o.w[id], v = m && m.avg_mph != null ? m.avg_mph : avg(f.wind, i, j), tr = trend(f.wind, i, j), d = f.deg((i + j) >> 1);
+    const c = past(j) ? "Passed" : m && m.rideable_pct != null ? `${m.rideable_pct}%<span class="x"> rideable</span>` : "";
+    return `<button type="button" class="w${k}" data-w="${k}" aria-pressed="${S.win === k}">${k ? TRI : ""}<b>${n}</b><span class="t">${innerWidth > 640 ? t : s}</span><span class="v">${sp(v)}${v == null ? "" : `<small>${u()}</small>`}</span>${c ? `<span class="c">${c}</span>` : ""}<span class="r">${[tr, pt(d)].filter(Boolean).join(", ")}</span></button>`;
+  }).join("");
+}
+function detail(el, f, o) {
+  const [n, t, , i, j, id] = WIN[S.win], m = o && o.w[id], v = m && m.avg_mph != null ? m.avg_mph : avg(f.wind, i, j), un = S.unit === "mph" ? "mph" : "knots";
+  const bits = [past(j) ? "this window has passed" : m && m.rideable_pct != null ? `${m.rideable_pct}% chance it's rideable` : "", v == null ? "no forecast left for these hours" : `averages ${sp(v)} ${un}`];
+  if (m && m.nuke_pct >= 25 && !past(j)) bits.push(`${m.nuke_pct}% chance of ${sp(25)}+ ${un}`);
+  const k = o && v != null && !past(j) && kite(v, v + 5.3); if (k) bits.push(`${k} kite for an 80 kg rider on a surfboard`);
+  el.innerHTML = `<b>${n}, ${t}</b><span>${bits.filter(Boolean).join(" · ")}</span><small class="src">${o ? `Window numbers are from our model${o.at ? `, as of ${esc(o.at)}` : ""}. The line is the ` : "The line and window averages are the "}${esc((fcDay() || {}).model || "hourly forecast")} for the beach, not a live reading.</small>`;
+}
+function graph(el, f) {
+  const W = el.clientWidth, H = parseFloat(getComputedStyle(el).getPropertyValue("--gh")) || 250; if (!W) return;
+  const top = 14, bot = H - 28, all = [...f.wind, ...(f.gust || [])].filter(has), max = Math.max(24, ...all) * 1.32, X = i => i / 19 * W, Y = v => bot - v / max * (bot - top);
+  /* a smooth line through each unbroken run of hours */
+  const runs = a => { const r = []; a.forEach((v, i) => { if (!has(v)) return; if (i && has(a[i - 1])) r[r.length - 1].push(i); else r.push([i]); }); return r; };
+  const path = (a, r) => r.map((i, n) => { if (!n) return `M${X(i)} ${Y(a[i])}`; const p = k => a[r[Math.max(0, Math.min(r.length - 1, k))]], t = X(1) / 3; return `C${X(i - 1) + t} ${Y(p(n - 1) + (p(n) - p(n - 2)) / 6)} ${X(i) - t} ${Y(a[i] - (p(n + 1) - p(n - 1)) / 6)} ${X(i)} ${Y(a[i])}`; }).join("");
+  const step = S.unit === "mph" ? 10 : 10 * K, col = ["#fef4e6","#edf8f3","#eaf4fa","#f8f0f6"], sel = ["#fbe5c6","#d3eee2","#cfe5f2","#ecdbe8"], edge = ["#c38446","#3d827a","#437692","#8e648b"];
+  let g = WIN.map(([, , , i, j], k) => `<rect x="${X(i)}" width="${X(j) - X(i)}" height="${bot}" fill="${(S.win === k ? sel : col)[k]}"/>${k ? `<path d="M${X(i)} 0V${bot}" stroke="${edge[k]}" stroke-dasharray="4 4"/>` : ""}`).join("");
+  for (let v = step; v < max * .8; v += step) g += `<path d="M0 ${Y(v)}H${W}" stroke="#1c383e" opacity=".12"/><text x="6" y="${Y(v) - 4}">${sp(v)}</text>`;
+  runs(f.wind).forEach(r => g += `<path d="${path(f.wind, r)}L${X(r[r.length - 1])} ${bot}L${X(r[0])} ${bot}Z" fill="url(#ar)"/>`);
+  /* the label goes wherever the wind line leaves it the most room */
+  const room = (x, y) => Math.min(...f.wind.map((v, i) => has(v) && X(i) > x - 14 && X(i) < x + 96 ? Math.abs(Y(v) - y + 4) : 99));
+  const lab = [[W - 88, 16], [W - 88, -6], [34, 16], [34, -6]].map(([x, d]) => ({x, y:Y(RIDE) + d, r:room(x, Y(RIDE) + d)})).reduce((a, b) => b.r > a.r + 4 ? b : a);
+  g += `<path d="M0 ${Y(RIDE)}H${W}" stroke="#1c383e" stroke-width="1.500" stroke-dasharray="2 4"/><text x="${lab.x}" y="${lab.y}" style="font-weight:600;fill:#1c383e">Rideable ${sp(RIDE)}+</text>`;
+  if (f.gust) runs(f.gust).forEach(r => g += `<path d="${path(f.gust, r)}" fill="none" stroke="#dd6a3f" stroke-width="2" stroke-dasharray="6 4"/>`);
+  runs(f.wind).forEach(r => g += `<path d="${path(f.wind, r)}" fill="none" stroke="#3a7d6e" stroke-width="3.500" stroke-linecap="round"/>`);
+  for (let i = 0; i < 19; i += W < 560 ? 4 : 2) g += `<text x="${i ? X(i) : 2}" y="${H - 8}" text-anchor="${i ? "middle" : "start"}">${clock(i).replace(" ", "").toLowerCase()}</text>`;
+  const n = nowI(); if (n > 0) g += `<rect width="${Math.min(W, X(n))}" height="${bot}" fill="#fffdf7" opacity=".5"/>${n < 19 ? `<path d="M${X(n)} 0V${bot}" stroke="#dd6a3f" stroke-width="2.500"/><text x="${n < 2 ? X(n) + 6 : X(n) - 6}" y="${bot - 8}" text-anchor="${n < 2 ? "start" : "end"}" style="font-weight:700;fill:#a8421c">Now</text>` : ""}`;
+  const pk = peak(f.wind), at = S.at != null && has(f.wind[S.at]) ? S.at : pk;
+  if (at >= 0) g += `<path d="M${X(at)} 0V${bot}" stroke="#1c383e"/>${f.gust && has(f.gust[at]) ? `<circle cx="${X(at)}" cy="${Y(f.gust[at])}" r="4.500" fill="#dd6a3f" stroke="#fff" stroke-width="2"/>` : ""}<circle cx="${X(at)}" cy="${Y(f.wind[at])}" r="6" fill="#3a7d6e" stroke="#fff" stroke-width="2"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${pk < 0 ? "No hourly forecast" : `Wind graph. Peak ${sp(f.wind[pk])} ${u()} at ${clock(pk)}.`}"><defs><linearGradient id="ar" x2="0" y2="1"><stop stop-color="#3a7d6e" stop-opacity=".34"/><stop offset="1" stop-color="#3a7d6e" stop-opacity=".04"/></linearGradient></defs>${g}</svg><div class="tip">${at < 0 ? "No hourly forecast yet" : `${at === pk && S.at == null ? "Peak " : ""}${clock(at)} · ${sp(f.wind[at])}${f.deg(at) != null ? " " + pt(f.deg(at)) : ""}${f.gust && has(f.gust[at]) ? ` · gust ${sp(f.gust[at])}` : ""}`}</div>`;
+  const tip = $(".tip", el), half = tip.offsetWidth / 2; tip.style.left = Math.min(W - half - 2, Math.max(half + 2, at < 0 ? W / 2 : X(at))) + "px";
+}
+const P = $("#panel");
+P.innerHTML = `<div class="ph"><h2>${TRI}Ride windows and wind</h2><div class="key"><span><i></i>Wind</span><span id="kg"><i class="gu"></i>Gusts</span></div></div><div class="win"></div><div class="gwrap"></div><div class="det" aria-live="polite"></div>`;
+function panel() {
+  if (!S.s) return;
+  const f = series(fcDay()), o = odds();
+  $("#kg").hidden = !f.gust; windows($(".win", P), f, o); graph($(".gwrap", P), f); detail($(".det", P), f, o);
+}
+$(".win", P).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.win = +b.dataset.w; S.at = null; panel(); $(`[data-w="${S.win}"]`, P).focus(); });
+{
+  const g = $(".gwrap", P), again = () => S.s && graph(g, series(fcDay()));
+  const move = e => { const r = g.getBoundingClientRect(); S.at = Math.max(0, Math.min(19, Math.round((e.clientX - r.left) / r.width * 19))); again(); };
+  g.addEventListener("pointermove", move); g.addEventListener("pointerdown", move); g.addEventListener("pointerleave", () => { S.at = null; again(); });
+  let last = 0; new ResizeObserver(() => { if (g.clientWidth !== last) { last = g.clientWidth; panel(); } }).observe(g);
+}
+
+/* ---------- nearby sensors, and how sure the estimate is ---------- */
+function nearby() {
+  const a = sensors().slice(0, 4), n = S.s.now, el = $("#now"), show = S.tab === "today" && a.length;
+  el.hidden = !show; if (!show) return;
+  let more = "";
+  if (n && n.zone_probs && lead().est && !winter()) {
+    const z = ["none", "light", "normal", "nuking"].map(k => n.zone_probs[k] || 0), N = ["Not enough", "Light", "Normal", "Nuking"];
+    more = `<div class="odds"><div class="oh"><b>${n.too_close ? "Too close to tell" : `${n.rideable_pct}% chance it's rideable right now at Waddell`}</b><span>${esc(n.too_close ? n.band_note : n.kite_text || "")}</span></div>
+     <div class="ob" aria-hidden="true">${z.map((v, i) => v ? `<i class="z${i}" style="width:${v}%"></i>` : "").join("")}</div><div class="ok">${z.map((v, i) => `<span><i class="z${i}"></i>${N[i]} ${v}%</span>`).join("")}</div></div>`;
+  }
+  el.className = "now n" + a.length;
+  el.innerHTML = `<h2 class="nh">${TRI}Nearby sensors</h2>${a.map((x, i) => `<div>${i ? TRI : ""}<div class="lab">${esc(x.name)}</div><b>${pt(x.deg)} ${sp(x.v)} ${u()}</b><span>${x.g != null ? `gusts ${sp(x.g)}` : x.at ? timeOf(x.at) : ""}</span></div>`).join("")}${a.some(x => x.name === NAMES["069PG"]) ? `<p class="low">Año Nuevo reads well below Waddell when it's windy.</p>` : ""}${more}`;
+}
+
+/* ---------- fog map ---------- */
+const PL = [["Half Moon Bay",-122.43,37.46,14],["Año Nuevo",-122.33,37.112,-7],["Waddell",-122.277,37.094,14],["Santa Cruz",-122.02,36.965,-7]], mx = l => (l + 122.9) * 340, my = l => (37.6 - l) / .8 * 340;
+const BOX = [[-122.70,37.20,-122.48,37.00,"#437692"],[-122.12,36.98,-121.92,36.86,"#8e648b"],[-122.34,37.14,-122.24,37.05,"#c8501f"]];
+/* today's satellite pictures, oldest first; without them, the latest numbers alone */
+function frames() {
+  const s = S.s, pc = v => v == null ? null : Math.round(v * 100), a = (s.fog_frames || []).filter(f => f && f.coast != null);
+  if (a.length) return a.map(f => { const [H, M] = f.t.split(":"), g = (f.grid || "").split(";"); return {h:+H + M / 60, c:pc(f.coast), o:pc(f.offshore), b:pc(f.mbay), g:g.length === 80 ? g.map(v => v === "" ? null : +v) : null}; });
+  const f = s.fog_now; return f && f.coast != null ? [{h:hourOf(new Date(f.time || s.generated_at)), c:pc(f.coast), o:pc(f.offshore), b:pc(f.mbay), g:null}] : [];
+}
+function fogRead(F, k) {
+  const {c, o, b} = F[k];
+  if (experts(call())) return ["Storm cloud", "This is storm cloud, not fog, so it says nothing about the coast clearing today."];
+  if (c <= 30) {
+    let i = k; while (i && F[i - 1].c <= 30) i--;
+    return ["Coast is clear", (o >= 60 ? "The coast is open and the fog bank is holding offshore, which is the pattern you want." : "The coast is open and there is little fog offshore.") + (i ? ` It has been clear since ${hrs(F[i].h)}.` : "")];
+  }
+  if (c <= 60 && Math.max(...F.slice(0, k + 1).map(f => f.c)) - c >= 25) return ["Pulling back", "The cloud is thinning along the coast but hasn't let go yet."];
+  if (b >= 60 && c >= 50) return ["Socked in", winter() ? "Cloud fills the north bay and the coast." : "Fog fills the north bay and the coast, a sign that an eddy is pushing it north."];
+  return ["Still cloudy", "The coast is still under fog or low cloud."];
+}
+function fogMap(F) {
+  const k = F.length - 1; let q = "";
+  if (F.some(f => f.g)) {
+    for (let r = -1; r <= 8; r++) for (let c = -1; c <= 10; c++) q += `<rect data-c="${Math.max(0, Math.min(7, r)) * 10 + Math.max(0, Math.min(9, c))}" x="${c * 34}" y="${340 - (r + 1) * 42.5}" width="34" height="42.5"/>`;
+    q = `<div><svg id="fogsvg" viewBox="0 0 340 340" role="img"><defs><filter id="fb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter></defs><rect width="340" height="340" fill="#8fc0d8"/><path d="${COAST}" fill="#d3c492"/><g filter="url(#fb)" fill="#fbfbf8" shape-rendering="crispEdges">${q}</g><path d="${COAST}" fill="none" stroke="#1c383e" stroke-width="1.6" stroke-linejoin="round"/>
+     ${BOX.map(([a, b, c, d, s]) => `<rect x="${mx(a)}" y="${my(b)}" width="${mx(c) - mx(a)}" height="${my(d) - my(b)}" rx="4" fill="none" stroke="${s}" stroke-width="2" stroke-dasharray="5 4"/>`).join("")}
+     ${PL.map(([n, x, y, dy]) => `<circle cx="${mx(x)}" cy="${my(y)}" r="4.5" fill="#1c383e" stroke="#fff" stroke-width="1.500"/><text x="${mx(x) + (n === "Santa Cruz" ? -4 : 9)}" y="${my(y) + dy}"${n === "Santa Cruz" ? ' text-anchor="end"' : ""}>${n}</text>`).join("")}</svg></div>`;
+  }
+  const slide = k ? `<div class="fs"><input type="range" id="fogr" min="0" max="${k}" value="${k}" aria-label="Time of the satellite picture"><b id="fogt"></b></div>` : "";
+  return `<div class="fogm${q ? "" : " nomap"}">${q ? q.replace(/<\/div>$/, slide + "</div>") : ""}<div>${q ? "" : slide}<div id="fogl"></div></div></div>`;
+}
+function fogPaint() {
+  const L = $("#fogl"); if (!L) return;
+  const F = frames(), r = $("#fogr"), k = r ? Math.min(+r.value, F.length - 1) : F.length - 1, f = F[k], [w, t] = fogRead(F, k), pc = v => v == null ? "–" : v + "%";
+  document.querySelectorAll("#fogsvg [data-c]").forEach(e => e.setAttribute("opacity", (f.g ? f.g[e.dataset.c] ?? 0 : 0) * .9));
+  if ($("#fogsvg")) $("#fogsvg").setAttribute("aria-label", `Fog map at ${hrs(f.h)}. Coast ${pc(f.c)} covered, offshore ${pc(f.o)}, north bay ${pc(f.b)}.`);
+  if (r) { r.setAttribute("aria-valuetext", hrs(f.h)); $("#fogt").textContent = hrs(f.h); }
+  L.className = "fl"; L.innerHTML = `<strong>${w}</strong><p>${t}</p>${[["Coast, Año Nuevo to Waddell", f.c, "#c8501f", "Clearing here is what lets the wind in"], ["Offshore", f.o, "#437692", "Fog staying out here is fine"], ["North bay", f.b, "#8e648b", "Fog filling in here can mean an eddy"]].map(([n, v, c, s]) => `<div class="fr"><span><i style="border-color:${c}"></i>${n}</span><b>${pc(v)}</b><div class="fbar"><u style="width:${v || 0}%;background:${c}"></u></div><small>${s}</small></div>`).join("")}<p class="fine">${f.g ? "White is fog or cloud" : "Share of each area under fog or cloud"}, from the GOES-18 satellite at ${hrs(f.h)}. It can't tell fog from higher cloud.</p>`;
+}
+
+/* ---------- folding sections ---------- */
+const list = a => a && a.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+const para = t => t ? `<p>${esc(t)}</p>` : "";
+const checks = c => `<div class="ck">${c.map(x => `<div><em class="${x.ok == null ? "u" : x.passes ? "y" : ""}">${x.ok == null ? "–" : x.passes ? "✓" : "✗"}</em><div>${esc(x.label)}<small>${esc(x.detail)}${x.ok == null ? " · no data, skipped" : ""}</small></div></div>`).join("")}</div>`;
+const CALLS = ["morning", "midday", "afternoon", "evening"];
+/* how today's window odds moved from call to call; in season only */
+function feed() {
+  const sc = S.s.summer_calls; if (S.tab !== "today" || winter() || !sc || !sc.calls || sc.date !== madeOn()) return "";
+  const rows = CALLS.filter(k => sc.calls[k]), W = WIN.slice(1);
+  if (!rows.length) return "";
+  return `<h3>Ride window updates</h3><ul class="feed">${rows.map((k, n) => { const c = sc.calls[k], p = n ? sc.calls[rows[n - 1]].windows || {} : null; return `<li class="${n === rows.length - 1 ? "new" : ""}"><b>${esc(c.as_of || "")}</b>${cap(k)} update<div class="chips">${W.map(([nm, , , , , id], i) => { const v = (c.windows || {})[id], o = p && p[id]; return v && v.rideable_pct != null ? `<span class="w${i + 1}">${nm} ${o && o.rideable_pct != null && o.rideable_pct !== v.rideable_pct ? `${o.rideable_pct}% → ` : ""}<b>${v.rideable_pct}%</b></span>` : ""; }).join("")}</div></li>`; }).reverse().join("")}</ul>`;
+}
+function hourly() {
+  const h = ((fcDay() || {}).hours || []).filter(x => x.hour >= 8 && x.hour <= 20 && x.wind_kt != null), g = h.some(x => x.gust_kt != null), m = Math.ceil(h.length / 2);
+  const tb = a => a.length ? `<table><thead><tr><th>Time</th><th>Wind, ${u()}</th><th></th><th>${g ? "Gust" : "From"}</th></tr></thead><tbody>${a.map(x => `<tr><td>${hrs(x.hour).replace(":00", "")}</td><td><i class="${mph(x.wind_kt) >= RIDE ? "y" : ""}" style="width:${Math.min(100, mph(x.wind_kt) / 40 * 100)}%"></i></td><td><b>${sp(mph(x.wind_kt))}</b></td><td>${g ? sp(mph(x.gust_kt)) : pt(x.direction_deg)}</td></tr>`).join("")}</tbody></table>` : "";
+  return h.length ? {n:h.filter(x => mph(x.wind_kt) >= RIDE).length, html:`<div class="hh">${tb(h.slice(0, m))}${tb(h.slice(m))}</div><p class="fine">${esc(fcDay().model)} for the beach. Green bars are ${sp(RIDE)} ${u()} or more, from any direction.</p>`} : null;
+}
+function compass(deg) {
+  const R = a => (a - 90) * Math.PI / 180, Q = (a, r) => `${100 + r * Math.cos(R(a))} ${100 + r * Math.sin(R(a))}`;
+  return `<svg class="cmp" viewBox="0 0 200 200" role="img" aria-label="Wind from ${deg} degrees. Good directions are 285 to 335."><circle cx="100" cy="100" r="88" fill="#f3efe0" stroke="#1c383e" stroke-width="3"/><path d="M100 100L${Q(285, 88)}A88 88 0 0 1 ${Q(335, 88)}Z" fill="#9fd3bd"/>${["N","E","S","W"].map((t, i) => { const [x, y] = Q(i * 90, 72).split(" "); return `<text x="${x}" y="${+y + 6}" text-anchor="middle">${t}</text>`; }).join("")}<g transform="rotate(${deg} 100 100)"><path d="M100 164L85 118L96 122V40H104V122L115 118Z" fill="#dd6a3f"/></g><circle cx="100" cy="100" r="6" fill="#1c383e"/></svg>`;
+}
+function record(m) {
+  const a = [m.accuracy && `Track record: ${m.accuracy}`, m.calibration, m.backtest_2026_may_aug && `2026 test (May to August), tuned on that season: ${m.backtest_2026_may_aug}`, m.untested].filter(Boolean);
+  return a.length ? ["rec", "Track record", m.untested ? "Still being tested" : "Checked on past seasons", a.map(para).join("")] : null;
+}
+/* full = across the page; the rest sit in two columns on wide screens */
+function folds() {
+  const s = S.s, td = S.tab === "today", c = td ? call() : eve() || {}, H = hourly(), n = s.notes || {}, mine = n.phase === "tomorrow" ? !td : td;
+  const x = tides(tideDay()), chart = `<svg class="tide" id="tide" role="img" aria-label="Tide through the day"></svg>`, ck = (c.checks || []), ok = ck.filter(v => v.passes && v.ok != null).length, known = ck.filter(v => v.ok != null).length;
+  const chk = ck.length && ["chk", "Checklist", known ? `${ok} of ${known} pass` : "No data", checks(ck) + `<div id="watch"></div>`];
+  const hh = H && ["hh", "Hour by hour", H.n ? `${H.n} hour${H.n === 1 ? "" : "s"} at ${sp(RIDE)}+ ${u()}` : `Nothing at ${sp(RIDE)}+ ${u()}`, H.html];
+  const same = (a, b) => (b || "").replace(/\W/g, "").includes((a || "").replace(/\W/g, ""));
+  const note = ["not", "Forecast notes", td ? `Updated ${timeOf(s.generated_at)}` : c.name ? "Evening forecast" : "", (() => {
+    const lead = [mine && !experts(c) && n.summary, c.summary].filter(Boolean)[0], extra = mine ? n.conditions : "", f = feed(), w = mine ? list(n.watch) : "";
+    const left = `<div><h3>${td ? "The day so far" : "The read for tomorrow"}</h3>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}${same(extra, lead) ? "" : para(extra)}${[c.timing, c.call_note, c.untested].filter(x => x && x.length > 140 && !same(x, lead)).map(para).join("")}${s.surf_call && td ? para(s.surf_call) : ""}</div>`;
+    const right = [f, w && `<h3>What to look out for</h3>${w}`].filter(Boolean).join("");
+    return `<div class="notes${right ? "" : " one"}">${left}${right ? `<div>${right}</div>` : ""}</div>`; })()];
+  const t = x.filter(e => e.h > 6 && e.h < 20).map(e => `${e.hi ? "High" : "Low"} ${hrs(e.h)}`).join(", ");
+  if (!td) return {full:[t && ["sea", "Tide", t, chart], note, chk, hh].filter(Boolean), left:[], right:[record(c)].filter(Boolean)};
+
+  const se = s.surf_est, tn = s.tide_now, w = swellNow(), T = tideAt(x, nowI() == null ? hourOf(new Date(s.generated_at)) : hourOf(now()));
+  const sea = (se || T || tn) && ["sea", "Surf and tide", [se && `${se.low_ft}–${se.high_ft} ft`, T && `tide ${T.ft.toFixed(1)} ft`].filter(Boolean).join(", "), `<div class="two"><div><h3>Surf</h3>${se ? `<strong>${se.low_ft}–${se.high_ft} ft</strong>${esc(cap(se.size))}<p class="sm">${esc(se.note)}</p>` : `<strong>–</strong>No buoy reading`}</div>
+   <div><h3>Tide</h3>${T ? `<strong>${T.ft.toFixed(1)} ft</strong>${T.up ? "Rising, high" : "Falling, low"} at ${hrs(T.next.h)}` : ""}${tn ? `<p class="tq"><b>${tn.favorable ? "Good tide." : "Poor tide."}</b> ${esc(tn.note)}</p>` : ""}${chart}</div></div>`];
+  const L = [], R = [], F = frames(), ld = lead(), all = sensors();
+  if (F.length) L.push(["fog", "Fog map", `${fogRead(F, F.length - 1)[0]}, coast ${F[F.length - 1].c}% covered`, fogMap(F)]);
+  if ((s.swell || []).length) L.push(["swl", "Swell on the way", `${s.swell[0].name} ${s.swell[0].height_ft} ft${s.swell[0].period_s ? ` at ${Math.round(s.swell[0].period_s)} s` : ""}`, `<table class="swt"><thead><tr><th>Buoy</th><th>Swell</th><th>From</th><th>Reaches Waddell in</th></tr></thead><tbody>${s.swell.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${b.height_ft} ft${b.period_s ? ` at ${Math.round(b.period_s)} s` : ""}${b.trend_3h_ft > .5 ? ", rising" : b.trend_3h_ft < -.5 ? ", dropping" : ""}</td><td>${b.direction_deg == null ? "–" : `${pt(b.direction_deg)} ${b.direction_deg}°`}</td><td>${b.lead_h == null ? "–" : b.lead_h < 1 ? "under an hour" : `about ${Math.round(b.lead_h)} hour${Math.round(b.lead_h) === 1 ? "" : "s"}`}</td></tr>`).join("")}</tbody></table>`]);
+  if (ld.deg != null) L.push(["dir", "Wind direction", `${pt(ld.deg)}, ${Math.round(ld.deg)}°`, `<div class="cw">${compass(Math.round(ld.deg))}<p>The green slice is the good range for Waddell, 285° to 335°. ${ld.fc ? "The forecast has the wind from" : "Around Waddell the wind is from"} <b>${pt(ld.deg)}, ${Math.round(ld.deg)}°</b>, ${ld.deg >= 285 && ld.deg <= 335 ? "right where you want it" : "outside the good range"}.</p></div>`]);
+  if (all.length || (s.buoy || {}).stale) R.push(["sen", "Sensors", all.length ? `${all[0].name} ${pt(all[0].deg)} ${sp(all[0].v)} ${u()}` : "None reporting", `<table class="stn"><thead><tr><th>Station</th><th>Wind, ${u()}</th><th>Gust</th><th>What it says</th></tr></thead><tbody>${all.map(o => `<tr><td><b>${esc(o.name)}</b></td><td>${o.v < 1 ? "Calm" : `${pt(o.deg)} ${sp(o.v)}`}</td><td>${sp(o.g)}</td><td>${esc(o.says)}${o.at ? `, ${timeOf(o.at)}` : ""}</td></tr>`).join("")}${s.buoy && s.buoy.stale ? `<tr><td><b>Pigeon Point buoy</b></td><td>No data</td><td>–</td><td>Stopped reporting${s.buoy.observed_at ? ` ${ago(s.buoy.observed_at)}` : ""}. Its old reading is not used.</td></tr>` : ""}</tbody></table>`]);
+  const g = s.gradient || {}, i = s.inversion || {}, inv = i.delta_f == null ? "–" : `${i.delta_f > 0 ? "+" : ""}${fx(i.delta_f, 0)}°F`;
+  if (g.delta_mb != null || i.delta_f != null) R.push(["pre", "Pressure and inversion", `${fx(g.delta_mb)} mb, inversion ${i.present ? inv : "none"}`, `<div class="two"><div><h3>Pressure gradient</h3><strong>${fx(g.delta_mb)} mb</strong><div class="meter"><i style="width:${Math.max(0, Math.min(100, (g.delta_mb || 0) / 5 * 100))}%"></i><u style="left:${(g.threshold_mb || 3) / 5 * 100}%"></u></div>San Francisco to Sacramento. ${fx(g.threshold_mb || 3)} or more supports wind.</div>
+   <div><h3>Inversion</h3><strong>${i.present ? inv : "None"}</strong>${i.delta_f == null ? "No reading." : i.present ? "Warm air sits over a cool coast, which holds the wind down on the water." : "The air up high is cooler than the coast, so nothing is holding the wind down."}</div></div>
+   <table class="raw"><tbody>${[["San Francisco pressure", g.sfo_mb == null ? "" : `${fx(g.sfo_mb)} mb`], ["Sacramento pressure", g.sac_mb == null ? "" : `${fx(g.sac_mb)} mb`], ["Arcata minus Monterey", g.acv_mry_mb == null ? "" : `${fx(g.acv_mry_mb)} mb`], [`Air up high (${esc(i.mountain_station || "ridge")})`, i.mountain_temp_f == null ? "" : `${fx(i.mountain_temp_f, 0)}°F`], ["Air at the coast", i.coast_temp_f == null ? "" : `${fx(i.coast_temp_f, 0)}°F`]].filter(r => r[1]).map(([a, b]) => `<tr><td>${a}</td><td><b>${b}</b></td></tr>`).join("")}</tbody></table>`]);
+  const rv = (mine && n.review) || (s.review && (s.review.text || (typeof s.review === "string" ? s.review : ""))), hit = /\((right|wrong)\)/i.exec(rv || "");
+  if (rv) R.push(["rev", "How the last call did", hit ? cap(hit[1].toLowerCase()) : "", para(rv)]);
+  const rc = record(c); if (rc) R.push(rc);
+  if (mine && (n.how || []).length) R.push(["how", "How this forecast works", "Each check explained", list(n.how)]);
+  return {full:[sea, note, chk, hh].filter(Boolean), left:L, right:R};
+}
+const wide = matchMedia("(min-width:900px)");
+function paintFolds() {
+  if (!S.s) return;
+  const F = folds(), every = [...F.full, ...F.left, ...F.right], one = ([id, t, s, b]) => `<details id="f-${id}"${open.has(id) ? " open" : ""}><summary>${TRI}<b>${t}</b><span>${esc(s)}</span></summary><div class="in">${b}</div></details>`, all = a => a.map(one).join(""), k = $("#fogr")?.value, end = $("#fogr")?.max;
+  $("#folds").innerHTML = wide.matches && F.left.length && F.right.length ? `${all(F.full)}<div class="cols"><div>${all(F.left)}</div><div>${all(F.right)}</div></div>` : all(every);
+  const label = () => $("#all").textContent = every.every(x => open.has(x[0])) ? "Fold all" : "Open all";
+  label();
+  document.querySelectorAll("#folds details").forEach(e => e.addEventListener("toggle", () => { open[e.open ? "add" : "delete"](e.id.slice(2)); label(); tideArt(); }));
+  $("#all").onclick = () => { const shut = every.every(x => open.has(x[0])); every.forEach(x => open[shut ? "delete" : "add"](x[0])); paintFolds(); };
+  const r = $("#fogr"); if (r) { if (k != null && k !== end) r.value = k; r.addEventListener("input", fogPaint); }
+  if (S.tab === "today") WB.watch(call(), $("#watch"));        // undecided days: what would settle it, from the shared block
+  fogPaint(); tideArt(); toUnits();
+}
+/* the backend writes knots in its sentences; riders read mph */
+const toUnits = () => { if (S.unit === "mph") WB.mphify(document.body); };
+
+/* ---------- everything ---------- */
+function showTab(which) {
+  S.tab = which === "tomorrow" || which === "week" ? which : "today";
+  $("#tabToday").setAttribute("aria-selected", String(S.tab === "today"));
+  $("#tabTomorrow").setAttribute("aria-selected", String(S.tab === "tomorrow"));
+  $("#tabWeek").setAttribute("aria-selected", String(S.tab === "week"));
+  $("#view").setAttribute("aria-labelledby", S.tab === "today" ? "tabToday" : "tabTomorrow");
+}
+/* 2 to 7 days out: week.js draws it. After sunset the evening call owns tomorrow, so both tabs say the same. */
+function week() {
+  const c = eve() || {}, own = S.s.day_phase === "tomorrow" && c.chance_pct != null && c.forecast_date > madeOn();
+  WEEK.paint($("#week"), S.s, {sp, u, pt, tides:d => tides(d, S.s.tides_week && S.s.tides_week.length ? S.s.tides_week : S.s.tides), tideAt, shiftDay, TRI, scene, ago, ageMin, timeOf, narrow:innerWidth < 641, ride:RIDE, today:dayOf(now()), sunset:S.s.sunset ? hourOf(new Date(S.s.sunset)) : 19, evening:own ? {date:c.forecast_date, chance:c.chance_pct} : null});
+}
+/* one broken section must not take the rest of the page with it */
+const guard = f => { try { f(); } catch (e) { console.error("Section failed:", f.name, e); } };
+function paint() {
+  const s = S.s; if (!s) return;
+  /* Tomorrow leads from sunset to midnight only: after midnight the session a rider is waking up for is today. */
+  const evening = s.day_phase === "tomorrow" && s.sunset && new Date(s.generated_at) >= new Date(s.sunset);
+  showTab(TAB || (evening ? "tomorrow" : "today"));
+  const live = S.tab === "today", c = live ? call() : eve() || {};
+  document.querySelectorAll("[data-u]").forEach(b => b.setAttribute("aria-pressed", b.dataset.u === S.unit));
+  $("#dToday").textContent = niceDay(madeOn()); $("#dTomorrow").textContent = niceDay((eve() || {}).forecast_date || shiftDay(madeOn(), 1));
+  $("#ago").textContent = `${S.src === "cache" ? "Offline, last reading" : "Updated"} ${ago(s.generated_at)}`;
+  const w = [];
+  if (S.src === "cache") w.push("You're offline, so this is the last reading we have.");
+  else if (stale()) w.push(`Not updating. The last reading is from ${ago(s.generated_at)}, so conditions may have changed.`);
+  const miss = (s.missing_sources || []).filter(m => !/46012/.test(m)); if (miss.length) w.push(`No data from ${miss.join(", ")}.`);
+  $("#warn").hidden = !w.length; $("#warn").textContent = w.join(" ");
+  const a = live && s.surf_warning;                  // safety: above everything, whatever the wind call says
+  $("#alert").hidden = !a; $("#alert").className = "alert " + (a && a.level === "caution" ? "caution" : ""); $("#alert").textContent = a ? a.text : "";
+  $("#safety").hidden = !(experts(c) && c.if_condition); $("#safety").textContent = experts(c) ? c.if_condition || "" : "";
+  $("#view").hidden = S.tab === "week"; $("#week").hidden = S.tab !== "week";
+  if (S.tab === "week") { guard(week); return; }
+  for (const f of [hero, panel, nearby]) guard(f);
+  $("#ft").innerHTML = TRI + (live ? "Today in detail" : "Tomorrow in detail");
+  guard(paintFolds);
+}
+$("#tabToday").addEventListener("click", () => { TAB = "today"; S.at = null; paint(); });
+$("#tabTomorrow").addEventListener("click", () => { TAB = "tomorrow"; S.at = null; paint(); });
+$("#tabWeek").addEventListener("click", () => { TAB = "week"; S.at = null; paint(); });
+$("#units").addEventListener("click", e => { const b = e.target.closest("[data-u]"); if (!b) return; S.unit = b.dataset.u; try { localStorage.setItem("waddell:unit", S.unit); } catch (_) {} paint(); });
+addEventListener("resize", tideArt);
+{ let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; if (S.s && S.tab === "week") guard(week); } }); } wide.addEventListener("change", paintFolds);
+
+/* a record missing the number it exists to show is treated as not there */
+function usable(s) {
+  s = tidy(s);
+  s.tides = (s.tides || []).filter(t => t.time && has(t.height_ft));
+  s.tides_week = (s.tides_week || []).filter(t => t.time && has(t.height_ft));
+  s.swell = Array.isArray(s.swell) ? s.swell.filter(b => b.name && has(b.height_ft)) : s.swell;
+  if (s.surf_est && !(has(s.surf_est.low_ft) && has(s.surf_est.high_ft))) s.surf_est = null;
+  if (s.now && !has(s.now.rideable_pct)) s.now = null;
+  if (s.now_night && !(has(s.now_night.est_mph) && has(s.now_night.give_or_take_mph))) s.now_night = null;
+  if (s.fog_frames) s.fog_frames = s.fog_frames.filter(f => f && f.t);
+  for (const m of Object.values(s.models || {})) if (m && m.checks) m.checks = m.checks.filter(Boolean);
+  for (const f of [s.forecast, s.forecast_next]) if (f && f.window && !(has(f.window.start_hour) && has(f.window.end_hour))) f.window = null;
+  return s;
+}
+/* drop empty entries from lists of records, so a missing station or check is just skipped */
+function tidy(o) {
+  if (Array.isArray(o)) return (o.some(x => x && typeof x === "object") ? o.filter(x => x != null) : o).map(tidy);
+  if (o && typeof o === "object") for (const k in o) o[k] = tidy(o[k]);
+  return o;
+}
+async function load() {
+  $("#refresh").disabled = true;
+  try {
+    const r = await fetch(STATUS_URL + "?t=" + Date.now(), {cache:"no-store"});
+    if (!r.ok) throw 0;
+    S.s = usable(await r.json()); S.src = "live";
+    try { localStorage.setItem("waddell:last", JSON.stringify(S.s)); } catch (_) {}
+  } catch (_) {
+    if (!S.s) { try { S.s = JSON.parse(localStorage.getItem("waddell:last")); } catch (_) {} }
+    S.src = "cache";
+  } finally { $("#refresh").disabled = false; }
+  if (S.s) paint(); else { $("#ago").textContent = "No data"; $("#warn").hidden = false; $("#warn").textContent = "Could not reach the forecast. Check your connection and tap Refresh."; }
+}
+$("#refresh").addEventListener("click", load);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setInterval(load, 5 * 60000);
+load();
+}
+</script>
+</body>
+</html>
