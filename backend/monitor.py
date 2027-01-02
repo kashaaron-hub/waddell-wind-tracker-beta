@@ -209,6 +209,7 @@ def history_record(s, now_pt):
                       for k, v in nb.items()} if (nb := s.get("nearby")) else None),
             # [speed_kt, direction, observed_at] at the MBARI buoy off Ano Nuevo; None if it was down
             "oa2": ([o.get("speed_kt"), o.get("direction_deg"), o.get("observed_at")] if (o := s.get("oa2")) else None),
+            "night": (s.get("now_night") or {}).get("est_mph"),      # live estimate outside the hours `now` runs
             "sky": (s.get("sky") or {}).get("kind"), "water": [(s.get("water") or {}).get("temp_f"), (s.get("water") or {}).get("station")],
             "an_nw9": (s.get("upwind_nw") or {}).get("nw"),       # Ano Nuevo held NW for a full hour by 9am
             "ndf_engine": s.get("ndf_engine"),
