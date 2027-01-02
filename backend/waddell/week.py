@@ -19,6 +19,7 @@ import numpy as np
 import requests
 
 FILE = os.path.join(os.path.dirname(__file__), "week.joblib")
+AI_FILE = os.path.join(os.path.dirname(__file__), "week_aifs.joblib")   # April to September, 2 to 7 days out: see aifs_features
 ON = os.environ.get("WADDELL_WEEK", "on") == "on"
 LEADS, KEEP = range(8), 7                       # day 0 is read only for the day-to-day changes; runs kept for the page
 NOAA_ONLY_AFTER = 23                            # UTC hour: stop waiting for a late ECMWF run
@@ -33,6 +34,8 @@ GRID = {"ge": (GE, .5, (44, 32), (224, 246), "https://noaa-gefs-pds.s3.amazonaws
         "gf": (GF, .25, (42, 34), (232, 242), "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{d}/12/atmos/gfs.t12z.pgrb2.0p25.f{h:03d}")}
 WAVE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{d}/12/wave/gridded/gfswave.t12z.wcoast.0p16.f{h:03d}.grib2"
 ECMWF = "https://storage.googleapis.com/ecmwf-open-data/{d}/12z/ifs/0p25/oper/{d}120000-{h}h-oper-fc"
+AIFS = "https://storage.googleapis.com/ecmwf-open-data/{d}/12z/aifs-single/0p25/oper/{d}120000-{h}h-oper-fc"
+AI = [("10u", None), ("10v", None), ("msl", None), ("u", "925"), ("v", "925"), ("t", "850")]
 SEA = {"46012": (37.356, -122.881), "waddell": (37.08, -122.35)}
 P = dict(wad=(37.05, -122.38), bod=(38.3, -123.4), sur=(36.3, -122.1), sfo=(37.62, -122.4), sac=(38.5, -121.5), mod=(37.62, -120.95),
          fat=(36.8, -119.7), rbl=(40.2, -122.2), acv=(41, -124.1), mry=(36.6, -121.9), rno=(39.5, -119.8), ton=(38, -117.2), off=(38, -130), soc=(34, -120))
@@ -86,6 +89,14 @@ def features(ge, gf, ec, run, k):
                  e_inv=_f(g(5, "wad")) - _f(g(3, "wad")), e_z=g(6, "wad") / 10, e_zns=(g(6, "acv") - g(6, "soc")) / 10, e_zg=(g(6, "off") - g(6, "rno")) / 10)
     doy = (run + timedelta(days=k)).timetuple().tm_yday
     r["s1"], r["c1"] = np.sin(2 * np.pi * doy / 365), np.cos(2 * np.pi * doy / 365)
+    return r
+
+
+def aifs_features(a):
+    """ECMWF's AI model (AIFS) at the points the models use. a: value by "field_place", such as 10u_wad. On file from March 2024 only, so
+    it has its own models, averaged with the ones above. Held out on 2024 to 2026: claude/global-models-tomorrow-week-2027-01-02.md."""
+    r = {"a_" + p: _nw(a["10u_" + p], a["10v_" + p]) for p in ("wad", "bod", "sur")}
+    r.update(a_925=_nw(a["u925_wad"], a["v925_wad"]), a_grad=(a["msl_sfo"] - a["msl_sac"]) / 100, a_ns=(a["msl_acv"] - a["msl_mry"]) / 100, a_t850=a["t850_wad"] - 273.15)
     return r
 
 
@@ -170,6 +181,18 @@ def _ecmwf(d, k):
     return out
 
 
+def _aifs(d, k):
+    u, out = AIFS.format(d=d, h=12 + 24 * k), {}
+    rows = [json.loads(x) for x in _get(u + ".index").decode().strip().split("\n")]
+    for name, level in AI:
+        x = next(x for x in rows if x["param"] == name and x.get("levelist") == level)
+        v, left = _values(_get(u + ".grib2", (x["_offset"], x["_offset"] + x["_length"] - 1)), 90, None, 1440)
+        for p in ("wad", "bod", "sur", "sfo", "sac", "acv", "mry"):
+            la, lo = P[p]
+            out[f"{name}{level or ''}_{p}"] = float(v[round((90 - la) / .25), round(((lo - left) % 360) / .25) % 1440])
+    return aifs_features(out)
+
+
 def _wave(d, k):
     u, r = WAVE.format(d=d, h=9 + 24 * k), {}
     for f, span in zip(WV, _spans(u, WV)):
@@ -203,11 +226,17 @@ def read(run, ecmwf=True):
         ge, gf = [ex.submit(_noaa, "ge", d, k) for k in LEADS], [ex.submit(_noaa, "gf", d, k) for k in LEADS]
         ec = [ex.submit(_ecmwf, d, k) for k in LEADS] if ecmwf else []
         wv = {k: ex.submit(_wave, d, k) for k in LEADS if k}
-        out = {"ge": np.stack([x.result() for x in ge]), "gf": np.stack([x.result() for x in gf]), "ec": None, "wave": {}}
+        ai = {k: ex.submit(_aifs, d, k) for k in LEADS if k > 1 and part(run + timedelta(days=k)) == "summer"} if os.path.exists(AI_FILE) else {}
+        out = {"ge": np.stack([x.result() for x in ge]), "gf": np.stack([x.result() for x in gf]), "ec": None, "wave": {}, "ai": {}}
         try:
             out["ec"] = np.stack([x.result() for x in ec]) if ec else None
         except Exception as e:
             print(f"Week ahead: no ECMWF ({type(e).__name__}), using the NOAA-only models")
+        for k, x in ai.items():
+            try:
+                out["ai"][k] = x.result()
+            except Exception as e:
+                print(f"Week ahead: no AIFS for day {k} ({type(e).__name__}), using the other models alone")
         for k, x in wv.items():
             try:
                 out["wave"][k] = x.result()
@@ -217,7 +246,7 @@ def read(run, ecmwf=True):
 
 
 # ---------- the forecast ----------
-_M = None
+_M = _A = None
 
 
 def bundle():
@@ -226,6 +255,14 @@ def bundle():
         import joblib
         _M = joblib.load(FILE)
     return _M
+
+
+def ai_models():
+    global _A
+    if _A is None and os.path.exists(AI_FILE):
+        import joblib
+        _A = joblib.load(AI_FILE)["models"]
+    return _A or {}
 
 
 def part(day):
@@ -239,6 +276,15 @@ def predict(B, x, day, k):
     X = np.array([[x.get(c, np.nan) for c in m["columns"]]], float)
     G = np.array([[{**x, "k": k}.get(c, np.nan) for c in m.get("good_columns", m["columns"])]], float)
     return float(np.mean([c.predict_proba(G)[0, 1] for c in m["good"]])), max(0., float(np.mean([c.predict(X)[0] for c in m["mph"]]))), full
+
+
+def with_aifs(p, x, ai, k):
+    """p averaged with the chance from the models that also read AIFS; p itself when any input is missing."""
+    m, x = ai_models().get(k), {**x, **(ai or {}), "k": k}
+    if m is None or not ai or not all(np.isfinite(x.get(c, np.nan)) for c in m["good_columns"] if c[:2] in ("a_", "e_")):
+        return p, False
+    X = np.array([[x.get(c, np.nan) for c in m["good_columns"]]], float)
+    return (p + float(np.mean([c.predict_proba(X)[0, 1] for c in m["good"]]))) / 2, True
 
 
 def sea(w):
@@ -260,8 +306,9 @@ def forecast(run, made, ecmwf=True):
         if not np.isfinite(x["f_nw_wad"]) or not np.isfinite(x["f_gnw_wad"]):
             raise RuntimeError(f"NOAA inputs missing for day {k}")
         p, v, full = predict(B, x, day, k)
+        p, ai = with_aifs(p, x, got.get("ai", {}).get(k), k) if part(day) == "summer" else (p, False)
         e = B["stats"][part(day)]["mph_err"][k - 1]
-        days.append({"date": str(day), "chance_pct": round(p * 100), "chance_raw": round(p, 4), "season": part(day), "ecmwf": full,
+        days.append({"date": str(day), "chance_pct": round(p * 100), "chance_raw": round(p, 4), "season": part(day), "ecmwf": full, "aifs": ai,
                      "wind_mph": [round(max(0., v - e), 1), round(v + e, 1)], "wind_deg": wind_from(got["gf"], k),
                      "offshore_nw_mph": round(x["f_nw_wad"], 1), "pressure_mb": round(x["f_p_sfo_sac"], 1),
                      "inland_f": round(x["f_tx_sac"]), **sea(got["wave"].get(k))})

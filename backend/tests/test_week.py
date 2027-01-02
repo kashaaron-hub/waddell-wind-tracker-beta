@@ -197,3 +197,18 @@ def test_the_day_out_reaches_the_summer_chance():
     m = B["models"]["summer", 3, "full"]
     X = np.array([[{**x, "k": 3}[c] for c in m["good_columns"]]])
     assert W.predict(B, x, date(2026, 7, 13), 3)[0] == pytest.approx(np.mean([c.predict_proba(X)[0, 1] for c in m["good"]]))
+
+
+def test_the_ai_model_joins_in_summer_and_its_absence_changes_nothing(monkeypatch):
+    class Half:
+        def predict_proba(self, X):
+            return np.array([[.5, .5]] * len(X))
+    monkeypatch.setattr(W, "_A", {3: {"good_columns": ["a_wad", "e_wad", "k"], "good": [Half()]}})
+    assert W.with_aifs(.9, {"e_wad": 1.}, {"a_wad": 2.}, 3) == (.7, True)
+    assert W.with_aifs(.9, {"e_wad": 1.}, None, 3) == (.9, False)
+    assert W.with_aifs(.9, {"e_wad": float("nan")}, {"a_wad": 2.}, 3) == (.9, False)
+    assert W.with_aifs(.9, {"e_wad": 1.}, {"a_wad": 2.}, 1) == (.9, False)      # one day out keeps the chance NDF-2's percentage was fitted on
+
+
+def test_the_ai_bundle_covers_two_to_seven_days_out():
+    assert sorted(W.ai_models()) == list(range(2, 8))
