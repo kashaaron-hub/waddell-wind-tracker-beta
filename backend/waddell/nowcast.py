@@ -13,7 +13,7 @@ import numpy as np
 
 from waddell import zones as Z
 
-_M = _MW = None
+_M = _MW = _MN = None
 WINTER_MONTHS = (10, 11, 12, 1, 2, 3)      # the April-September model reads 2 mph high here and misses strong south wind
 ASOS = ["KHAF", "KSFO", "KMRY", "KSQL", "KPAO", "KOAK"]
 BUOYS = ["46042", "46026"]
@@ -64,6 +64,43 @@ def winter_model():
         import joblib
         _MW = joblib.load(path)
     return _MW
+
+
+def night_model(now_pt):
+    """The all-hours estimate for this half of the year (training/nowcast/build_night.py), or None if the file is missing."""
+    global _MN
+    path = os.path.join(os.path.dirname(__file__), "nowcast_night.joblib")
+    if _MN is None and os.path.exists(path):
+        import joblib
+        _MN = joblib.load(path)
+    return (_MN or {}).get("winter" if now_pt.month in WINTER_MONTHS else "season")
+
+
+def off_hours(inputs, now_pt, sunset_pt):
+    """Wind speed at the Bluff while nowcast() is off: before its first hour and after sunset. None while nowcast() is on.
+
+    A speed only, with no rideable call, no kite and no status, and it is published apart from `now`, so nothing that
+    reads `now` can mistake it for one (owner, 2027-01-01: speed and direction at any hour, rougher at night is fine).
+    """
+    M = night_model(now_pt)
+    if not inputs or not M or start_hour(now_pt) <= now_pt.hour + now_pt.minute / 60 and now_pt < sunset_pt:
+        return None
+    f, used = features(inputs, now_pt)
+    if why := _blocked(used):
+        return {"est_mph": None, "blocked": why}
+    import pandas as pd
+    x = pd.DataFrame([[np.nan if f.get(c) is None else f[c] for c in M["features"]]], columns=M["features"], dtype=float)
+    t = M["test"]
+    return {"est_mph": round(max(0.0, float(M["mph_model"].predict(x)[0])), 1), "give_or_take_mph": 5, "sources": used,
+            "accuracy": (f"Tested on night readings from {t['years']} past years: within 5 mph {t['within5']:.0f}% of the time, "
+                         f"{t['windy_within5']:.0f}% when it was blowing 10 or more, when it read about {abs(t['windy_bias']):.0f} mph low.")}
+
+
+def _blocked(used):
+    """The sensor the estimate cannot do without, in plain words, or None."""
+    if "KHAF" not in used:
+        return "Half Moon Bay is not reporting"
+    return None if any(u in used for u in BUOYS) else "The Monterey Bay and San Francisco buoys are not reporting"
 
 
 def start_hour(now_pt):
@@ -154,8 +191,7 @@ def nowcast(inputs, now_pt, sunset_pt):
     winter = start_hour(now_pt) == 8
     M = winter_model() if winter else _model()
     f, used = features(inputs, now_pt)
-    if not any(u in used for u in BUOYS) or "KHAF" not in used:
-        why = "Half Moon Bay is not reporting" if "KHAF" not in used else "The Monterey Bay and San Francisco buoys are not reporting"
+    if why := _blocked(used):
         return {"status": "unknown", "headline": "Live sensors offline", "sources": used, "blocked": why}
     import pandas as pd
     x = pd.DataFrame([[np.nan if f.get(c) is None else f[c] for c in M["features"]]], columns=M["features"], dtype=float)

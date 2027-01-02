@@ -96,3 +96,40 @@ def test_attach_adds_direction_temperature_and_one_fog_frame_per_half_hour(monke
     assert [f["t"] for f in s["fog_frames"]] == ["10:29", "10:59"]
     s["nearby"] = {"069PG": None}; CO.attach(s, state, NOW.astimezone(PT))
     assert s["now"]["direction_deg"] is None and s["now"]["direction_from"] is None
+
+
+# --- wind at any hour (owner, 2027-01-01) ---
+@pytest.mark.parametrize("month,hour,on", [(1, 3, True), (1, 7, True), (1, 8, False), (1, 12, False), (1, 22, True), (7, 9, True), (7, 10, False), (7, 15, False), (7, 23, True)])
+def test_day_and_night_estimates_never_overlap_and_never_leave_a_gap(month, hour, on):
+    t = datetime(2026, month, 15, hour, 0, tzinfo=PT); sunset = t.replace(hour=17 if month == 1 else 20, minute=15); x = inputs(t, (12, 300), (12, 300), (10, 300))
+    night, day = NC.off_hours(x, t, sunset), NC.nowcast(x, t, sunset)
+    assert (night is not None) == on and (day is not None) == (not on)
+    if on:
+        assert night["est_mph"] >= 0 and not {"status", "kite_text", "rideable_pct", "headline"} & set(night)      # a speed, never a call
+
+
+def test_the_night_estimate_follows_the_wind_and_says_what_is_missing():
+    t = datetime(2026, 1, 15, 2, tzinfo=PT); sunset = t.replace(hour=17); go = lambda *w: NC.off_hours(inputs(t, *w), t, sunset)
+    assert go((30, 190), (32, 190), (25, 190))["est_mph"] > 16 > 5 > go((3, 90), (3, 90), (0, 0))["est_mph"]
+    x = inputs(t, (20, 190), (20, 190), (20, 190)); x["asos"]["KHAF"] = []
+    assert NC.off_hours(x, t, sunset) == {"est_mph": None, "blocked": "Half Moon Bay is not reporting"}
+
+
+def test_the_night_figures_are_held_out():
+    for m in (1, 7):
+        M = NC.night_model(datetime(2026, m, 1, tzinfo=PT))
+        assert "held out" in M["test_kind"] and M["test"]["half_hours"] > 20000 and M["test"]["within5"] >= 85
+
+
+def test_a_calm_report_is_not_a_north_wind():
+    hmb = {"speed_kt": 0.0, "direction_deg": 0, "observed_at": at(10)}
+    assert CO.direction({"speed_kt": 1.2, "direction_deg": 140}, hmb, NOW) == (140, "Año Nuevo")
+    assert CO.direction({}, hmb, NOW) == (None, None)
+    assert CO.direction({"speed_kt": 1.2, "direction_deg": 140}, {**hmb, "speed_kt": 9, "direction_deg": 310}, NOW) == (310, "Half Moon Bay")
+
+
+def test_no_call_or_alert_reads_the_night_estimate():
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    for f in ("waddell/engines.py", "waddell/models.py", "waddell/later.py", "waddell/hybrid.py", "waddell/summaries.py", "waddell/summer_ml.py"):
+        assert "now_night" not in open(os.path.join(root, f)).read(), f

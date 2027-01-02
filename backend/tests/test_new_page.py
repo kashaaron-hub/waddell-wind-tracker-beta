@@ -55,7 +55,7 @@ def test_a_nearby_sensor_is_never_the_big_number():
     """Checked 2026-12-29: Ano Nuevo showed rideable on 1 of the 21 mornings the Bluff was. A sensor may
     lend its direction to our estimate; its speed stays in the labelled sensor lists."""
     body = fn("lead")
-    assert re.findall(r"[{,]\s*v:([^,}]+)", body) == ["null", "n.est_mph", "null", "mph(hit.wind_kt)"]
+    assert re.findall(r"[{,]\s*v:([^,}]+)", body) == ["null", "n.est_mph", "z.est_mph", "null", "mph(hit.wind_kt)"]
     assert "Forecast, not a live reading" in body
     assert "reads well below Waddell when it's windy" in P
 

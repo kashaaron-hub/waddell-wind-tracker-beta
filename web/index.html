@@ -142,7 +142,7 @@ function sensors() {
    forecast for this hour, labelled as a forecast. Never a nearby sensor. Checked 2026-12-29 on 2023-26 mornings:
    when the Bluff averaged 17 to 20 mph, Año Nuevo read about 11 low, so it would tell riders it is calm when it is on. */
 function lead() {
-  const s = S.s, n = s.now, made = new Date(s.generated_at), h = hourOf(made), sun = s.sunset ? hourOf(new Date(s.sunset)) : 19.5;
+  const s = S.s, n = s.now, made = new Date(s.generated_at), h = hourOf(made);
   if (ageMin(s.generated_at) > 180) return {v:null, at:s.generated_at, line:"No current wind number", note:`The last update was ${ago(s.generated_at)}, too old to call it the wind now.`};
   if (n && n.est_mph != null && (!winter() || n.trained_for === "winter")) {
     const up = sensors().find(x => x.name === NAMES["069PG"]), d = n.direction_deg != null ? {deg:n.direction_deg, name:n.direction_from} : up || {};
@@ -151,8 +151,11 @@ function lead() {
     return {est:true, v:n.est_mph, deg:d.deg, at:s.generated_at, line:fits + (experts(n) || winter() || n.too_close || stale() ? "" : " right now"),
       note:`Our ${winter() ? "winter " : ""}estimate from nearby sensors, give or take ${sp(winter() ? 5 : 3)}.${winter() && n.est_mph >= 20 ? " It tends to read low in strong wind." : ""}${d.deg != null && d.name ? ` Direction is from ${d.name}.` : ""}`};
   }
-  const why = h < (winter() ? 8 : 10) ? `Our live estimate starts at ${winter() ? 8 : 10} AM.` : h >= sun ? "Our live estimate stops at sunset."
-    : `Our live estimate is out${s.bluff_blocked ? `: ${s.bluff_blocked}.` : " because some nearby sensors are not reporting."}`;
+  /* before the day estimate starts and after sunset: a speed and a direction, and no word on whether it is rideable */
+  const z = s.now_night;
+  if (z) return {night:true, v:z.est_mph, deg:z.direction_deg, at:s.generated_at, line:h >= 5 && h < 12 ? "Early estimate" : "Night estimate",
+    note:`From nearby sensors, give or take ${sp(z.give_or_take_mph)}. Rougher than our daytime estimate, and it reads low when it's windy.${z.direction_deg != null && z.direction_from ? ` Direction is from ${z.direction_from}.` : ""}`};
+  const why = `Our live estimate is out${s.bluff_blocked ? `: ${s.bluff_blocked}.` : " because some nearby sensors are not reporting."}`;
   const f = [s.forecast, s.forecast_next].find(f => f && f.date === madeOn()), H = Math.floor(h), hit = ((f || {}).hours || []).filter(x => has(x.wind_kt) && (x.hour === H || x.hour === H + 1)).sort((a, b) => a.hour - b.hour)[0];
   if (!hit) return {v:null, at:s.generated_at, line:"No live wind reading", note:`${why} Nearby sensors are below.`};
   return {fc:true, v:mph(hit.wind_kt), deg:hit.direction_deg, hour:hit.hour, line:"Forecast, not a live reading", note:`${why} This is the ${f.model || "hourly forecast"} for the beach.`};
@@ -222,7 +225,7 @@ function hero() {
   let eye, big, deg, line, note, row, pic, more;
   if (live) {
     eye = L.fc ? `Waddell forecast for ${hrs(L.hour)}` : `${stale() ? "Last reading" : "Right now"} at Waddell, ${timeOf(L.at)}`;
-    big = L.v == null ? "–" : (L.est ? "~" : "") + sp(L.v); deg = L.deg; line = L.line; note = L.note; row = conditions();
+    big = L.v == null ? "–" : (L.est || L.night ? "~" : "") + sp(L.v); deg = L.deg; line = L.line; note = L.note; row = conditions();
     pic = experts(c) || L.est && experts(S.s.now) ? "storm" : L.est && S.s.now.status === "green" ? "on" : mood(c);
     more = [c.timing, c.upwind, c.call_note, c.untested];
   } else {
@@ -477,6 +480,7 @@ function usable(s) {
   s.swell = Array.isArray(s.swell) ? s.swell.filter(b => b.name && has(b.height_ft)) : s.swell;
   if (s.surf_est && !(has(s.surf_est.low_ft) && has(s.surf_est.high_ft))) s.surf_est = null;
   if (s.now && !has(s.now.rideable_pct)) s.now = null;
+  if (s.now_night && !(has(s.now_night.est_mph) && has(s.now_night.give_or_take_mph))) s.now_night = null;
   if (s.fog_frames) s.fog_frames = s.fog_frames.filter(f => f && f.t);
   for (const m of Object.values(s.models || {})) if (m && m.checks) m.checks = m.checks.filter(Boolean);
   for (const f of [s.forecast, s.forecast_next]) if (f && f.window && !(has(f.window.start_hour) && has(f.window.end_hour))) f.window = null;
