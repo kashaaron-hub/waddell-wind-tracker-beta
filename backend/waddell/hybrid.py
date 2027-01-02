@@ -4,7 +4,8 @@ SUMMER 9AM  The main model's call stands. A second opinion (forest, linear, the 
             night's forecast alone) can do two things: turn an undecided day green past a line set on past
             undecided days (never red: there it was right 12 of 16 times), and make a day undecided when it
             calls the exact opposite. It never turns an eddy morning green. This changes about 1 day in 120.
-EVENING     NDF-2's call is untouched. Its percentage is the average of five models, which is better calibrated.
+EVENING     NDF-2's call is untouched. Its percentage is the average of five models, which is better calibrated,
+            and of the Week tab's model for the same day once that day's run is in (2027-01-02).
 EARLY       A better single model, and an averaged percentage.
 WINTER      Four models averaged, on last evening's forecast run, plus the 9am run once it lands.
 
@@ -62,8 +63,9 @@ def tidy(X):
     return np.round(X, 3)
 
 
-def _avg(members, row):
-    z = []
+def _avg(members, row, more=()):
+    """Average on the log-odds scale; `more`: chances made elsewhere that count as one member each."""
+    z = [math.log(p / (1 - p)) for p in (min(max(float(x), .005), .995) for x in more)]
     for m in members:
         p = float(m["model"].predict_proba(tidy(np.array([[row.get(c, np.nan) for c in m["columns"]]], float)))[0, 1])
         p = min(max(p, .005), .995)
@@ -71,9 +73,10 @@ def _avg(members, row):
     return 1 / (1 + math.exp(-sum(z) / len(z)))
 
 
-def _chance(block, row, status, fallback):
+def _chance(block, row, status, fallback, week=None):
     """The averaged percentage, unless it would argue with the call; then the main model's own."""
-    c = round(float(np.interp(_avg(block["chance"], row), *block["calib"])) * 100)
+    six = week is not None and "calib_week" in block
+    c = round(float(np.interp(_avg(block["chance"], row, [week] if six else []), *block["calib_week" if six else "calib"])) * 100)
     return fallback if fallback is not None and ((status == "green" and c < 60) or (status == "red" and c > 40)) else c
 
 
@@ -102,8 +105,10 @@ def nine(main, feats9, early, last):
             "second": {"says": says, "raw": round(p * 100, 1)}}
 
 
-def refine(kind, pred, feats, last=None):
-    """Better percentage (and for the early call, a better model) for ndf2's evening and early results."""
+def refine(kind, pred, feats, last=None, week=None):
+    """Better percentage (and for the early call, a better model) for ndf2's evening and early results.
+    week: the Week tab's chance for the same day (evening only). It reads GEFS, GFS and ECMWF where the other five read HRRR, and as
+    a sixth equal member it improved the held-out chance in 6 of 6 seasons (training/global_final.py, 2027-01-02). Never the call."""
     B = bundle().get(kind)
     if not B or not pred or not pred.get("status") or not _has(feats) or any(
             isinstance(v, float) and v != v for k, v in feats.items() if k.startswith("ex_")):
@@ -117,7 +122,9 @@ def refine(kind, pred, feats, last=None):
         if not _has(last):
             return pred
         row.update(run_row("ev_", last))
-    return {**pred, "chance": _chance(B, row, pred["status"], pred["chance"]), "avg": round(_avg(B["chance"], row), 4)}
+    week = week if kind == "evening" else None
+    return {**pred, "chance": _chance(B, row, pred["status"], pred["chance"], week), "avg": round(_avg(B["chance"], row), 4),
+            **({"week": round(week, 4), "avg_week": round(_avg(B["chance"], row, [week]), 4)} if week is not None else {})}
 
 
 # ---------------------------------------------------------------- winter

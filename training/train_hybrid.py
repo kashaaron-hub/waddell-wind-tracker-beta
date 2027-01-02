@@ -45,6 +45,8 @@ e, g2, yr2, X = HC.e, HC.g, HC.yr, HC.todo; M2 = pickle.load(open(HC.F, "rb"))
 EV = ["ev gb", "ev gb vis", "ev l2", "ev forest", "ev linear"]; EA = ["5am gb", "5am l2", "5am forest", "5am linear"]
 f2 = {n: fit(e, X[n][0], X[n][1], g2) for n in EV + EA}
 B["evening"] = {"chance": [f2[n] for n in EV], "calib": iso(avg([M2[n] for n in EV])[0], g2)}
+# the Week tab's chance as a sixth member: its own calibration (run global_five.py and global_final.py first)
+B["evening"]["calib_week"] = iso(avg([M2[n] for n in EV] + [pickle.load(open("/tmp/ml/global_final.pkl", "rb"))["full"]])[0], g2)
 o = M2["5am l2"]; r, k = thresholds(o[0], g2, .06, .94); s, _ = base_calls(o, g2, yr2); tell("early call, 5am l2=20", s, g2, yr2)
 B["early"] = {"main": {**f2["5am l2"], "red": float(r), "green": float(k), "calib": iso(o[0], g2)}, "chance": [f2[n] for n in EA], "calib": iso(avg([M2[n] for n in EA])[0], g2),
               "test": {"green_right": float(g2[s == "green"].mean()), "red_miss": float((s[g2 == 1] == "red").mean()), "decided": float((s != "orange").mean())}}

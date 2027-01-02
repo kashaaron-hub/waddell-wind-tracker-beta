@@ -42,6 +42,7 @@ def test_the_bundle_has_every_model_and_its_scores():
     have = set(W.features(raw()["ge"], raw()["gf"], raw()["ec"], date(2026, 7, 10), 1))
     for (_, _, v), m in B["models"].items():
         assert set(m["columns"]) <= have
+        assert set(m.get("good_columns", m["columns"])) <= have | {"k"}
         assert v == "full" or not any(c.startswith("e_") for c in m["columns"])
 
 
@@ -186,3 +187,13 @@ def test_south_storm_wind_and_big_surf_are_flagged_whatever_the_chance():
 def test_tomorrow_follows_the_evening_call():
     h = draw([20] * 7, eve={"date": "2026-07-11", "chance": 85})
     assert "85%<small>" in h and "From tonight's Tomorrow call" in h
+
+
+def test_the_day_out_reaches_the_summer_chance():
+    """Summer models learn from neighbouring days out, so they must be told which day they are asked about (2027-01-02)."""
+    B, got = W.bundle(), raw(4.0)
+    assert all("k" in m["good_columns"] for (p, _, _), m in B["models"].items() if p == "summer")
+    x = W.features(got["ge"], got["gf"], got["ec"], date(2026, 7, 10), 3)
+    m = B["models"]["summer", 3, "full"]
+    X = np.array([[{**x, "k": 3}[c] for c in m["good_columns"]]])
+    assert W.predict(B, x, date(2026, 7, 13), 3)[0] == pytest.approx(np.mean([c.predict_proba(X)[0, 1] for c in m["good"]]))

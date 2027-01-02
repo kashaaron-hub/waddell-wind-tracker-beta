@@ -62,24 +62,31 @@ def table(raw, truth, out):
     print(t.groupby(["part", "season"]).agg(rows=("k", "size"), days=("day", "nunique"), speeds=("mph", "count"), good=("good", "mean"), ecmwf=("e_wad", "count")).round(2).to_string())
 
 
-def fit(q, cols):
-    from sklearn.ensemble import HistGradientBoostingClassifier as HC, HistGradientBoostingRegressor as HR
+def fit(t, part, k, cols):
+    """Models for one day out. April to September the chance learns from its neighbours' rows too (one day nearer and one further, with
+    the day out as an input: three times the examples) and averages in a third kind of model, a forest. Held out, 2027-01-02: log loss
+    better at six of seven days out and in 5 of 6 seasons, no more false greens, fewer missed good days. Winter gained nothing sure, so it
+    stays on its own rows and two models. Tests: week_ideas.py."""
+    from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier as HC, HistGradientBoostingRegressor as HR
     from sklearn.impute import SimpleImputer
     from sklearn.linear_model import LogisticRegression, RidgeCV
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
-    v = q[q.mph.notna()]
-    X, V, pre = q[cols].values, v[cols].values, lambda m: make_pipeline(SimpleImputer(), StandardScaler(), m)
-    return {"columns": cols,
+    t, summer = t[t.part == part], part == "summer"
+    q, v = t[t.k.between(k - summer, k + summer)], t[(t.k == k) & t.mph.notna()]
+    near = cols + ["k"] * summer
+    X, V, pre = q[near].values, v[cols].values, lambda m: make_pipeline(SimpleImputer(), StandardScaler(), m)
+    return {"columns": cols, "good_columns": near,
             "good": [pre(LogisticRegression(C=.03, max_iter=500)).fit(X, q.good),
-                     HC(max_depth=3, learning_rate=.04, max_iter=120, l2_regularization=5, min_samples_leaf=30, random_state=0).fit(X, q.good)],
+                     HC(max_depth=3, learning_rate=.04, max_iter=120, l2_regularization=5, min_samples_leaf=30, random_state=0).fit(X, q.good)]
+            + [make_pipeline(SimpleImputer(), ExtraTreesClassifier(60, min_samples_leaf=5, max_features=.3, random_state=0)).fit(X, q.good)] * summer,
             "mph": [pre(RidgeCV(np.logspace(0, 4, 9))).fit(V, v.mph),
                     HR(max_depth=3, learning_rate=.04, max_iter=120, min_samples_leaf=30, random_state=0).fit(V, v.mph)]}
 
 
 def say(m, q):
     X = q[m["columns"]].values
-    return np.mean([c.predict_proba(X)[:, 1] for c in m["good"]], 0), np.mean([c.predict(X) for c in m["mph"]], 0)
+    return np.mean([c.predict_proba(q[m["good_columns"]].values)[:, 1] for c in m["good"]], 0), np.mean([c.predict(X) for c in m["mph"]], 0)
 
 
 def main(path, write):
@@ -94,7 +101,7 @@ def main(path, write):
     def held(part, k, s, full):
         q = t[(t.part == part) & (t.k == k)]
         tr, te = q[q.season != s], q[q.season == s]
-        p, v = say(fit(tr, C[part] + (E if full else [])), te)
+        p, v = say(fit(t[t.season != s], part, k, C[part] + (E if full else [])), te)
         base = te.day.map(lambda d: d.month).map(tr.groupby(tr.day.map(lambda d: d.month)).good.mean())
         return pd.DataFrame(dict(part=part, k=k, season=s, full=full, run=te.run, day=te.day, good=te.good, mph=te.mph, p=p, v=v, base=base))
     jobs = [(p, k, s, f) for p in C for k in range(1, 8) for s in sorted(t[t.part == p].season.unique()) for f in (True, False)]
@@ -115,9 +122,9 @@ def main(path, write):
         print(json.dumps(stats[part], indent=1).replace(",\n  ", ", "))
     R.to_pickle(path.replace(".pkl", "_held_out.pkl"))
     if write:
-        M = Parallel(4)(delayed(fit)(t[(t.part == p) & (t.k == k)], C[p] + (E if f else [])) for p in C for k in range(1, 8) for f in (True, False))
+        M = Parallel(4)(delayed(fit)(t, p, k, C[p] + (E if f else [])) for p in C for k in range(1, 8) for f in (True, False))
         keys = [(p, k, "full" if f else "noaa") for p in C for k in range(1, 8) for f in (True, False)]
-        dump({"version": "2027-01-01", "models": dict(zip(keys, M)), "ecmwf_inputs": E, "stats": stats,
+        dump({"version": "2027-01-02", "models": dict(zip(keys, M)), "ecmwf_inputs": E, "stats": stats,
               # offshore wind and pressure pull at which about half the days were good; winter pressure never gets there
               "needs": {"summer": {"offshore_nw_mph": 12.5, "pressure_mb": 1.7}, "winter": {"offshore_nw_mph": 17, "pressure_mb": None}}}, week.FILE, compress=3)
         print("wrote", week.FILE, os.path.getsize(week.FILE) // 1024, "KB")

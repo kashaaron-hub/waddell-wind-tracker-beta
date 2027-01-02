@@ -237,7 +237,8 @@ def predict(B, x, day, k):
     full = all(np.isfinite(x.get(c, np.nan)) for c in B["ecmwf_inputs"])
     m = B["models"][part(day), k, "full" if full else "noaa"]
     X = np.array([[x.get(c, np.nan) for c in m["columns"]]], float)
-    return float(np.mean([c.predict_proba(X)[0, 1] for c in m["good"]])), max(0., float(np.mean([c.predict(X)[0] for c in m["mph"]]))), full
+    G = np.array([[{**x, "k": k}.get(c, np.nan) for c in m.get("good_columns", m["columns"])]], float)
+    return float(np.mean([c.predict_proba(G)[0, 1] for c in m["good"]])), max(0., float(np.mean([c.predict(X)[0] for c in m["mph"]]))), full
 
 
 def sea(w):
@@ -260,7 +261,7 @@ def forecast(run, made, ecmwf=True):
             raise RuntimeError(f"NOAA inputs missing for day {k}")
         p, v, full = predict(B, x, day, k)
         e = B["stats"][part(day)]["mph_err"][k - 1]
-        days.append({"date": str(day), "chance_pct": round(p * 100), "season": part(day), "ecmwf": full,
+        days.append({"date": str(day), "chance_pct": round(p * 100), "chance_raw": round(p, 4), "season": part(day), "ecmwf": full,
                      "wind_mph": [round(max(0., v - e), 1), round(v + e, 1)], "wind_deg": wind_from(got["gf"], k),
                      "offshore_nw_mph": round(x["f_nw_wad"], 1), "pressure_mb": round(x["f_p_sfo_sac"], 1),
                      "inland_f": round(x["f_tx_sac"]), **sea(got["wave"].get(k))})
@@ -274,6 +275,17 @@ def load(path):
         return w if isinstance(w, dict) and w.get("runs") else {"runs": []}
     except (OSError, ValueError):
         return {"runs": []}
+
+
+def day_one(d, path=None):
+    """The chance (0-1) the run of the day before gave day d, April to September only, or None. NDF-2's percentage averages it in."""
+    if not ON or part(d) != "summer":
+        return None
+    for r in load(path or os.path.join(os.environ.get("OUT_DIR", "public"), "week.json"))["runs"]:
+        if r["run"][:10] == str(d - timedelta(days=1)):
+            x = next((x for x in r["days"] if x["date"] == str(d)), {})
+            return x.get("chance_raw", None if x.get("chance_pct") is None else x["chance_pct"] / 100)
+    return None
 
 
 def todo(w, now):

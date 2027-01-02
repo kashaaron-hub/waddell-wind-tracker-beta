@@ -222,7 +222,9 @@ def _call(now_pt, d, issued, variant, key, state, also=()):
     try:                                                   # a better percentage, and a better early model
         last = (state or {}).get("last_night") or {}
         last = last.get("features") if last.get("date") == str(d) else None
-        res["model"] = hybrid.refine("early" if variant == "early" else "evening", res["model"], feats, last)
+        from . import week
+        res["model"] = hybrid.refine("early" if variant == "early" else "evening", res["model"], feats, last,
+                                     None if variant == "early" else week.day_one(d))
         if C.season(d.month, d.day) == "winter":
             res["winter"] = clean(hybrid.winter_block({(vt, p): r for (_, vt, p), r in hrrr.items()}, "w0_"))
     except Exception as e:

@@ -39,7 +39,7 @@ def test_storing_an_input_as_text_does_not_move_the_call():
     assert HY.winter(d, f) == HY.winter(d, near) == HY.winter(d, {k: None if v != v else round(v, 6) for k, v in f.items()})
 
 
-def second(monkeypatch, p): monkeypatch.setattr(HY, "_avg", lambda members, row: p)
+def second(monkeypatch, p): monkeypatch.setattr(HY, "_avg", lambda members, row, more=(): p)
 
 
 def test_a_second_opinion_only_greens_hard_days_and_takes_back_contradictions(monkeypatch):
@@ -136,3 +136,28 @@ def test_the_winter_model_never_hides_the_experts_only_south_wind_call():
     head = "Experts only: SSW/SW frontal wind at Waddell"
     s = _w("red", 2, "orange", head)
     assert ENG.apply(s, at(10)) == "rules" and s["status"] == "orange" and s["models"]["WWF-WFM-2"]["headline"] == head
+
+
+def test_the_week_model_joins_the_evening_percentage_only():
+    """A sixth member behind the evening percentage (2027-01-02). It never touches the call, and its absence changes nothing."""
+    f, m = feats(), {"status": "orange", "chance": 50}
+    a, hi, lo = HY.refine("evening", m, f), HY.refine("evening", m, f, None, .97), HY.refine("evening", m, f, None, .03)
+    assert lo["chance"] <= a["chance"] <= hi["chance"] and lo["chance"] < hi["chance"]
+    assert {a["status"], hi["status"], lo["status"]} == {"orange"} and "avg_week" not in a and hi["avg"] == a["avg"]
+    B, z = HY.bundle()["evening"], lambda p: math.log(p / (1 - p))
+    row = {"doy": float(f["doy"]), **HY.run_row("ev_", f)}
+    five = [z(HY._avg([x], row)) for x in B["chance"]]
+    assert abs(z(HY._avg(B["chance"], row, [.97])) - (sum(five) + z(.97)) / 6) < 1e-6
+    assert "week" not in HY.refine("early", m, f, None, .97)
+
+
+def test_the_week_chance_must_be_for_that_day_and_from_the_run_before_it(tmp_path):
+    import json
+    from datetime import date
+    from waddell import week as W
+    p = tmp_path / "week.json"
+    day = lambda d, c: {"date": d, "chance_pct": round(c * 100), "chance_raw": c}
+    p.write_text(json.dumps({"runs": [{"run": "2026-07-08 12Z", "days": [day("2026-07-09", .2), day("2026-07-10", .3)]}, {"run": "2026-07-09 12Z", "days": [day("2026-07-10", .8)]}]}))
+    assert W.day_one(date(2026, 7, 10), str(p)) == .8
+    assert W.day_one(date(2026, 7, 11), str(p)) is None          # no run from the day before
+    assert W.day_one(date(2026, 12, 10), str(p)) is None and W.day_one(date(2026, 7, 10), str(tmp_path / "none.json")) is None
