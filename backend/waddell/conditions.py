@@ -61,11 +61,11 @@ def water(now):
     return mon
 
 
-def direction(an, hmb, now):
+def direction(an, hmb, now, least_an=3):
     """(degrees, station) from Ano Nuevo, else Half Moon Bay, else a faint Ano Nuevo wind. A calm report says 0 degrees, which is not north."""
     if _age_min(hmb.get("observed_at"), now) > 90:
         hmb = {}
-    for o, who, least in ((an, "Año Nuevo", 3), (hmb, "Half Moon Bay", 3), (an, "Año Nuevo", 0.1)):
+    for o, who, least in ((an, "Año Nuevo", least_an), (hmb, "Half Moon Bay", 3), (an, "Año Nuevo", 0.1)):
         if o.get("direction_deg") is not None and (o.get("speed_kt") or 0) >= least:
             return o["direction_deg"], who
     return None, None
@@ -78,9 +78,10 @@ def attach(s, state, now_pt):
     an_ok = an.get("speed_kt") is not None and _age_min(an.get("observed_at"), now) <= WIND_MAX_MIN
     if s.get("sky") and an_ok and an.get("temp_f") is not None:
         s["sky"]["temp_f"], s["sky"]["temp_station"] = an["temp_f"], "Año Nuevo"
-    for est in (s.get("now"), s.get("now_night")):
+    # at night a light wind at Ano Nuevo is often air draining off the hills, so it needs more speed to speak for the beach
+    for est, least in ((s.get("now"), 3), (s.get("now_night"), 5)):
         if (est or {}).get("est_mph") is not None:
-            est["direction_deg"], est["direction_from"] = direction(an if an_ok else {}, s.get("hmb") or {}, now)
+            est["direction_deg"], est["direction_from"] = direction(an if an_ok else {}, s.get("hmb") or {}, now, least)
     # today's satellite frames for the fog map, oldest first; the file is rewritten every 15 minutes, so keep one per half hour
     today, was = str(now_pt.date()), state.get("fog_frames") or {}
     frames = was.get("frames", []) if was.get("date") == today else []

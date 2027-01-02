@@ -128,6 +128,13 @@ def test_a_calm_report_is_not_a_north_wind():
     assert CO.direction({"speed_kt": 1.2, "direction_deg": 140}, {**hmb, "speed_kt": 9, "direction_deg": 310}, NOW) == (310, "Half Moon Bay")
 
 
+def test_a_light_night_wind_at_ano_nuevo_gives_way_to_half_moon_bay(monkeypatch):
+    monkeypatch.setattr(CO, "water", lambda now: None)
+    an = {"069PG": {"speed_kt": 3.5, "direction_deg": 13, "observed_at": at(20)}}; hmb = {"speed_kt": 13, "direction_deg": 330, "observed_at": at(20)}
+    s = {"now_night": {"est_mph": 8.6}, "nearby": an, "hmb": hmb}; CO.attach(s, {}, NOW.astimezone(PT))
+    assert (s["now_night"]["direction_deg"], s["now_night"]["direction_from"]) == (330, "Half Moon Bay")
+
+
 def test_no_call_or_alert_reads_the_night_estimate():
     import os
     root = os.path.join(os.path.dirname(__file__), "..")
