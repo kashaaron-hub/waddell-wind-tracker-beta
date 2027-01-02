@@ -112,7 +112,34 @@ const trend = (w, i, j) => { const x = w.slice(i, j + 1).filter(has); if (x.leng
 const nowI = () => S.tab === "today" && madeOn() === dayOf(now()) ? (hourOf(now()) - 10) * 2 : null;
 const past = j => nowI() != null && nowI() >= j;
 /* same guide as backend/waddell/zones.py kite() */
-const kite = (v, g) => v < RIDE ? "" : v < 19 ? "12 m" : v < 25 && g < 30 ? (v >= 22 ? "9 to 10 m" : "10 m") : v >= 32 || g >= 38 ? "5 m" : v >= 28 || g >= 34 ? "6 m" : "7 to 8 m";
+const kite = (v, g) => v < RIDE ? "" : v < 19 ? "12 m" : v < 25 && g < 30 ? (v >= 22 ? "9–10 m" : "10 m") : v >= 32 || g >= 38 ? "5 m" : v >= 28 || g >= 34 ? "6 m" : "7–8 m";
+/* A size must never read as a go-ahead: none when the call is red or experts only, when the surf is dangerous, when the wind is
+   from the wrong side, or when gusts run more than 10 mph over the average (the winter gust limit in backend/waddell/config.py). */
+const RIDER = "Kite sizes are a rough guide for an 80 kg (175 lb) rider on a surfboard", GUSTY = 10;
+/* tomorrow's surf comes from the week-ahead file; 10 ft is SURF_DANGER_FT in backend/waddell/engine.py */
+function bigSurf() {
+  if (S.tab === "today") return (S.s.surf_warning || {}).level === "danger";
+  const d = ((S.s.week || {}).days || []).find(x => x && x.date === tideDay()), f = d && d.surf_ft; return !!f && (f[0] + f[1]) / 2 >= 10;
+}
+const kiteDay = () => { const c = S.tab === "today" ? call() : eve() || {}; return !experts(c) && (c.status === "green" || c.status === "orange") && ageMin(S.s.generated_at) <= 180; };
+function kiteFor(f, v, i, j) {
+  if (!has(v) || v < RIDE || past(j) || !kiteDay()) return "";
+  const d = f.deg((i + j) >> 1), g = f.gust && avg(f.gust, i, j), w = avg(f.wind, i, j);
+  if (bigSurf() || has(d) && (d < 260 || d > 350) || has(g) && has(w) && g - w > GUSTY) return "";
+  return kite(v, v + (has(g) && has(w) ? g - w : 5.3));
+}
+/* How gusty it is: gusts over the average, measured at the nearby stations. The widest one counts, because stations up the coast can read calmer than Waddell. */
+function gusts() {
+  const a = sensors().filter(x => has(x.g) && has(x.v)).map(x => ({name:x.name, over:Math.max(0, x.g - x.v)})).sort((a, b) => b.over - a.over)[0];
+  return a ? {...a, say:a.over < 5 ? "Steady" : a.over <= GUSTY ? "Some gusts" : "Very gusty"} : null;
+}
+/* the live size needs a live estimate that says rideable. In winter it also needs a gust reading, because storms
+   here are gusty, and it says "or smaller" in strong wind, because the winter estimate reads low there. */
+function kiteNow(L) {
+  const n = S.s.now, d = n && n.direction_deg;
+  if (!L.est || L.v < RIDE || n.status !== "green" || n.too_close || experts(n) || stale() || !kiteDay() || bigSurf() || has(d) && d > 100 && d < 250 || (gusts() || {over:winter() ? 99 : 0}).over > GUSTY) return "";
+  return kite(L.v, L.v + 5.3) + (winter() && L.v >= 20 ? " or smaller" : "");
+}
 
 /* Our own model's strength and odds by window. In season only: these are summer models, and in winter they read wrong. */
 function odds() {
@@ -208,7 +235,8 @@ function swellNow() {
 }
 function conditions() {
   const s = S.s, se = s.surf_est, w = swellNow(), t = tideAt(tides(madeOn()), nowI() == null ? hourOf(new Date(s.generated_at)) : hourOf(now()));
-  return [se && ["Surf", `${se.low_ft}–${se.high_ft} ft`, cap(se.size)],
+  const gu = gusts();
+  return [gu && ["Gusts", gu.say, `+${sp(gu.over)} ${u()}, ${gu.name}`], se && ["Surf", `${se.low_ft}–${se.high_ft} ft`, cap(se.size)],
     w && ["Swell", `${w.height_ft} ft`, [w.period_s ? `${Math.round(w.period_s)} s` : "", w.direction_deg != null ? `from ${pt(w.direction_deg)}` : ""].filter(Boolean).join(" ") || w.name],
     t ? ["Tide", `${t.ft.toFixed(1)} ft`, `${t.up ? "Rising, high" : "Falling, low"} ${hrs(t.next.h)}`] : s.tide_now && ["Tide", `${s.tide_now.height_ft} ft`, s.tide_now.rising ? "Rising" : "Falling"],
     water(), sky()].filter(Boolean);
@@ -238,8 +266,8 @@ function hero() {
       at(true) && ["High tide", hrs(at(true).h), `${at(true).ft.toFixed(1)} ft`], at(false) && ["Low tide", hrs(at(false).h), `${at(false).ft.toFixed(1)} ft`]].filter(Boolean);
     pic = mood(c); more = [c.timing, c.untested];
   }
-  const head = (c.headline || "No call yet").replace(/^[^:]{0,20}omorrow: /, "").replace(/^Today: /, "");
-  $("#hero").innerHTML = `<div class="art">${scene(pic)}</div><div class="say"><div class="eye">${esc(eye)}</div><p class="spd">${big}<small>${big === "–" ? "" : u()}</small>${flow(deg)}<span>${pt(deg)}</span></p><p class="line">${esc(line)}</p><p class="nt">${esc(note)}</p></div>
+  const head = (c.headline || "No call yet").replace(/^[^:]{0,20}omorrow: /, "").replace(/^Today: /, "").replace(bigSurf() ? / · [\d–]+ ?m( \(big kite\))?$/ : /^$/, "");   // no kite size beside a dangerous surf warning
+  $("#hero").innerHTML = `<div class="art">${scene(pic)}</div><div class="say"><div class="eye">${esc(eye)}</div><p class="spd">${big}<small>${big === "–" ? "" : u()}</small>${flow(deg)}<span>${pt(deg)}</span></p><p class="line">${esc(line)}</p>${live && kiteNow(L) ? `<p class="kt"><b>Kite: ${kiteNow(L)}</b> for 80 kg on a surfboard</p>` : ""}<p class="nt">${esc(note)}</p></div>
    ${cells(row)}<div class="chance ${dot(c)}"><span class="dot"></span><b>${live ? "Today" : "Tomorrow"}</b><span>${esc(cap(head))}</span>${more.some(Boolean) ? `<small>${more.filter(Boolean).map(short).map(x => esc(/[.!?]$/.test(x) ? x : x + ".")).join(" ")}</small>` : ""}</div>`;
 }
 
@@ -247,16 +275,18 @@ function hero() {
 function windows(el, f, o) {
   el.innerHTML = WIN.map(([n, t, s, i, j, id], k) => {
     const m = o && o.w[id], v = m && m.avg_mph != null ? m.avg_mph : avg(f.wind, i, j), tr = trend(f.wind, i, j), d = f.deg((i + j) >> 1);
-    const c = past(j) ? "Passed" : m && m.rideable_pct != null ? `${m.rideable_pct}%<span class="x"> rideable</span>` : "";
-    return `<button type="button" class="w${k}" data-w="${k}" aria-pressed="${S.win === k}">${k ? TRI : ""}<b>${n}</b><span class="t">${innerWidth > 640 ? t : s}</span><span class="v">${sp(v)}${v == null ? "" : `<small>${u()}</small>`}</span>${c ? `<span class="c">${c}</span>` : ""}<span class="r">${[tr, pt(d)].filter(Boolean).join(", ")}</span></button>`;
+    const kt = kiteFor(f, v, i, j), c = past(j) ? "Passed" : m && m.rideable_pct != null ? `${m.rideable_pct}%<span class="x"> rideable</span>` : "";
+    return `<button type="button" class="w${k}" data-w="${k}" aria-pressed="${S.win === k}">${k ? TRI : ""}<b>${n}</b><span class="t">${innerWidth > 640 ? t : s}</span><span class="v">${sp(v)}${v == null ? "" : `<small>${u()}</small>`}</span>${c ? `<span class="c">${c}</span>` : ""}${kt ? `<span class="k">${kt}<span class="x"> kite</span></span>` : ""}<span class="r">${[tr, pt(d)].filter(Boolean).join(", ")}</span></button>`;
   }).join("");
 }
 function detail(el, f, o) {
   const [n, t, , i, j, id] = WIN[S.win], m = o && o.w[id], v = m && m.avg_mph != null ? m.avg_mph : avg(f.wind, i, j), un = S.unit === "mph" ? "mph" : "knots";
   const bits = [past(j) ? "this window has passed" : m && m.rideable_pct != null ? `${m.rideable_pct}% chance it's rideable` : "", v == null ? "no forecast left for these hours" : `averages ${sp(v)} ${un}`];
   if (m && m.nuke_pct >= 25 && !past(j)) bits.push(`${m.nuke_pct}% chance of ${sp(25)}+ ${un}`);
-  const k = o && v != null && !past(j) && kite(v, v + 5.3); if (k) bits.push(`${k} kite for an 80 kg rider on a surfboard`);
-  el.innerHTML = `<b>${n}, ${t}</b><span>${bits.filter(Boolean).join(" · ")}</span><small class="src">${o ? `Window numbers are from our model${o.at ? `, as of ${esc(o.at)}` : ""}. The line is the ` : "The line and window averages are the "}${esc((fcDay() || {}).model || "hourly forecast")} for the beach, not a live reading.</small>`;
+  const k = kiteFor(f, v, i, j), vs = WIN.map(([, , , a, b, w]) => o && o.w[w] && o.w[w].avg_mph != null ? o.w[w].avg_mph : avg(f.wind, a, b)), windy = vs.some((x, q) => has(x) && x >= RIDE && !past(WIN[q][4])), some = vs.some((x, q) => kiteFor(f, x, WIN[q][3], WIN[q][4]));
+  if (k) bits.push(`${k} kite`);
+  const why = some ? `${RIDER}${(S.tab === "today" ? call() : eve() || {}).status === "orange" ? ", if the wind comes in" : ""}. ` : windy && kiteDay() ? (bigSurf() ? "No kite sizes: the surf looks too dangerous. " : "No kite sizes: the wind looks too gusty or comes from the wrong side. ") : "";
+  el.innerHTML = `<b>${n}, ${t}</b><span>${bits.filter(Boolean).join(" · ")}</span><small class="src">${why}${o ? `Window numbers are from our model${o.at ? `, as of ${esc(o.at)}` : ""}. The line is the ` : "The line and window averages are the "}${esc((fcDay() || {}).model || "hourly forecast")} for the beach, not a live reading.</small>`;
 }
 function graph(el, f) {
   const W = el.clientWidth, H = parseFloat(getComputedStyle(el).getPropertyValue("--gh")) || 250; if (!W) return;
@@ -303,7 +333,7 @@ function nearby() {
   let more = "";
   if (n && n.zone_probs && lead().est && !winter()) {
     const z = ["none", "light", "normal", "nuking"].map(k => n.zone_probs[k] || 0), N = ["Not enough", "Light", "Normal", "Nuking"];
-    more = `<div class="odds"><div class="oh"><b>${n.too_close ? "Too close to tell" : `${n.rideable_pct}% chance it's rideable right now at Waddell`}</b><span>${esc(n.too_close ? n.band_note : n.kite_text || "")}</span></div>
+    more = `<div class="odds"><div class="oh"><b>${n.too_close ? "Too close to tell" : `${n.rideable_pct}% chance it's rideable right now at Waddell`}</b><span>${esc(n.too_close ? n.band_note : "")}</span></div>
      <div class="ob" aria-hidden="true">${z.map((v, i) => v ? `<i class="z${i}" style="width:${v}%"></i>` : "").join("")}</div><div class="ok">${z.map((v, i) => `<span><i class="z${i}"></i>${N[i]} ${v}%</span>`).join("")}</div></div>`;
   }
   el.className = "now n" + a.length;

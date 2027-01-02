@@ -51,7 +51,7 @@ h2{font-size:21px;line-height:1.2;letter-spacing:-.02em;display:flex;align-items
 .win button:focus-visible{z-index:3;outline-offset:-3px}
 .win .tri{position:absolute;left:-15px;top:-13px;width:30px;height:21px;z-index:2;background:var(--card);clip-path:polygon(24% 0,100% 0,76% 100%,0 100%)}
 .win b{font-size:16px}.win .t{font-size:13px;color:var(--sub)}.win .v{font-size:32px;font-weight:750;line-height:1.15;letter-spacing:-.04em}.win .v small{font-size:15px;letter-spacing:0;margin-left:3px}
-.win .c{font-size:14px;font-weight:600}.win .r{font-size:14px;color:var(--sub)}
+.win .c{font-size:14px;font-weight:600}.win .k{align-self:flex-start;margin:3px 0 1px;padding:0 7px;border:1.5px solid currentColor;border-radius:6px;font-size:14px;font-weight:650;line-height:1.45;white-space:nowrap}.kt{font-size:16px;margin-top:3px}.kt b{font-weight:700}.win .r{font-size:14px;color:var(--sub)}
 .w0{--k:var(--m);--t:#fef4e6;--t2:#fbe5c6}.w1{--k:var(--d);--t:#edf8f3;--t2:#d3eee2}.w2{--k:var(--a);--t:#eaf4fa;--t2:#cfe5f2}.w3{--k:var(--e);--t:#f8f0f6;--t2:#ecdbe8}
 .gwrap{position:relative;touch-action:pan-y}
 .gwrap svg{display:block;width:100%;height:var(--gh,250px)}
@@ -67,7 +67,7 @@ footer{color:var(--sub);font-size:14px;padding:22px 0 36px}footer a{color:var(--
 .hero .say{max-width:none;padding:0 16px 18px}.verdict{font-size:clamp(64px,21vw,92px);margin:8px 0 12px}.verdict.long{font-size:clamp(42px,13.6vw,60px)}
 .line{font-size:17px}.facts dd{font-size:18px}.facts div+div{margin-left:8px;padding-left:24px}
 .panel{padding:14px 10px;border-radius:18px}.ph{padding-inline:4px;margin-bottom:16px}h2{font-size:19px}
-.win button{padding:10px 4px 9px 9px}.win b{font-size:13px;letter-spacing:-.02em}.win svg.i,.win .r,.win .x{display:none}.win .v{font-size:27px}.win .v small{display:none}.win .c{font-size:13px}.win .t{letter-spacing:-.02em}
+.win button{padding:10px 4px 9px 9px}.win b{font-size:13px;letter-spacing:-.02em}.win svg.i,.win .r,.win .x{display:none}.win .v{font-size:27px}.win .v small{display:none}.win .c{font-size:13px}.win .k{font-size:13px;padding:0 5px}.win .t{letter-spacing:-.02em}
 .det{padding-inline:4px}}
 @media(prefers-reduced-motion:no-preference){.kite{animation:k 5s ease-in-out infinite alternate;transform-origin:588px 380px}@keyframes k{from{transform:rotate(-1.6deg)}to{transform:rotate(1.8deg)}}}
 .starts{font-weight:600;margin-top:6px;font-size:16px;line-height:1.4}.fine{font-size:14px;color:var(--sub);margin-top:12px}
@@ -137,3 +137,7 @@ summary{grid-template-columns:auto minmax(0,1fr) auto;padding:12px 14px;gap:2px 
 .now .low{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:#4d6468}
 .top .place{margin-top:5px;font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.15em;text-transform:uppercase;color:#2f6f64}
 @media(max-width:640px){.top .place{margin-top:4px;font-size:9px;letter-spacing:.12em}}
+.cond.c6{grid-template-columns:repeat(6,minmax(0,1fr))}.cond.c6 b{font-size:21px}
+@media(max-width:900px){.cond.c6{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 0}.cond.c6>div:nth-child(n){grid-column:auto;padding-left:14px}.cond.c6>div:nth-child(3n+1){padding-left:0}.cond.c6>div>.tri{display:none}}
+@media(max-width:640px){.cond.c6 b{font-size:clamp(15.5px,4.5vw,18px);gap:4px}.cond.c6 span{font-size:12.5px}.cond.c6 b svg{width:20px;height:20px}.cond.c6>div:nth-child(n){padding-left:9px}.cond.c6>div:nth-child(3n+1){padding-left:0}}
+@media(max-width:380px){.win .k{font-size:12px;padding:0 3px;letter-spacing:-.02em}}
